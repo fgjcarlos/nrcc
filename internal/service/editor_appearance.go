@@ -220,6 +220,7 @@ func mergeEditorPageCSS(theme any, generated string, active bool) any {
 func (s *ConfigService) syncEditorStylesheet(cfg model.NodeRedConfig) error {
 	path := s.editorStylesheetPath()
 	if !editorColorsActive(cfg.EditorColors) {
+		// #nosec G703 -- path is the fixed stylesheet name inside the data dir; no request data reaches it.
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove editor stylesheet: %w", err)
 		}
@@ -249,6 +250,7 @@ func (s *ConfigService) EnsureEditorThemePackage(ctx context.Context, cfg model.
 		return nil
 	}
 	pkgJSON := filepath.Join(s.dataDir, "node_modules", "@node-red-contrib-themes", "theme-collection", "package.json")
+	// #nosec G703 -- pkgJSON is a constant path under the data dir; no request data reaches it.
 	if _, err := os.Stat(pkgJSON); err == nil {
 		return nil
 	}

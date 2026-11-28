@@ -18,7 +18,7 @@ func flagsWithNoFollow(flags int) int {
 // entry change is durable across a power loss. The error is returned to
 // the caller; on Linux this is universally supported.
 func syncParentDir(path string) error {
-	// #nosec G304 -- path is the parent directory derived from the caller-validated settings.js destination; not request-derived.
+	// #nosec G304,G703 -- path is the parent directory derived from the caller-validated settings.js destination; not request-derived.
 	d, err := os.Open(path)
 	if err != nil {
 		return err
