@@ -161,6 +161,11 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 		}
 	}
 	envSvc := service.NewEnvService(configSvc, encKey)
+	// One-time startup step: persist the legacy env type vocabulary and encrypt
+	// legacy plaintext secrets so GET /api/env never has to write (#1079).
+	if err := envSvc.MigrateStoredEnv(); err != nil {
+		log.Printf("WARN: could not migrate stored environment variables: %v", err)
+	}
 	envHandler := handler.NewEnvHandler(envSvc, dataDir) // TAREA 2c: Pass dataDir
 	// #676 item 2: wire the security-posture endpoint dependencies.
 	systemHandler.SetEnvService(envSvc)
@@ -429,6 +434,8 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 		// Environment variable routes
 		r.Route("/api/env", func(r chi.Router) {
 			r.Get("/", envHandler.GetEnv)
+			r.Get("/effective", envHandler.GetEffectiveEnv)
+			r.With(middleware.RequireAdmin).Post("/apply", envHandler.ApplyEnv)
 			r.With(middleware.RequireAdmin).Post("/", envHandler.PostEnv)
 			r.With(middleware.RequireAdmin).Post("/bulk", envHandler.BulkEnv)
 			r.With(middleware.RequireAdmin).Post("/import-from-node-red", envHandler.ImportFromNodeRedEnv)
@@ -580,7 +587,8 @@ func (s *Server) SetProcessManager(pm *service.ProcessManager) {
 	if s.runtimeLogsHandler != nil {
 		s.runtimeLogsHandler.SetProcessManager(pm)
 	}
-	// Wire process manager into env handler so it restarts node-red on env changes
+	// Wire process manager into env handler: it reports pending restarts and
+	// restarts node-red once on POST /api/env/apply
 	s.envHandler.SetProcessManager(pm)
 	// Wire process manager into config handler so a successful SaveConfig
 	// auto-restarts Node-RED and the new settings.js is actually picked up

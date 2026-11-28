@@ -45,6 +45,7 @@ handbook/
 ├── operator/
 │   ├── playbook.md          ← task-oriented guides
 │   ├── troubleshooting.md   ← symptom → diagnosis → recovery
+│   ├── environment-variables.md ← Node-RED env layers, staging, apply
 │   └── support-matrix.md    ← Node-RED ↔ NRCC ↔ Dashboard versions
 └── governance/
     └── ownership.md         ← who owns what, link check, release review
