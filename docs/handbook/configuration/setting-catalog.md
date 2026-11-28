@@ -219,6 +219,35 @@ monacoOptions, …). Restart required. The structured UI exposes the
 common keys only; everything else goes through the advanced escape
 hatch.
 
+`editorTheme.theme` selects a preset of
+`@node-red-contrib-themes/theme-collection` (pinned to 5.0.1): one of
+`aurora`, `cobalt2`, `dark-modern`, `dracula`, `espresso-libre`,
+`github-dark`, `github-dark-default`, `github-dark-dimmed`,
+`midnight-red`, `monoindustrial`, `monokai`, `monokai-dimmed`,
+`night-owl`, `noctis`, `noctis-azureus`, `noctis-bordo`,
+`noctis-minimus`, `noctis-obscuro`, `noctis-sereno`, `noctis-uva`,
+`noctis-viola`, `oceanic-next`, `oled`, `one-dark-pro`,
+`one-dark-pro-darker`, `railscasts-extended`, `selenized-dark`,
+`selenized-light`, `solarized-dark`, `solarized-light`, `tokyo-night`,
+`tokyo-night-light`, `tokyo-night-storm`, `totallyinformation`,
+`zenburn`, `zendesk-garden`. Names are validated against `[a-z0-9-]`
+and this list before anything is written. When the package is missing,
+the apply installs it into the Node-RED user dir (the data directory)
+before settings.js is written; a failed install fails the apply and
+restores the previous configuration. An absent or empty `theme` is the
+Default. A theme that is not in this list but is already live in
+settings.js (for example from a third-party theme plugin) is kept as is
+and installs nothing; only switching to a new unknown name is rejected.
+
+The NRCC-managed `editorColors` field (header background/text, accent,
+workspace background, sidebar background, environment banner; each a
+hex color such as `#1a2b3c`) generates `<data dir>/nrcc-theme.css`,
+which overrides the editor's CSS custom properties. NRCC adds that
+absolute path to `editorTheme.page.css` after any operator-provided
+entries, so the colors win over a preset. Choosing Default (no `theme`,
+no `editorColors`) removes the `theme` key, the generated `page.css`
+entry and the stylesheet file.
+
 ### `functionGlobalContext`
 
 Initial values for `global.get()`/`global.set()` keys. Object.

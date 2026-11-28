@@ -49,6 +49,8 @@ type NodeRedConfig struct {
 
 	// Editor Theme
 	EditorTheme interface{} `json:"editorTheme,omitempty"`
+	// EditorColors drives the NRCC-generated editor stylesheet (issue #1078).
+	EditorColors *EditorColorsConfig `json:"editorColors,omitempty"`
 
 	// Runtime State
 	RuntimeState interface{} `json:"runtimeState,omitempty"`
@@ -243,4 +245,15 @@ func DefaultNodeRedConfig() NodeRedConfig {
 		HTTPAdminRoot: "/",
 		HTTPNodeRoot:  "/",
 	}
+}
+
+// EditorColorsConfig drives the NRCC-generated editor stylesheet
+// (issue #1078). Empty fields fall back to the editor's own colors.
+type EditorColorsConfig struct {
+	HeaderBackground    string `json:"headerBackground,omitempty"`
+	HeaderText          string `json:"headerText,omitempty"`
+	Accent              string `json:"accent,omitempty"`
+	WorkspaceBackground string `json:"workspaceBackground,omitempty"`
+	SidebarBackground   string `json:"sidebarBackground,omitempty"`
+	EnvironmentBanner   string `json:"environmentBanner,omitempty"`
 }

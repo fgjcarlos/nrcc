@@ -27,6 +27,9 @@ type ConfigService struct {
 	store   *store.JSONStore[model.NodeRedConfig]
 	dataDir string
 	hostSvc *HostService
+	// themeInstaller installs a theme preset package (issue #1078); nil
+	// uses npm in the data dir.
+	themeInstaller func(ctx context.Context, spec string) error
 }
 
 // NewConfigService creates a new config service
@@ -181,6 +184,9 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 		if err := s.Validate(candidate); err != nil {
 			return err
 		}
+		if err := validateEditorThemeChange(*current, candidate); err != nil {
+			return err
+		}
 		s.decorateConfig(&candidate)
 		*current = candidate
 		return nil
@@ -189,6 +195,9 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 		return err
 	}
 
+	if err := s.syncEditorStylesheet(committed); err != nil {
+		return fmt.Errorf("config JSON committed but editor stylesheet update failed: %w", err)
+	}
 	if _, err := s.writeSettingsFile(s.renderSettings(committed), false); err != nil {
 		return fmt.Errorf("config JSON committed but settings.js update failed: %w", err)
 	}
@@ -322,6 +331,9 @@ func (s *ConfigService) commitStructured(full *model.NodeRedConfig, patch *model
 		if err := s.Validate(candidate); err != nil {
 			return err
 		}
+		if err := validateEditorThemeChange(*current, candidate); err != nil {
+			return err
+		}
 		// Keep state owned by EnvService and other configuration readers out
 		// of the structured apply's write set.
 		candidate.EnvVars = current.EnvVars
@@ -336,13 +348,17 @@ func (s *ConfigService) commitStructured(full *model.NodeRedConfig, patch *model
 	if err != nil {
 		return StructuredApplyInput{}, err
 	}
-	return StructuredApplyInput{
+	state := StructuredApplyInput{
 		Previous:  previous,
 		Committed: committed,
 		Content:   s.renderSettings(committed),
 		Live:      live,
 		BackupDir: filepath.Join(s.dataDir, "backups", "settings"),
-	}, nil
+	}
+	if err := s.syncEditorStylesheet(committed); err != nil {
+		return StructuredApplyInput{}, errors.Join(err, s.RestoreStructured(state))
+	}
+	return state, nil
 }
 
 // patchBase returns the live configuration a patch merges onto, plus a flag
@@ -375,10 +391,16 @@ func (s *ConfigService) patchBase() (model.NodeRedConfig, bool, error) {
 // RestoreStructured restores only fields still carrying this transaction's
 // committed values. Concurrent unrelated writes therefore survive recovery.
 func (s *ConfigService) RestoreStructured(state StructuredApplyInput) error {
-	return s.store.Update(func(current *model.NodeRedConfig) error {
+	var restored model.NodeRedConfig
+	err := s.store.Update(func(current *model.NodeRedConfig) error {
 		restoreUnchangedFields(current, state.Previous, state.Committed, structuredRestoreSkip)
+		restored = *current
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	return s.syncEditorStylesheet(restored)
 }
 
 // structuredRestoreSkip lists the fields the structured apply does not own:
@@ -822,6 +844,9 @@ func (s *ConfigService) writeSettingsFile(content string, syncStore bool) (model
 
 // Validate validates a configuration
 func (s *ConfigService) Validate(cfg model.NodeRedConfig) error {
+	if err := validateEditorAppearance(cfg); err != nil {
+		return err
+	}
 	// Use Port if set, otherwise use UIPort
 	port := cfg.Port
 	if port == 0 && cfg.UIPort > 0 {
@@ -1028,6 +1053,7 @@ func (s *ConfigService) renderSettings(cfg model.NodeRedConfig) string {
 	cfg.EditorTheme = s.mapEditorThemeUploads(cfg.EditorTheme, func(name string) string {
 		return filepath.Join(s.uploadsDir(), name)
 	})
+	cfg.EditorTheme = mergeEditorPageCSS(cfg.EditorTheme, s.editorStylesheetPath(), editorColorsActive(cfg.EditorColors))
 	path := s.hostSvc.Detect().Settings.Path
 	if path == "" {
 		path = filepath.Join(s.dataDir, "settings.js")
@@ -1557,6 +1583,11 @@ func renderEditorThemeBlock(cfg model.NodeRedConfig) string {
 
 	var builder strings.Builder
 	builder.WriteString("  editorTheme: {\n")
+
+	// theme preset (issue #1078); absent or "" is the Default.
+	if name, _ := theme["theme"].(string); name != "" {
+		fmt.Fprintf(&builder, "    theme: %s,\n", quote(name))
+	}
 
 	// page { title, favicon, css }
 	if page, ok := theme["page"].(map[string]any); ok {
