@@ -194,6 +194,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	dockerHandler.SetDockerService(dockerSvc)
 	aiConfigSvc := service.NewAIConfigService(dataDir, encKey)
 	aiHandler := handler.NewAIHandler(nil, aiConfigSvc)
+	tailscaleHandler := handler.NewTailscaleHandler(newTailscaleService(dataDir, encKey))
 
 	// Initialize audit service first so the apply pipeline (slice C
 	// of #758) can be wired to a real audit hook instead of a
@@ -251,6 +252,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	filesHandler.SetAuditService(auditSvc)
 	flowHandler.SetAuditService(auditSvc)
 	aiHandler.SetAuditService(auditSvc)
+	tailscaleHandler.SetAuditService(auditSvc)
 	// One RateLimiter for the whole auth surface. Two instances would keep
 	// independent in-memory bucket maps while persisting to the same
 	// ratelimit.json, so each could overwrite the other's buckets from a
@@ -509,6 +511,16 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 			r.Get("/status", aiHandler.GetStatus)
 			// #1022: analysis spends the operator's AI provider key; admin-only.
 			r.With(middleware.RateLimitIP(20, time.Hour), middleware.RequireAdmin).Post("/analyze/flow", aiHandler.PostAnalyzeFlow)
+		})
+
+		// #1080: managed Tailscale sidecar. Exposure configuration and the
+		// auth key are admin-only (ADR 0002).
+		r.Route("/api/access/tailscale", func(r chi.Router) {
+			r.Use(middleware.RequireAdmin)
+			r.Get("/", tailscaleHandler.GetStatus)
+			r.Post("/connect", tailscaleHandler.PostConnect)
+			r.Post("/disconnect", tailscaleHandler.PostDisconnect)
+			r.Post("/logout", tailscaleHandler.PostLogout)
 		})
 	})
 

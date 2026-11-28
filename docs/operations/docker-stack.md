@@ -115,6 +115,15 @@ ports are reachable via Tailscale without exposing them to the LAN.
 If you do not use Tailscale and need LAN access, change the host
 binding to `"0.0.0.0"` or remove the prefix.
 
+### With the managed Tailscale sidecar (no host commands)
+
+Enable the optional `tailscale` service with
+`docker compose --profile tailscale up -d`, then connect from
+**Settings → Access / VPN** with an auth key. The sidecar shares the nrcc
+network namespace, so the ports stay bound to `127.0.0.1` on the host and
+nothing is installed on the host. See
+[`handbook/operator/tailscale-sidecar.md`](../handbook/operator/tailscale-sidecar.md).
+
 ### With Tailscale (recommended for VPS)
 
 Tailscale routes to the host's loopback via `tailscale serve`,

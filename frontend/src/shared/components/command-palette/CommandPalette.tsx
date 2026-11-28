@@ -90,6 +90,7 @@ export function CommandPalette() {
       go('backups', 'backups:backupsTitle', '/backups', ['archive', 'restore', 'snapshot', 'recovery']),
       go('profile', 'common:profile', '/profile', ['account', 'password', 'user']),
       go('users', 'auth:userManagement', '/settings/users', ['admin', 'permissions', 'roles'], true),
+      go('access', 'access:title', '/settings/access', ['vpn', 'tailscale', 'tailnet', 'remote', 'access'], true),
       service('restart', ['service', 'runtime', 'reload'], async () => {
         await dashboardService.restartNodeRed();
         void refreshRuntime();

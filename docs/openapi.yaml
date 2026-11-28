@@ -61,6 +61,8 @@ tags:
     description: Node-RED runtime logs
   - name: AI
     description: AI provider configuration, capability status, and review-first flow analysis
+  - name: Access
+    description: Admin-only remote access through the optional managed Tailscale sidecar (#1080)
 
 security: []
 
@@ -2516,6 +2518,138 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/access/tailscale:
+    get:
+      tags: [Access]
+      operationId: getTailscaleStatus
+      summary: Get managed Tailscale status
+      description: "**Admin only.** Returns the sidecar connection state, tailnet IPs, MagicDNS name, access URLs, and exposure (`local` or `tailnet`). An unreachable sidecar reports `available: false` and `exposure: local`. The auth key is never returned."
+      security:
+        - bearerAuth: []
+          adminOnly: []
+      responses:
+        "200":
+          description: Tailscale status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_TailscaleStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/access/tailscale/connect:
+    post:
+      tags: [Access]
+      operationId: connectTailscale
+      summary: Connect the stack to a tailnet
+      description: "**Admin only.** Starts the sidecar with an auth key, hostname, and optional ACL tags. An empty `authKey` reuses the stored key. A supplied key is stored AES-GCM encrypted only after the sidecar accepts it, and is never returned or logged."
+      security:
+        - bearerAuth: []
+          adminOnly: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TailscaleConnectInput"
+      responses:
+        "200":
+          description: Tailscale status after the action
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_TailscaleStatus"
+        "400":
+          description: Invalid auth key, hostname, or tag, or no auth key supplied or stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          description: The sidecar rejected the request (`TAILSCALE_ERROR`); the auth key is redacted from the message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Sidecar not reachable (`TAILSCALE_UNAVAILABLE`) or NRCC_ENCRYPTION_KEY missing (`TAILSCALE_ENCRYPTION_KEY_REQUIRED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/access/tailscale/disconnect:
+    post:
+      tags: [Access]
+      operationId: disconnectTailscale
+      summary: Disconnect from the tailnet
+      description: "**Admin only.** Stops the sidecar connection (WantRunning=false). The node stays registered and the stored key is kept, so Connect resumes without a new key."
+      security:
+        - bearerAuth: []
+          adminOnly: []
+      responses:
+        "200":
+          description: Tailscale status after the action
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_TailscaleStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          description: The sidecar rejected the request (`TAILSCALE_ERROR`); the auth key is redacted from the message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Sidecar not reachable (`TAILSCALE_UNAVAILABLE`) or NRCC_ENCRYPTION_KEY missing (`TAILSCALE_ENCRYPTION_KEY_REQUIRED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/access/tailscale/logout:
+    post:
+      tags: [Access]
+      operationId: logoutTailscale
+      summary: Log out of the tailnet
+      description: "**Admin only.** Logs the node out of the tailnet and forgets the stored auth key. A new auth key is required to connect again."
+      security:
+        - bearerAuth: []
+          adminOnly: []
+      responses:
+        "200":
+          description: Tailscale status after the action
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_TailscaleStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          description: The sidecar rejected the request (`TAILSCALE_ERROR`); the auth key is redacted from the message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Sidecar not reachable (`TAILSCALE_UNAVAILABLE`) or NRCC_ENCRYPTION_KEY missing (`TAILSCALE_ENCRYPTION_KEY_REQUIRED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
 # ─── Components ──────────────────────────────────────────────────────────────────
 
 components:
@@ -4545,6 +4679,83 @@ components:
         - type: object
           properties:
             data: { $ref: "#/components/schemas/AIFlowResponse" }
+
+    TailscaleConnectInput:
+      type: object
+      properties:
+        authKey:
+          type: string
+          writeOnly: true
+          description: Tailscale auth key (`tskey-...`). Optional when one is stored. Never returned by NRCC.
+        hostname:
+          type: string
+          description: Tailnet machine name; lowercase letters, digits, and hyphens, at most 63 characters. Empty keeps the container hostname.
+        tags:
+          type: array
+          items:
+            type: string
+            pattern: "^tag:[A-Za-z0-9][A-Za-z0-9-]{0,62}$"
+          description: Optional ACL tags; the auth key must be allowed to apply them.
+
+    TailscaleStatus:
+      type: object
+      required: [available, connected, exposure, tailnetIPs, tags, authKeyConfigured]
+      properties:
+        available:
+          type: boolean
+          description: Whether the sidecar LocalAPI socket is reachable.
+        connected:
+          type: boolean
+        exposure:
+          type: string
+          enum: [local, tailnet]
+        backendState:
+          type: string
+          description: tailscaled backend state (NeedsLogin, NeedsMachineAuth, Stopped, Starting, Running).
+        hostname:
+          type: string
+        dnsName:
+          type: string
+          description: MagicDNS name without the trailing dot.
+        tailnetIPs:
+          type: array
+          items:
+            type: string
+        urls:
+          type: object
+          required: [nrcc, nodeRed]
+          properties:
+            nrcc:
+              type: string
+            nodeRed:
+              type: string
+        health:
+          type: array
+          items:
+            type: string
+        configuredHostname:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        authKeyConfigured:
+          type: boolean
+
+    SuccessEnvelope_TailscaleStatus:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data: { $ref: "#/components/schemas/TailscaleStatus" }
 
     SuccessEnvelope_AIConfig:
       allOf:

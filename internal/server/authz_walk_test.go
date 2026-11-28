@@ -120,6 +120,11 @@ var routeAuthz = map[string]authzLevel{
 	"POST /api/env/bulk":                         authzAdmin,
 	"POST /api/env/import-from-node-red":         authzAdmin,
 	"PUT /api/ai/config":                         authzAdmin,
+	// #1080: Tailscale exposure and its auth key are admin-only (ADR 0002).
+	"GET /api/access/tailscale/":                 authzAdmin,
+	"POST /api/access/tailscale/connect":         authzAdmin,
+	"POST /api/access/tailscale/disconnect":      authzAdmin,
+	"POST /api/access/tailscale/logout":          authzAdmin,
 	"POST /api/ai/config/test":                   authzAdmin,
 	// #1022: raw flows.json export and the AI analysis that spends the
 	// operator's provider key are admin-only.
