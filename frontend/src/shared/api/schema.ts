@@ -942,11 +942,86 @@ export interface paths {
         put?: never;
         /**
          * Set an environment variable
-         * @description Creates or updates an environment variable. If Node-RED is currently running,
-         *     it is restarted automatically. The `restarted` field in the response indicates
-         *     whether a restart was triggered.
+         * @description Creates or updates an environment variable in NRCC's store. The change is
+         *     staged: Node-RED is never restarted here (`restarted` is always `false`).
+         *     `pendingRestart` is `true` while Node-RED runs with older values; call
+         *     `POST /api/env/apply` to restart once.
          */
         post: operations["postEnv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/env/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the effective environment variables
+         * @description Read-only view of every variable Node-RED receives, one row per key, with
+         *     its winning `source` and the lower-precedence layers it `shadows`.
+         *     Precedence, highest first: `node-red` (unmanaged global-config entries),
+         *     `dotenv`, `nrcc`, `container`. Container-only keys are not listed.
+         *     Encrypted values are blank for everyone; container values are always
+         *     `********`; non-admin callers receive every other non-empty value, shadows
+         *     included, as `********`. Never writes and never runs host commands.
+         */
+        get: operations["getEnvEffective"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/env/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply staged environment changes
+         * @description **Admin-only.** Restarts Node-RED once so it launches with the staged
+         *     environment (the launch reconciles the global-config mirror). When
+         *     Node-RED is not running the mirror is reconciled immediately and no
+         *     restart happens. `409 APPLY_IN_FLIGHT` when another apply holds the
+         *     data-dir lock; `503 NODE_RED_SYNC_UNAVAILABLE` when management is disabled.
+         */
+        post: operations["postEnvApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/env/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate or import environment variables in bulk
+         * @description Parses `KEY=VALUE[#type]` lines. With `commit: false` (default) it only
+         *     validates and returns the report. With `commit: true` the valid lines are
+         *     written to NRCC's store without restarting Node-RED; `pendingRestart`
+         *     reports whether an apply is needed. An invalid payload answers 400 with
+         *     the same report.
+         */
+        post: operations["postEnvBulk"];
         delete?: never;
         options?: never;
         head?: never;
@@ -965,9 +1040,9 @@ export interface paths {
         post?: never;
         /**
          * Delete an environment variable
-         * @description Deletes the specified environment variable. If Node-RED is running it is
-         *     restarted automatically. Returns 204 if no restart occurred, or 200 with
-         *     a restart confirmation if one did.
+         * @description Deletes the specified environment variable from NRCC's store. The change is
+         *     staged and never restarts Node-RED; `pendingRestart` reports whether an
+         *     apply is needed.
          */
         delete: operations["deleteEnv"];
         options?: never;
@@ -989,6 +1064,8 @@ export interface paths {
          * @description Imports Node-RED 5 `global-config` environment entries. Existing NRCC-managed
          *     entries, including encrypted secrets, take precedence. Entries previously
          *     imported from Node-RED are refreshed only when their value or type changes.
+         *     With `commit: true` the entries are adopted into NRCC's store without
+         *     restarting Node-RED.
          */
         post: operations["importFromNodeRedEnv"];
         delete?: never;
@@ -1017,8 +1094,8 @@ export interface paths {
         get: operations["getDotenv"];
         /**
          * Save .env file content
-         * @description Replaces the entire `data/.env` file. If Node-RED is running it is
-         *     restarted automatically.
+         * @description Replaces the entire `data/.env` file. The change is staged and never
+         *     restarts Node-RED; `pendingRestart` reports whether an apply is needed.
          */
         put: operations["putDotenv"];
         post?: never;
@@ -2061,6 +2138,69 @@ export interface components {
              */
             source?: "nrcc" | "node-red";
         };
+        EffectiveEnvShadow: {
+            /** @enum {string} */
+            source: "node-red" | "dotenv" | "nrcc" | "container";
+            value: string;
+            encrypted: boolean;
+        };
+        EffectiveEnvVar: {
+            key: string;
+            /** @description Masked per the rules on `GET /api/env/effective` */
+            value: string;
+            /** @enum {string} */
+            type: "string" | "number" | "boolean" | "secret";
+            description: string;
+            encrypted: boolean;
+            /**
+             * @description Highest-precedence layer that defines the key
+             * @enum {string}
+             */
+            source: "node-red" | "dotenv" | "nrcc" | "container";
+            /** @description True when the key exists in NRCC's store (editable and deletable) */
+            managed: boolean;
+            /** @description Lower-precedence layers that also define the key, highest first */
+            shadows: components["schemas"]["EffectiveEnvShadow"][];
+        };
+        EffectiveEnvList: {
+            variables: components["schemas"]["EffectiveEnvVar"][];
+            /** @description Keys of Node-RED global-config entries NRCC does not manage (drift) */
+            unmanaged: string[];
+            /** @description Node-RED runs with older NRCC/dotenv values than the stored ones */
+            pendingRestart: boolean;
+            /** @enum {string} */
+            runtime: "running" | "stopped" | "unmanaged";
+        };
+        BulkEnvRequest: {
+            /** @description `KEY=VALUE[#type]` lines; empty lines and `#` comments are ignored */
+            content: string;
+            /**
+             * @description Persist the valid lines instead of only validating them
+             * @default false
+             */
+            commit: boolean;
+        };
+        BulkEnvLine: {
+            line: number;
+            key: string;
+            value?: string;
+            type?: string;
+        };
+        BulkEnvIssue: {
+            line: number;
+            key?: string;
+            reason: string;
+        };
+        BulkEnvResult: {
+            lines: components["schemas"]["BulkEnvLine"][];
+            issues: components["schemas"]["BulkEnvIssue"][];
+            valid: boolean;
+            summary: string;
+            /** @description Present on commit; always false because commits are staged */
+            restarted?: boolean;
+            /** @description Present on commit; true when Node-RED needs an apply */
+            pendingRestart?: boolean;
+        };
         NodeRedEnvImportRequest: {
             /** @default true */
             commit: boolean;
@@ -2082,6 +2222,10 @@ export interface components {
             issues: components["schemas"]["NodeRedEnvImportIssue"][];
             valid: boolean;
             summary: string;
+            /** @description Present on commit; always false because commits are staged */
+            restarted?: boolean;
+            /** @description Present on commit; true when Node-RED needs an apply */
+            pendingRestart?: boolean;
         };
         SettingsDocument: {
             /** @description Absolute path to settings.js on the host */
@@ -2434,8 +2578,10 @@ export interface components {
         };
         EnvSetResult: {
             message: string;
-            /** @description True if Node-RED was restarted after the change */
+            /** @description True only when the call restarted Node-RED (`POST /api/env/apply`); always false for staged mutations */
             restarted: boolean;
+            /** @description True while Node-RED runs with older environment values */
+            pendingRestart: boolean;
         };
         DotenvContent: {
             /** @description Raw .env file text */
@@ -2919,6 +3065,22 @@ export interface components {
             timestamp: string;
         } & {
             data?: components["schemas"]["EnvSetResult"];
+        };
+        SuccessEnvelope_EffectiveEnvList: {
+            /** @enum {boolean} */
+            success: true;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["EffectiveEnvList"];
+        };
+        SuccessEnvelope_BulkEnvResult: {
+            /** @enum {boolean} */
+            success: true;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["BulkEnvResult"];
         };
         SuccessEnvelope_NodeRedEnvImportResult: {
             /** @enum {boolean} */
@@ -4685,6 +4847,80 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getEnvEffective: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective environment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_EffectiveEnvList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postEnvApply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_EnvSetResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    postEnvBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEnvRequest"];
+            };
+        };
+        responses: {
+            /** @description Validation report, or the committed lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_BulkEnvResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     deleteEnv: {
         parameters: {
             query?: never;
@@ -4697,7 +4933,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Variable deleted and Node-RED restarted */
+            /** @description Variable deleted (staged, no restart triggered) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4705,13 +4941,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SuccessEnvelope_EnvSetResult"];
                 };
-            };
-            /** @description Variable deleted (no restart triggered) */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalError"];

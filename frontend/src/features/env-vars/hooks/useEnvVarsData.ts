@@ -3,32 +3,19 @@ import { envService } from '@/features/env-vars/services';
 
 import { queryKeys } from '@/shared/lib/queryKeys';
 export function useEnvVarsData() {
-  // Query for all environment variables
+  // Effective list: every variable Node-RED receives, plus drift and pending state.
   const envVarsQuery = useQuery({
     queryKey: queryKeys.envVars.root,
-    queryFn: envService.getAll,
-  });
-
-  // Query for .env file content
-  const dotenvQuery = useQuery({
-    queryKey: queryKeys.envVars.dotenv,
-    queryFn: envService.getDotenv,
+    queryFn: envService.getEffective,
   });
 
   return {
-    // Environment variables
-    envVars: envVarsQuery.data ?? [],
+    envVars: envVarsQuery.data?.variables ?? [],
+    unmanaged: envVarsQuery.data?.unmanaged ?? [],
+    pendingRestart: envVarsQuery.data?.pendingRestart ?? false,
     isLoading: envVarsQuery.isLoading,
     isError: envVarsQuery.isError,
     error: envVarsQuery.error,
-
-    // .env file
-    dotenvContent: dotenvQuery.data?.content ?? '',
-    isDotenvLoading: dotenvQuery.isLoading,
-    isDotenvError: dotenvQuery.isError,
-
-    // Refetch functions
     refetchEnvVars: envVarsQuery.refetch,
-    refetchDotenv: dotenvQuery.refetch,
   };
 }

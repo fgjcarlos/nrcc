@@ -52,43 +52,9 @@ func (s *EnvService) activeNodeRedUserDir() (string, error) {
 	return rt.UserDir, nil
 }
 
-// syncNodeRedGlobalEnv updates the Node-RED 5 global-config node stored in
-// flows.json. A nil variable removes the key; secrets call this path with nil
-// because their values must remain in NRCC's encrypted store and process env.
-func (s *EnvService) syncNodeRedGlobalEnv(key string, envVar *model.EnvVar) error {
-	if err := ValidateEnvKey(key); err != nil {
-		return err
-	}
-	cfg, err := s.configSvc.Get()
-	if err != nil {
-		return fmt.Errorf("read Node-RED config: %w", err)
-	}
-	return s.syncNodeRedGlobalEnvValues(cfg, []string{key}, map[string]*model.EnvVar{key: envVar})
-}
-
-func (s *EnvService) syncNodeRedGlobalEnvs(keys []string) error {
-	cfg, err := s.configSvc.Get()
-	if err != nil {
-		return fmt.Errorf("read Node-RED config: %w", err)
-	}
-	wanted := make(map[string]struct{}, len(keys))
-	changes := make(map[string]*model.EnvVar, len(keys))
-	for _, key := range keys {
-		if err := ValidateEnvKey(key); err != nil {
-			return err
-		}
-		wanted[key] = struct{}{}
-		changes[key] = nil
-	}
-	for i := range cfg.EnvVars {
-		envVar := &cfg.EnvVars[i]
-		if _, ok := wanted[envVar.Key]; ok && !envVar.Encrypted && envVar.Type != "secret" {
-			changes[envVar.Key] = envVar
-		}
-	}
-	return s.syncNodeRedGlobalEnvValues(cfg, keys, changes)
-}
-
+// syncNodeRedGlobalEnvValues rewrites the listed keys in the Node-RED 5
+// global-config node of flows.json: a nil change removes the key. It is the
+// single flows.json writer; only ReconcileMirror calls it.
 func (s *EnvService) syncNodeRedGlobalEnvValues(cfg model.NodeRedConfig, keys []string, changes map[string]*model.EnvVar) error {
 
 	flowFile := cfg.FlowFile
@@ -118,9 +84,9 @@ func (s *EnvService) syncNodeRedGlobalEnvValues(cfg model.NodeRedConfig, keys []
 	// read-modify-rename. flock is OS-managed (auto-released on process
 	// death) and serializes against other flock-aware writers; Node-RED
 	// itself does not currently flock, so an unflocked third-party write
-	// can still race at the filesystem level — this is mitigated by the
-	// handler-side withManagedNodeRedStopped wrapper (best-effort) but is
-	// not enforced here. flockExclusive uses LOCK_NB so contention surfaces
+	// can still race at the filesystem level — this is mitigated because
+	// NRCC only reconciles the mirror while Node-RED is stopped (launch path
+	// or staging with a stopped runtime) but is not enforced here. flockExclusive uses LOCK_NB so contention surfaces
 	// immediately instead of hanging a request handler.
 	lockFile, err := flockExclusive(flowPath)
 	if err != nil {
@@ -129,13 +95,14 @@ func (s *EnvService) syncNodeRedGlobalEnvValues(cfg model.NodeRedConfig, keys []
 	defer func() { _ = lockFile.Close() }()
 
 	mode := os.FileMode(0o644)
+	// #nosec G304,G703 -- flowPath is confined to the data directory above.
 	data, err := os.ReadFile(flowPath)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("read Node-RED flows: %w", err)
 		}
 		data = []byte("[]")
-	} else if info, statErr := os.Stat(flowPath); statErr == nil {
+	} else if info, statErr := os.Stat(flowPath); statErr == nil { // #nosec G703 -- same confined path
 		mode = info.Mode().Perm()
 	}
 
@@ -236,6 +203,7 @@ func (s *EnvService) syncNodeRedGlobalEnvValues(cfg model.NodeRedConfig, keys []
 		return nil
 	}
 
+	// #nosec G703 -- flowPath is confined to the data directory above.
 	if err := os.MkdirAll(filepath.Dir(flowPath), 0o750); err != nil {
 		return fmt.Errorf("create Node-RED flow directory: %w", err)
 	}
@@ -244,6 +212,7 @@ func (s *EnvService) syncNodeRedGlobalEnvValues(cfg model.NodeRedConfig, keys []
 		return fmt.Errorf("create temporary Node-RED flow file: %w", err)
 	}
 	tmpPath := tmp.Name()
+	// #nosec G703 -- flowPath is confined to the data directory above.
 	defer func() { _ = os.Remove(tmpPath) }()
 	if err := tmp.Chmod(mode); err != nil {
 		_ = tmp.Close()
@@ -260,6 +229,7 @@ func (s *EnvService) syncNodeRedGlobalEnvValues(cfg model.NodeRedConfig, keys []
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temporary Node-RED flows: %w", err)
 	}
+	// #nosec G703 -- flowPath is confined to the data directory above.
 	if err := os.Rename(tmpPath, flowPath); err != nil {
 		return fmt.Errorf("publish Node-RED flows: %w", err)
 	}
@@ -272,7 +242,7 @@ func (s *EnvService) nodeRedGlobalEnvList() ([]nodeRedGlobalEnv, error) {
 	if s == nil || s.configSvc == nil {
 		return nil, fmt.Errorf("env service not initialised")
 	}
-	cfg, err := s.configSvc.Get()
+	cfg, err := s.configSvc.readStored()
 	if err != nil {
 		return nil, fmt.Errorf("read Node-RED config: %w", err)
 	}
@@ -297,6 +267,7 @@ func (s *EnvService) nodeRedGlobalEnvList() ([]nodeRedGlobalEnv, error) {
 	if err != nil || rel == ".." || filepath.IsAbs(rel) || (len(rel) > 3 && rel[:3] == ".."+string(filepath.Separator)) {
 		return nil, fmt.Errorf("flow file must stay inside Node-RED data directory")
 	}
+	// #nosec G304,G703 -- flowPath is confined to the data directory above.
 	data, err := os.ReadFile(flowPath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -357,15 +328,12 @@ func (s *EnvService) ImportFromNodeRed(commit bool, stopAndRestart func(func() e
 			Summary: "no global-config entries in Node-RED",
 		}, nil
 	}
-	if _, err := s.List(); err != nil {
-		return BulkEnvResult{}, err
-	}
-	config, err := s.configSvc.Get()
+	config, err := s.configSvc.readStored()
 	if err != nil {
 		return BulkEnvResult{}, err
 	}
 	managed := make(map[string]model.EnvVar, len(config.EnvVars))
-	for _, ev := range config.EnvVars {
+	for _, ev := range migrateEnvVars(config.EnvVars) {
 		managed[ev.Key] = ev
 	}
 
@@ -423,7 +391,7 @@ func (s *EnvService) ImportFromNodeRed(commit bool, stopAndRestart func(func() e
 	}
 	apply := func() error {
 		for _, line := range toImport {
-			if err := s.set(line.Key, line.Value, line.Type, "imported from Node-RED", false, "node-red", false); err != nil {
+			if err := s.set(line.Key, line.Value, line.Type, "imported from Node-RED", false, "node-red"); err != nil {
 				return fmt.Errorf("line %d (%s): %w", line.Line, line.Key, err)
 			}
 		}

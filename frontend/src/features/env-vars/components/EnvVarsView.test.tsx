@@ -1,14 +1,21 @@
-import { StrictMode } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EffectiveEnvVar } from '@/features/env-vars/services';
 import { EnvVarsView } from './EnvVarsView';
 
-const { importFromNodeRed, refetchEnvVars, toastError, dataState } = vi.hoisted(() => ({
+const { importFromNodeRed, adopt, apply, dataState, authState } = vi.hoisted(() => ({
   importFromNodeRed: vi.fn(),
-  refetchEnvVars: vi.fn(),
-  toastError: vi.fn(),
-  dataState: { isLoading: false },
+  adopt: vi.fn(),
+  apply: vi.fn(),
+  dataState: {
+    isLoading: false,
+    isError: false,
+    envVars: [] as EffectiveEnvVar[],
+    unmanaged: [] as string[],
+    pendingRestart: false,
+  },
+  authState: { role: 'admin' },
 }));
 
 vi.mock('@/features/env-vars/services', () => ({
@@ -16,29 +23,43 @@ vi.mock('@/features/env-vars/services', () => ({
 }));
 
 vi.mock('@/features/env-vars/hooks', () => ({
-  useEnvVarsData: () => ({ envVars: [], isLoading: dataState.isLoading, refetchEnvVars }),
+  useEnvVarsData: () => ({ ...dataState, refetchEnvVars: vi.fn() }),
   useEnvVarsActions: () => ({
     createMutation: { mutate: vi.fn(), isPending: false },
     deleteMutation: { mutate: vi.fn(), isPending: false },
+    adoptMutation: { mutate: adopt, isPending: false },
+    applyMutation: { mutate: apply, isPending: false },
   }),
 }));
 
 vi.mock('@/features/auth/hooks', () => ({
-  useAuth: () => ({ user: { role: 'admin' } }),
+  useAuth: () => ({ user: { role: authState.role } }),
 }));
 
 // The .env editor fetches through React Query; the tab switch only needs its panel.
 vi.mock('./DotenvEditor', () => ({ DotenvEditor: () => <p>dotenv editor</p> }));
 
-vi.mock('sonner', () => ({ toast: { error: toastError } }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+
+const row = (over: Partial<EffectiveEnvVar>): EffectiveEnvVar => ({
+  key: 'API_URL',
+  value: 'https://x',
+  type: 'string',
+  description: '',
+  encrypted: false,
+  source: 'nrcc',
+  managed: true,
+  shadows: [],
+  ...over,
+});
 
 describe('EnvVarsView', () => {
   beforeEach(() => {
     importFromNodeRed.mockReset();
-    refetchEnvVars.mockReset();
-    toastError.mockReset();
-    dataState.isLoading = false;
-    importFromNodeRed.mockResolvedValue({ lines: [], issues: [], valid: true, summary: '', status: 'synced' });
+    adopt.mockReset();
+    apply.mockReset();
+    Object.assign(dataState, { isLoading: false, isError: false, envVars: [], unmanaged: [], pendingRestart: false });
+    authState.role = 'admin';
   });
 
   it('switches between the configured table and the .env file through a labelled tablist', async () => {
@@ -55,8 +76,7 @@ describe('EnvVarsView', () => {
     await user.keyboard('{ArrowRight}');
     expect(dotenv).toHaveFocus();
     expect(dotenv).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tabpanel', { name: '.env file' })).toHaveTextContent('dotenv editor');
-    await waitFor(() => expect(importFromNodeRed).toHaveBeenCalled());
+    expect(screen.getByRole('tabpanel', { name: '.env file (advanced)' })).toHaveTextContent('dotenv editor');
   });
 
   it('opens on the heading and a one-line intro, without a kicker', async () => {
@@ -65,8 +85,7 @@ describe('EnvVarsView', () => {
     const heading = screen.getByRole('heading', { level: 1, name: 'Environment variables' });
     expect(heading.previousElementSibling).toBeNull();
     expect(screen.queryByText('Secrets')).toBeNull();
-    expect(screen.getByText('Variables Node-RED runs with. Any change restarts Node-RED if it is running.')).toBeInTheDocument();
-    await waitFor(() => expect(importFromNodeRed).toHaveBeenCalled());
+    expect(screen.getByText('Every variable Node-RED receives, with its source and what it overrides. Changes are staged until you apply them.')).toBeInTheDocument();
   });
 
   it('ranks the empty state directly under the page heading (no skipped level)', async () => {
@@ -74,7 +93,6 @@ describe('EnvVarsView', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: 'No environment variables configured' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
-    await waitFor(() => expect(importFromNodeRed).toHaveBeenCalled());
   });
 
   it('announces loading through the shared status instead of a table row', async () => {
@@ -84,94 +102,95 @@ describe('EnvVarsView', () => {
     const panel = screen.getByRole('tabpanel', { name: 'Configured' });
     expect(within(panel).getByRole('status')).toHaveTextContent('Loading...');
     expect(within(panel).queryByRole('table')).toBeNull();
-    await waitFor(() => expect(importFromNodeRed).toHaveBeenCalled());
   });
 
-  it('imports Node-RED globals once on mount and refreshes the list', async () => {
-    importFromNodeRed.mockResolvedValue({
-      lines: [{ line: 1, key: 'FROM_NODE_RED', value: 'yes', type: 'string' }],
-      issues: [],
-      valid: true,
-      summary: '1 variable(s) ready',
-      status: 'synced',
-    });
-
-    render(
-      <StrictMode>
-        <EnvVarsView />
-      </StrictMode>,
-    );
-
-    await waitFor(() => expect(importFromNodeRed).toHaveBeenCalledTimes(1));
-    expect(importFromNodeRed).toHaveBeenCalledWith(true);
-    await waitFor(() => expect(refetchEnvVars).toHaveBeenCalledTimes(1));
-  });
-
-  it('ignores a completed import after unmount', async () => {
-    let resolveImport!: (result: {
-      lines: { line: number; key: string; value: string; type: string }[];
-      issues: never[];
-      valid: boolean;
-      summary: string;
-      status: 'synced';
-    }) => void;
-    importFromNodeRed.mockReturnValue(new Promise((resolve) => {
-      resolveImport = resolve;
-    }));
-
-    const { unmount } = render(<EnvVarsView />);
-    unmount();
-    resolveImport({
-      lines: [{ line: 1, key: 'FROM_NODE_RED', value: 'yes', type: 'string' }],
-      issues: [],
-      valid: true,
-      summary: '1 variable(s) ready',
-      status: 'synced',
-    });
+  it('does not import or mutate on mount', async () => {
+    render(<EnvVarsView />);
 
     await Promise.resolve();
-    expect(refetchEnvVars).not.toHaveBeenCalled();
-    expect(toastError).not.toHaveBeenCalled();
+    expect(importFromNodeRed).not.toHaveBeenCalled();
+    expect(adopt).not.toHaveBeenCalled();
+    expect(apply).not.toHaveBeenCalled();
   });
 
-  it('shows an inline unavailable state and retains the manual resync action', async () => {
-    importFromNodeRed.mockResolvedValue({
-      lines: [],
-      issues: [{ line: 0, reason: 'managed runtime disabled' }],
-      valid: false,
-      summary: 'managed runtime disabled',
-      status: 'unavailable',
-    });
-
+  it('renders an empty list as an empty state, never as an error', () => {
     render(<EnvVarsView />);
 
-    expect(await screen.findByTestId('node-red-sync-status')).toHaveTextContent('Node-RED synchronization is unavailable');
-    await screen.getByRole('button', { name: 'Resync Node-RED' }).click();
-    await waitFor(() => expect(importFromNodeRed).toHaveBeenCalledTimes(2));
+    const panel = screen.getByRole('tabpanel', { name: 'Configured' });
+    expect(within(panel).getByRole('heading', { level: 2, name: 'No environment variables configured' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Could not load environment variables')).toBeNull();
   });
 
-  it('shows synchronization progress and errors inline', async () => {
-    let resolveImport!: (result: {
-      lines: never[];
-      issues: { line: number; reason: string }[];
-      valid: boolean;
-      summary: string;
-      status: 'error';
-    }) => void;
-    importFromNodeRed.mockReturnValue(new Promise((resolve) => {
-      resolveImport = resolve;
-    }));
-
+  it('shows source chips and what each variable overrides', () => {
+    dataState.envVars = [
+      row({
+        key: 'API_URL',
+        value: 'https://x',
+        source: 'dotenv',
+        shadows: [{ source: 'nrcc', value: 'https://y', encrypted: false }, { source: 'container', value: '********', encrypted: false }],
+      }),
+      row({ key: 'FROM_NODE_RED', value: 'yes', source: 'node-red', managed: false }),
+    ];
     render(<EnvVarsView />);
 
-    expect(await screen.findByTestId('node-red-sync-status')).toHaveTextContent('Synchronizing Node-RED environment entries');
-    resolveImport({
-      lines: [],
-      issues: [{ line: 0, reason: 'flows.json is malformed' }],
-      valid: false,
-      summary: 'flows.json is malformed',
-      status: 'error',
-    });
-    expect(await screen.findByTestId('node-red-sync-status')).toHaveTextContent('Could not synchronize Node-RED environment entries');
+    const apiRow = screen.getByRole('row', { name: /API_URL/ });
+    expect(within(apiRow).getByRole('status', { name: 'dotenv' })).toBeInTheDocument();
+    expect(apiRow).toHaveTextContent('NRCC: https://y');
+    expect(apiRow).toHaveTextContent('Container: ********');
+    const nodeRedRow = screen.getByRole('row', { name: /FROM_NODE_RED/ });
+    expect(within(nodeRedRow).getByRole('status', { name: 'Node-RED' })).toBeInTheDocument();
+  });
+
+  it('offers edit and delete only for managed variables', () => {
+    dataState.envVars = [row({ key: 'MANAGED' }), row({ key: 'DRIFT', source: 'node-red', managed: false })];
+    render(<EnvVarsView />);
+
+    expect(screen.getByRole('button', { name: 'Edit MANAGED' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete MANAGED' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit DRIFT' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete DRIFT' })).toBeNull();
+  });
+
+  it('shows the drift banner and adopts with one click', async () => {
+    dataState.unmanaged = ['FOO', 'BAR'];
+    render(<EnvVarsView />);
+
+    const banner = screen.getByTestId('env-drift-banner');
+    expect(banner).toHaveTextContent('2 variables in Node-RED are not managed by NRCC');
+    await userEvent.click(within(banner).getByRole('button', { name: 'Adopt' }));
+    expect(adopt).toHaveBeenCalledTimes(1);
+    expect(importFromNodeRed).not.toHaveBeenCalled();
+  });
+
+  it('shows no drift banner when nothing is unmanaged', () => {
+    render(<EnvVarsView />);
+
+    expect(screen.queryByTestId('env-drift-banner')).toBeNull();
+    expect(screen.queryByTestId('env-pending-banner')).toBeNull();
+  });
+
+  it('shows the pending-restart banner and applies with one click', async () => {
+    dataState.pendingRestart = true;
+    render(<EnvVarsView />);
+
+    const banner = screen.getByTestId('env-pending-banner');
+    expect(banner).toHaveTextContent('Pending restart');
+    await userEvent.click(within(banner).getByRole('button', { name: 'Apply' }));
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives viewers the pending indicator without any mutating control', () => {
+    authState.role = 'viewer';
+    dataState.pendingRestart = true;
+    dataState.unmanaged = ['FOO'];
+    dataState.envVars = [row({ key: 'MANAGED' })];
+    render(<EnvVarsView />);
+
+    expect(screen.getByTestId('env-pending-banner')).toHaveTextContent('Pending restart');
+    expect(screen.queryByTestId('env-drift-banner')).toBeNull();
+    for (const name of ['Apply', 'Adopt', 'Edit MANAGED', 'Delete MANAGED', 'Add', 'Bulk import']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });

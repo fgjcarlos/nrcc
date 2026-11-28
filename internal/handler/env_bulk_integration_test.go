@@ -33,19 +33,19 @@ func TestBulkEndpoint_400OnCapExceeded(t *testing.T) {
 	}
 }
 
-func TestBulkEndpoint_FinalSyncFailure500(t *testing.T) {
+// A broken flows.json must not fail an import whose store write committed:
+// staging never reads flows.json, and the next launch retries the mirror.
+func TestBulkEndpoint_MirrorFailureDoesNotFailStaging(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "flows.json"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	handler := NewEnvHandler(service.NewEnvService(service.NewIsolatedConfigService(dir)), dir)
-	w := postBulkEnv(t, handler, "COMMITTED=value", true)
+	envHandler := NewEnvHandler(service.NewEnvService(service.NewIsolatedConfigService(dir)), dir)
+	envHandler.SetProcessManager(service.NewProcessManager("node-red", dir))
+	w := postBulkEnv(t, envHandler, "COMMITTED=value", true)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("status=%d body=%s, want 500", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "BULK_IMPORT_FAILED") || !strings.Contains(w.Body.String(), "committed") {
-		t.Fatalf("response lacks failure code or committed-state context: %s", w.Body.String())
+	if w.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s, want 200", w.Code, w.Body.String())
 	}
 	config, err := service.NewIsolatedConfigService(dir).Get()
 	if err != nil {
@@ -71,6 +71,9 @@ func testBulkEndpointCapRejection(t *testing.T, commit bool) {
 	svc := service.NewEnvService(service.NewIsolatedConfigService(dir))
 	if err := svc.Set("EXISTING", "keep", "string", "", false); err != nil {
 		t.Fatalf("seed state: %v", err)
+	}
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatalf("seed mirror: %v", err)
 	}
 	// #nosec G304 -- test fixture: dir comes from t.TempDir().
 	beforeConfig, err := os.ReadFile(filepath.Join(dir, "config.json"))
@@ -130,7 +133,7 @@ func TestEnvHandler_RemainingEnvironmentEndpoints(t *testing.T) {
 	router.Delete("/api/env/{key}", handler.DeleteEnv)
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/api/env/DELETE_ME", nil))
-	if w.Code != http.StatusNoContent {
+	if w.Code != http.StatusOK {
 		t.Fatalf("DeleteEnv status=%d body=%s", w.Code, w.Body.String())
 	}
 
@@ -146,11 +149,11 @@ func TestEnvHandler_RemainingEnvironmentEndpoints(t *testing.T) {
 	}
 	w = httptest.NewRecorder()
 	handler.PutDotenv(w, httptest.NewRequest(http.MethodPut, "/api/env/dotenv", strings.NewReader(`{"content":"A=1"}`)))
-	if w.Code != http.StatusOK || handler.restartIfRunning() {
-		t.Fatalf("PutDotenv status=%d restarted=true body=%s", w.Code, w.Body.String())
+	if w.Code != http.StatusOK {
+		t.Fatalf("PutDotenv status=%d body=%s", w.Code, w.Body.String())
 	}
-	if _, err := handler.withManagedNodeRedStopped(func() error { return errors.New("change failed") }); err == nil {
-		t.Fatal("withManagedNodeRedStopped error=nil")
+	if _, err := handler.stage(func() error { return errors.New("change failed") }); err == nil {
+		t.Fatal("stage error=nil")
 	}
 
 	handler.SetManagedRuntime(false)

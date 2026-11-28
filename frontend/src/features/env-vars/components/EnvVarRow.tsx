@@ -1,13 +1,22 @@
-import { type EnvVar } from '@/features/env-vars/services/envService';
+import { type EffectiveEnvVar } from '@/features/env-vars/services/envService';
 import { Eye, EyeOff, Trash2, Pencil } from 'lucide-react';
 import { useT } from '@/i18n';
 import { StatusChip } from '@/shared/components/ui';
 
-export function EnvVarRow({ envVar, onDelete, onToggleSecret, onEdit, showSecret }: {
-  envVar: EnvVar;
+const SOURCE_LABEL = {
+  nrcc: 'env-vars:sourceNrcc',
+  dotenv: 'env-vars:sourceDotenv',
+  'node-red': 'env-vars:sourceNodeRed',
+  container: 'env-vars:sourceContainer',
+} as const;
+
+export function EnvVarRow({ envVar, canManage, onDelete, onToggleSecret, onEdit, showSecret }: {
+  envVar: EffectiveEnvVar;
+  /** Admin and the key lives in NRCC's store: only then can it be edited or deleted. */
+  canManage: boolean;
   onDelete: (key: string) => void;
   onToggleSecret: (key: string) => void;
-  onEdit: (envVar: EnvVar) => void;
+  onEdit: (envVar: EffectiveEnvVar) => void;
   showSecret: boolean;
 }) {
   const { t } = useT();
@@ -43,27 +52,40 @@ export function EnvVarRow({ envVar, onDelete, onToggleSecret, onEdit, showSecret
       </td>
       <td data-label={t('env-vars:colSource')}>
         <StatusChip size="sm" className="whitespace-nowrap">
-          {envVar.source === 'node-red' ? 'Node-RED' : 'NRCC'}
+          {t(SOURCE_LABEL[envVar.source])}
         </StatusChip>
+      </td>
+      <td data-label={t('env-vars:colOverrides')} className="text-xs text-ds-text-secondary">
+        {envVar.shadows.length === 0 ? '-' : (
+          <ul className="space-y-0.5">
+            {envVar.shadows.map((shadow) => (
+              <li key={shadow.source} className="font-mono [overflow-wrap:anywhere]">
+                {t(SOURCE_LABEL[shadow.source])}: {shadow.encrypted ? t('env-vars:overrideSecret') : shadow.value || '-'}
+              </li>
+            ))}
+          </ul>
+        )}
       </td>
       <td data-label={t('env-vars:colDescription')} className="text-ds-text-secondary">{envVar.description || '-'}</td>
       <td data-label={t('env-vars:colActions')} className="text-right">
-        <div className="flex items-center justify-end gap-2">
-          <button
-            onClick={() => onEdit(envVar)}
-            aria-label={`${t('common:edit')} ${envVar.key}`}
-            className="rounded p-2 text-primary transition-colors hover:bg-primary/10"
-          >
-            <Pencil className="w-4 h-4" aria-hidden="true" />
-          </button>
-          <button
-            onClick={() => onDelete(envVar.key)}
-            aria-label={`${t('common:delete')} ${envVar.key}`}
-            className="rounded p-2 text-error transition-colors hover:bg-error/10"
-          >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
+        {canManage && (
+          <div className="flex items-center justify-end gap-2">
+            <button
+              onClick={() => onEdit(envVar)}
+              aria-label={`${t('common:edit')} ${envVar.key}`}
+              className="rounded p-2 text-primary transition-colors hover:bg-primary/10"
+            >
+              <Pencil className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              onClick={() => onDelete(envVar.key)}
+              aria-label={`${t('common:delete')} ${envVar.key}`}
+              className="rounded p-2 text-error transition-colors hover:bg-error/10"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </td>
     </tr>
   );

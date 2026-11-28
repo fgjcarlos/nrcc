@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -506,15 +508,22 @@ func TestGetEnvLazyMigration(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Setup
-			configSvc := service.NewIsolatedConfigService(t.TempDir())
+			dataDir := t.TempDir()
+			configSvc := service.NewIsolatedConfigService(dataDir)
 			if err := tt.setup(configSvc); err != nil {
 				t.Fatalf("Failed to setup test: %v", err)
 			}
 
 			envSvc := service.NewEnvService(configSvc)
 			handler := NewEnvHandler(envSvc, t.TempDir())
+			storePath := filepath.Join(dataDir, "config.json")
+			// #nosec G304 -- storePath is inside t.TempDir().
+			storeBefore, err := os.ReadFile(storePath)
+			if err != nil {
+				t.Fatal(err)
+			}
 
-			// Call GetEnv which should trigger lazy migration
+			// GetEnv migrates the in-memory view only (#1079: no writes on view)
 			req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
 			w := httptest.NewRecorder()
 			handler.GetEnv(w, req)
@@ -541,7 +550,15 @@ func TestGetEnvLazyMigration(t *testing.T) {
 			// Run custom checks
 			tt.checks(t, vars)
 
-			// Verify migration was persisted
+			// #nosec G304 -- storePath is inside t.TempDir().
+			if storeAfter, err := os.ReadFile(storePath); err != nil || !bytes.Equal(storeBefore, storeAfter) {
+				t.Fatalf("GET /api/env wrote the store (err=%v)", err)
+			}
+
+			// The startup step persists the migration
+			if err := envSvc.MigrateStoredEnv(); err != nil {
+				t.Fatalf("MigrateStoredEnv: %v", err)
+			}
 			saved, err := configSvc.Get()
 			if err != nil {
 				t.Fatalf("Failed to read saved config: %v", err)

@@ -44,7 +44,7 @@ func readGlobalEnv(t *testing.T, dir string) []nodeRedGlobalEnv {
 	return nil
 }
 
-func TestEnvServiceSyncsNodeRed5GlobalEnvironment(t *testing.T) {
+func TestEnvServiceMirrorsNodeRed5GlobalEnvironment(t *testing.T) {
 	dir := t.TempDir()
 	initial := `[
     {"id":"tab-1","type":"tab","label":"Main"},
@@ -63,6 +63,9 @@ func TestEnvServiceSyncsNodeRed5GlobalEnvironment(t *testing.T) {
 		if err := svc.Set(envVar.Key, envVar.Value, envVar.Type, "", false); err != nil {
 			t.Fatalf("Set(%s): %v", envVar.Key, err)
 		}
+	}
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatalf("ReconcileMirror: %v", err)
 	}
 
 	env := readGlobalEnv(t, dir)
@@ -114,6 +117,9 @@ func TestEnvServiceUpdatesDeletesAndExcludesSecrets(t *testing.T) {
 	if err := svc.Set("SECRET", "hidden", "secret", "", true); err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatal(err)
+	}
 
 	env := readGlobalEnv(t, dir)
 	if len(env) != 1 || env[0] != (nodeRedGlobalEnv{Name: "VALUE", Value: "9", Type: "num"}) {
@@ -128,13 +134,16 @@ func TestEnvServiceUpdatesDeletesAndExcludesSecrets(t *testing.T) {
 	if err := svc.Delete("VALUE"); err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatal(err)
+	}
 	env = readGlobalEnv(t, dir)
 	if len(env) != 0 {
 		t.Fatalf("global env after delete = %#v", env)
 	}
 }
 
-func TestEnvServiceReportsPostCommitFailureForMalformedFlows(t *testing.T) {
+func TestEnvServiceReconcileReportsMalformedFlowsAfterStaging(t *testing.T) {
 	dir := t.TempDir()
 	flowPath := filepath.Join(dir, "flows.json")
 	const malformed = `[{"id":]`
@@ -144,10 +153,11 @@ func TestEnvServiceReportsPostCommitFailureForMalformedFlows(t *testing.T) {
 
 	configSvc := NewIsolatedConfigService(dir)
 	svc := NewEnvService(configSvc)
-	if err := svc.Set("VALUE", "x", "string", "", false); err == nil {
-		t.Fatal("Set() error = nil, want malformed-flow error")
-	} else if !strings.Contains(err.Error(), "environment JSON committed") {
-		t.Fatalf("Set() error = %q, want committed-state context", err)
+	if err := svc.Set("VALUE", "x", "string", "", false); err != nil {
+		t.Fatalf("Set() stages in the store and must not read flows.json: %v", err)
+	}
+	if err := svc.ReconcileMirror(); err == nil || !strings.Contains(err.Error(), "parse Node-RED flows") {
+		t.Fatalf("ReconcileMirror() error = %v, want malformed-flow error", err)
 	}
 	// #nosec G304 -- flowPath comes from t.TempDir()
 	data, err := os.ReadFile(flowPath)
@@ -173,6 +183,9 @@ func TestEnvServiceCreatesSingleGlobalConfig(t *testing.T) {
 	}
 	svc := NewEnvService(NewIsolatedConfigService(dir))
 	if err := svc.Set("VALUE", "x", "string", "", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ReconcileMirror(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -202,22 +215,28 @@ func TestEnvServicePreservesManualGlobalOnSecretCreate(t *testing.T) {
 	if err := svc.Set("MANUAL", "ignored", "secret", "", true); err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatal(err)
+	}
 	env := readGlobalEnv(t, dir)
 	if len(env) != 1 || env[0].Value != "keep" {
 		t.Fatalf("secret create erased manual global env: %#v", env)
 	}
 }
 
-func TestEnvServiceRejectsMultipleGlobalConfig(t *testing.T) {
+func TestEnvServiceReconcileRejectsMultipleGlobalConfig(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "flows.json"), []byte(`[{"id":"a","type":"global-config","env":[]},{"id":"b","type":"global-config","env":[]}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	configSvc := NewIsolatedConfigService(dir)
 	svc := NewEnvService(configSvc)
-	err := svc.Set("VALUE", "x", "string", "", false)
+	if err := svc.Set("VALUE", "x", "string", "", false); err != nil {
+		t.Fatal(err)
+	}
+	err := svc.ReconcileMirror()
 	if err == nil {
-		t.Fatal("Set() error = nil, want multiple-global-config error")
+		t.Fatal("ReconcileMirror() error = nil, want multiple-global-config error")
 	}
 	if !strings.Contains(err.Error(), "multiple Node-RED global-config") {
 		t.Fatalf("unexpected error: %v", err)
@@ -248,6 +267,11 @@ func TestSyncNodeRedGlobalEnv_ConcurrentGoroutinesAllKeysPresent(t *testing.T) {
 			val := fmt.Sprintf("v%d", i)
 			if err := svc.Set(key, val, "string", "", false); err != nil {
 				errCh <- fmt.Errorf("Set %s: %w", key, err)
+				return
+			}
+			// ReconcileMirror serialises on the service mutex and flock.
+			if err := svc.ReconcileMirror(); err != nil {
+				errCh <- fmt.Errorf("ReconcileMirror %s: %w", key, err)
 			}
 		}(i)
 	}
@@ -309,9 +333,12 @@ func TestSyncNodeRedGlobalEnv_HoldsLockDuringRename(t *testing.T) {
 	defer func() { _ = probe.Close() }()
 
 	svc := NewEnvService(NewIsolatedConfigService(dir))
-	err = svc.Set("CONFLICT_KEY", "v", "string", "", false)
+	if err := svc.Set("CONFLICT_KEY", "v", "string", "", false); err != nil {
+		t.Fatal(err)
+	}
+	err = svc.ReconcileMirror()
 	if err == nil {
-		t.Fatal("expected Set to fail while another flock holds flows.json.lock")
+		t.Fatal("expected ReconcileMirror to fail while another flock holds flows.json.lock")
 	}
 	if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EAGAIN) {
 		t.Fatalf("expected wrapped EWOULDBLOCK/EAGAIN, got %v", err)

@@ -136,47 +136,31 @@ func validBulkType(typ string) bool {
 	return false
 }
 
-// ApplyBulkEnv imports a previously validated bulk payload into NRCC and the
-// active Node-RED runtime. Caller guarantees BulkEnvResult.Valid == true.
-// Secrets persist encrypted and never reach flows.json; the rest route
-// through EnvService.Set which already drives syncNodeRedGlobalEnv.
+// ApplyBulkEnv stages a previously validated bulk payload in NRCC's store.
+// Caller guarantees BulkEnvResult.Valid == true. Stored credentials persist
+// encrypted. It never touches flows.json: the Node-RED global-config mirror is
+// reconciled by ReconcileMirror at launch (or by the handler while Node-RED is
+// stopped).
 //
 // The restart parameter controls how each line's set() is invoked:
-//   - restart == nil: the caller is responsible for the stop/restart envelope.
-//     set() is invoked directly. This is the path used by BulkEnv, which is
-//     already wrapped in withManagedNodeRedStopped at the handler level.
-//   - restart != nil: each line's set() is wrapped inside the callback, so
-//     the service drives the envelope per line. The callback's boolean return
-//     is intentionally discarded — only the error is meaningful.
+//   - restart == nil: set() is invoked directly (one atomic write for a fully
+//     valid payload). This is the path used by BulkEnv.
+//   - restart != nil: each line's set() is wrapped inside the callback. The
+//     callback's boolean return is intentionally discarded — only the error is
+//     meaningful.
 func (s *EnvService) ApplyBulkEnv(parsed BulkEnvResult, restart func(func() error) (bool, error)) (BulkEnvResult, error) {
 	if !parsed.Valid {
 		return parsed, fmt.Errorf("bulk payload failed validation")
 	}
-	changedKeys := make([]string, 0, len(parsed.Lines))
-	for _, line := range parsed.Lines {
-		changedKeys = append(changedKeys, line.Key)
-	}
 	if restart == nil {
 		if committed, err := s.applyBulkEnvDirect(parsed.Lines); committed {
-			if err != nil {
-				return parsed, err
-			}
-			if err := s.syncNodeRedGlobals(changedKeys); err != nil {
-				return parsed, fmt.Errorf("environment JSON committed but final Node-RED global sync failed: %w", err)
-			}
-			return parsed, nil
+			return parsed, err
 		}
 	}
-	for i, line := range parsed.Lines {
+	for _, line := range parsed.Lines {
 		encrypted := line.Type == "secret"
 		set := func() error {
-			if err := s.set(line.Key, line.Value, line.Type, "bulk import", encrypted, "nrcc", false); err != nil {
-				return err
-			}
-			if restart != nil && i == len(parsed.Lines)-1 {
-				return s.syncNodeRedGlobals(changedKeys)
-			}
-			return nil
+			return s.set(line.Key, line.Value, line.Type, "bulk import", encrypted, "nrcc")
 		}
 		if restart != nil {
 			if _, err := restart(set); err != nil {
@@ -184,11 +168,6 @@ func (s *EnvService) ApplyBulkEnv(parsed BulkEnvResult, restart func(func() erro
 			}
 		} else if err := set(); err != nil {
 			return parsed, fmt.Errorf("line %d (%s): %w", line.Line, line.Key, err)
-		}
-	}
-	if restart == nil {
-		if err := s.syncNodeRedGlobals(changedKeys); err != nil {
-			return parsed, fmt.Errorf("environment JSON committed but final Node-RED global sync failed: %w", err)
 		}
 	}
 	return parsed, nil

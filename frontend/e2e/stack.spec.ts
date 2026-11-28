@@ -773,6 +773,14 @@ test('environment action reaches a live Node-RED flow after its restart', async 
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Variable created successfully')).toBeVisible()
 
+  // Saving only stages the change: the page shows the pending-restart banner
+  // and one Apply click restarts Node-RED with it.
+  const pending = page.getByTestId('env-pending-banner')
+  await expect(pending).toBeVisible()
+  await pending.getByRole('button', { name: 'Apply' }).click()
+  await expect(page.getByText('Environment applied')).toBeVisible()
+  await expect(pending).toBeHidden()
+
   await expect.poll(async () => {
     try {
       const response = await nodeRed.get('/nrcc-e2e-env')
@@ -783,14 +791,21 @@ test('environment action reaches a live Node-RED flow after its restart', async 
   }, { timeout: 30_000 }).toBe('propagated-through-node-red')
 })
 
-test('environment page imports a Node-RED global entry automatically on route entry', async ({ page }) => {
+test('environment page shows Node-RED drift without importing, and Adopt takes it over', async ({ page }) => {
   await seedProbeFlow()
   await login(page)
   await page.getByRole('link', { name: 'Environment variables', exact: true }).click()
 
+  // Opening the page only reads: the entry is listed as Node-RED drift.
   await expect(page.getByText('NODE_RED_E2E_IMPORTED')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Node-RED', exact: true })).toBeVisible()
-  await expect(page.getByTestId('node-red-sync-status')).toContainText('synchronized')
+  const drift = page.getByTestId('env-drift-banner')
+  await expect(drift).toContainText('not managed by NRCC')
+
+  await drift.getByRole('button', { name: 'Adopt' }).click()
+  await expect(page.getByText('Node-RED variables adopted')).toBeVisible()
+  await expect(drift).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Edit NODE_RED_E2E_IMPORTED' })).toBeVisible()
 })
 
 // Issue #881 — an unrelated visual edit must leave Node-RED's

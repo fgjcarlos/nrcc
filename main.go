@@ -91,7 +91,12 @@ func runServer() {
 	}
 	pm := service.NewProcessManager(nodeRedCmd, dataDir)
 	configSvc := service.NewConfigServiceWithHost(dataDir, hostSvc)
-	pm.SetEnvService(service.NewEnvService(configSvc, os.Getenv("NRCC_ENCRYPTION_KEY")))
+	envSvc := service.NewEnvService(configSvc, os.Getenv("NRCC_ENCRYPTION_KEY"))
+	// Persist the legacy env vocabulary before the first launch reads it.
+	if err := envSvc.MigrateStoredEnv(); err != nil {
+		log.Printf("WARN: could not migrate stored environment variables: %v", err)
+	}
+	pm.SetEnvService(envSvc)
 
 	// Roll back an apply a previous run never confirmed ready (issue #1012),
 	// before any Node-RED instance loads the unverified settings.js.

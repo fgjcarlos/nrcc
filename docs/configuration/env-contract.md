@@ -36,9 +36,12 @@ Two layers, two restart requirements:
   most users keep these pinned in Compose.
 
 Mutable Node-RED environment variables (e.g. credentials consumed by
-flow nodes) live in NRCC's encrypted persisted store, NOT in `.env`.
-`ProcessManager.envForChild` injects them with the precedence
-OS env → EnvService → `.env`.
+flow nodes) are owned by NRCC: they live in its persisted store
+(secrets AES-GCM encrypted), are managed from the Environment page, and
+reach Node-RED through one staged apply. They do not belong in the
+stack's `.env` or the Compose file. See
+[Precedence](#precedence-node-red-env-seen-by-flows) and the
+[operator page](../handbook/operator/environment-variables.md).
 
 ## Compose forwarding
 
@@ -161,17 +164,58 @@ This catches the common "I copied `.env.example` and forgot to set a
 real secret" mistake. Generate a real secret with
 `openssl rand -base64 48` or `head -c 48 /dev/urandom | base64`.
 
-## Precedence (Node-RED env injected into the child)
+## Precedence (Node-RED env seen by flows)
 
-When NRCC starts Node-RED, the child process sees variables in this
-order, last write wins:
+A flow's `env.get` returns the first layer that defines the name,
+highest priority first:
 
-1. OS environ (base layer)
-2. `EnvService` — encrypted persisted store (`<DATA_DIR>/cc-config.json`)
-3. `<DATA_DIR>/.env` file (highest priority)
+1. **`node-red`**: entries in the `env` list of the `global-config` node
+   in `flows.json` that NRCC does not manage (drift)
+2. **`dotenv`**: `<DATA_DIR>/.env`
+3. **`nrcc`**: the persisted store (`EnvService`, `<DATA_DIR>/config.json`;
+   secrets encrypted)
+4. **`container`**: the NRCC process environment (OS environ)
 
-Bootstrap reads only layer 1 (OS env / Compose `environment:` /
-`.env`). The persisted store is not consulted for bootstrap values.
+`ProcessManager.envForChild` builds the child process environment as
+OS environ → NRCC store → dotenv (last write wins). Layer 1 is applied by
+Node-RED itself on top of that.
+
+`GET /api/env/effective` returns one row per variable defined in layers
+1–3 with its `source` and the lower layers it `shadows` (a `container`
+entry is included when the NRCC process environment defines the name).
+Container-only variables are not listed, so host values such as
+`JWT_SECRET` are never exposed. Values are masked for non-admins;
+encrypted values are blank for everyone; container values are always
+`********`.
+
+### Staging, mirror and pending restart
+
+- `POST /api/env`, `DELETE /api/env/{key}`, `POST /api/env/bulk`,
+  `POST /api/env/import-from-node-red` and `PUT /api/env/dotenv` only
+  write NRCC's store or the dotenv file. They never stop, start or
+  restart Node-RED and never write `flows.json` while it runs. Their
+  bodies report `restarted: false` and `pendingRestart`.
+- At every launch (before the child starts) NRCC reconciles the
+  `global-config` `env` list with its store: it writes the non-secret
+  variables that dotenv does not shadow and removes the entries it
+  mirrored earlier that are no longer eligible. The mirrored keys are
+  remembered in `<DATA_DIR>/nrcc-env-mirror.json`. Unmanaged entries are
+  never touched, nothing is written when nothing changed, and a failure
+  is logged without blocking the launch.
+- `pendingRestart` is true while Node-RED runs with a different store or
+  dotenv than it was launched with (an in-memory hash of the decrypted
+  values; never persisted). It is false when stopped or unmanaged.
+- `POST /api/env/apply` (admin) restarts Node-RED once when it runs, or
+  reconciles the mirror at once when it is stopped. A concurrent backup,
+  restore or apply returns `409 APPLY_IN_FLIGHT`; an unmanaged runtime
+  returns `503 NODE_RED_SYNC_UNAVAILABLE`. Audit event: `ENV_APPLY`.
+- `GET /api/env` and `GET /api/env/effective` are read-only and never
+  run a host command (`HostService.Detect` is not on the path). The
+  legacy type/encryption migration of the store runs once at startup.
+
+Bootstrap reads only the container layer (OS env / Compose
+`environment:` / `.env`). The persisted store is not consulted for
+bootstrap values.
 
 ## Secrets
 

@@ -7,10 +7,20 @@ import { unwrap, type Schemas } from '@/shared/api';
  * breaks at compile time. Re-exported for components that render env vars.
  */
 export type EnvVar = Schemas['EnvVar'];
+export type EffectiveEnvList = Schemas['EffectiveEnvList'];
+export type EffectiveEnvVar = Schemas['EffectiveEnvVar'];
+export type EffectiveEnvSource = EffectiveEnvVar['source'];
 
 export const envService = {
-  getAll: async (): Promise<EnvVar[]> => {
-    const response = await api.get<Schemas['SuccessEnvelope_EnvVarList']>('/env');
+  // Read-only: every variable Node-RED receives, with source and shadowing.
+  getEffective: async (): Promise<EffectiveEnvList> => {
+    const response = await api.get<Schemas['SuccessEnvelope_EffectiveEnvList']>('/env/effective');
+    return unwrap(response.data);
+  },
+
+  // Admin-only: one Node-RED restart that launches with the staged environment.
+  apply: async (): Promise<Schemas['EnvSetResult']> => {
+    const response = await api.post<Schemas['SuccessEnvelope_EnvSetResult']>('/env/apply');
     return unwrap(response.data);
   },
 

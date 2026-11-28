@@ -152,7 +152,7 @@ func TestGetAll_PlaintextPassthroughWhenNoKey(t *testing.T) {
 	}
 }
 
-func TestList_MigratesPlaintextToEncrypted(t *testing.T) {
+func TestMigrateStoredEnv_EncryptsPlaintext(t *testing.T) {
 	configSvc := NewIsolatedConfigService(t.TempDir())
 
 	cfg, _ := configSvc.Get()
@@ -162,9 +162,8 @@ func TestList_MigratesPlaintextToEncrypted(t *testing.T) {
 	_ = configSvc.Save(cfg)
 
 	envSvc := NewEnvService(configSvc, "migration-key")
-	_, err := envSvc.List()
-	if err != nil {
-		t.Fatalf("List() error: %v", err)
+	if err := envSvc.MigrateStoredEnv(); err != nil {
+		t.Fatalf("MigrateStoredEnv() error: %v", err)
 	}
 
 	cfg, _ = configSvc.Get()
