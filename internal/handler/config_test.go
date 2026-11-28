@@ -641,6 +641,12 @@ func TestSaveConfig_WritesExplicitRuntimeSettingsAndRestarts(t *testing.T) {
 	if err := os.WriteFile(commandPath, []byte(stub), 0700); err != nil {
 		t.Fatalf("write Node-RED stub: %v", err)
 	}
+	// Hide the host's Docker: a running Node-RED container on the developer
+	// machine would otherwise win runtime detection over the native stub.
+	//nolint:gosec // G306 -- the stub script must remain executable.
+	if err := os.WriteFile(filepath.Join(commandDir, "docker"), []byte("#!/bin/sh\nexit 127\n"), 0700); err != nil {
+		t.Fatalf("write docker stub: %v", err)
+	}
 
 	t.Setenv("NODE_RED_USER_DIR", runtimeDir)
 	t.Setenv("NODE_RED_SETTINGS", settingsPath)
