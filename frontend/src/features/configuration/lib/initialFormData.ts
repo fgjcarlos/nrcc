@@ -50,6 +50,15 @@ export const INITIAL_FORM_DATA: NodeRedConfigFormData = {
   editorLoginImage: '',
   editorLogoutRedirect: '',
 
+  // Node-RED appearance (issue #1078) — '' = Default / unset.
+  editorThemePreset: '',
+  editorColorHeaderBackground: '',
+  editorColorHeaderText: '',
+  editorColorAccent: '',
+  editorColorWorkspaceBackground: '',
+  editorColorSidebarBackground: '',
+  editorColorEnvironmentBanner: '',
+
   runtimeStateEnabled: false,
   runtimeStateFile: '',
 

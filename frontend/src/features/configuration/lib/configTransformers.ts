@@ -1,9 +1,12 @@
 import {
+  editorColorsFromFormData,
+  editorColorsToFormData,
   httpNodeCorsFromFormData,
   httpNodeCorsToFormData,
   type HTTPNodeCorsConfig,
   type NodeRedConfigFormData,
   type LoggingLevel,
+  type EditorColors,
   type EditorTheme,
   type RuntimeStateSettings,
 } from '@/shared/types';
@@ -60,6 +63,7 @@ interface EditorThemeResponse {
   palette?: { editable?: boolean; catalogues?: string[] };
   projects?: { enabled?: boolean };
   codeEditor?: { lib?: string; options?: { theme?: string; fontSize?: number } };
+  theme?: string;
   userMenu?: boolean;
   tours?: boolean;
   login?: { image?: string };
@@ -94,6 +98,8 @@ export interface NodeRedConfigResponse {
   userDir?: string;
   nodesDir?: string;
   editorTheme?: EditorThemeResponse;
+  // Custom editor colors (issue #1078).
+  editorColors?: EditorColors;
   runtimeState?: RuntimeStateSettings;
   lang?: string;
   // Security slice (issue #762) — credentialSecret write-only;
@@ -135,6 +141,7 @@ export interface ConfigPayload {
   userDir?: string;
   nodesDir?: string;
   editorTheme?: EditorTheme;
+  editorColors?: EditorColors;
   runtimeState?: RuntimeStateSettings;
   lang: string;
   // Security slice (issue #762) — credentialSecret only on rotation;
@@ -282,6 +289,8 @@ export function formDataToConfigPayload(formData: NodeRedConfigFormData): Config
   // when false).
   if (formData.editorUserMenu !== undefined) editorTheme.userMenu = formData.editorUserMenu;
   if (formData.editorTours !== undefined) editorTheme.tours = formData.editorTours;
+  // Theme preset (issue #1078): Default ('' / unset) sends no `theme` key.
+  if (formData.editorThemePreset) editorTheme.theme = formData.editorThemePreset;
 
   if (Object.keys(editorTheme).length > 0) {
     config.editorTheme = editorTheme;
@@ -322,6 +331,10 @@ export function formDataToConfigPayload(formData: NodeRedConfigFormData): Config
   // `shared/types`; disabled omits the key so the backend drops it.
   const httpNodeCors = httpNodeCorsFromFormData(formData);
   if (httpNodeCors) config.httpNodeCors = httpNodeCors;
+
+  // Custom colors (issue #1078): only non-empty fields; none = key omitted.
+  const editorColors = editorColorsFromFormData(formData);
+  if (editorColors) config.editorColors = editorColors;
 
   // Language
   config.lang = formData.lang || 'en-US';
@@ -378,6 +391,8 @@ export function configToFormData(config: NodeRedConfigResponse): NodeRedConfigFo
     editorTours: editor?.tours !== false,
     editorLoginImage: editor?.login?.image || '',
     editorLogoutRedirect: editor?.logout?.redirect || '',
+    editorThemePreset: editor?.theme || '',
+    ...editorColorsToFormData(config.editorColors),
 
     runtimeStateEnabled: config.runtimeState?.enabled || false,
     runtimeStateFile: config.runtimeState?.file || '',

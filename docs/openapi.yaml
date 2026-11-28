@@ -2950,6 +2950,44 @@ components:
           $ref: "#/components/schemas/HttpsConfig"
         httpNodeCors:
           $ref: "#/components/schemas/HTTPNodeCorsConfig"
+        editorTheme:
+          type: object
+          description: Node-RED editorTheme block (page, header, palette, codeEditor and the other editor keys).
+          additionalProperties: true
+          properties:
+            theme:
+              type: string
+              pattern: "^[a-z0-9-]+$"
+              description: >-
+                Theme preset from @node-red-contrib-themes/theme-collection.
+                Absent means Default. NRCC installs the package when missing.
+        editorColors:
+          $ref: "#/components/schemas/EditorColorsConfig"
+
+    EditorColorsConfig:
+      type: object
+      description: >-
+        Custom editor colors rendered into an NRCC-generated stylesheet that
+        editorTheme.page.css points at. Absent or all fields empty means
+        Default (no generated stylesheet).
+      properties:
+        headerBackground:
+          $ref: "#/components/schemas/HexColor"
+        headerText:
+          $ref: "#/components/schemas/HexColor"
+        accent:
+          $ref: "#/components/schemas/HexColor"
+        workspaceBackground:
+          $ref: "#/components/schemas/HexColor"
+        sidebarBackground:
+          $ref: "#/components/schemas/HexColor"
+        environmentBanner:
+          $ref: "#/components/schemas/HexColor"
+
+    HexColor:
+      type: string
+      pattern: "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+      example: "#8f0000"
 
     RuntimeConsoleLoggingStatus:
       type: object

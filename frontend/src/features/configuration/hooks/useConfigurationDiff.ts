@@ -101,6 +101,15 @@ const FIELD_SOURCE: Record<keyof NodeRedConfigFormData, FieldSource> = {
   editorTours: 'settings.js',
   editorLoginImage: 'settings.js',
   editorLogoutRedirect: 'settings.js',
+  // Node-RED appearance (issue #1078) — the preset lives in settings.js, the
+  // colors in the NRCC store (rendered into a generated stylesheet).
+  editorThemePreset: 'settings.js',
+  editorColorHeaderBackground: 'settings.js',
+  editorColorHeaderText: 'settings.js',
+  editorColorAccent: 'settings.js',
+  editorColorWorkspaceBackground: 'settings.js',
+  editorColorSidebarBackground: 'settings.js',
+  editorColorEnvironmentBanner: 'settings.js',
   // Runtime state
   runtimeStateEnabled: 'settings.js',
   runtimeStateFile: 'settings.js',
@@ -141,6 +150,15 @@ const HARD_RESTART_FIELDS: ReadonlySet<keyof NodeRedConfigFormData> = new Set([
   'runtimeStateEnabled',
   'runtimeStateFile',
   'lang',
+  // editorTheme.theme and the generated colors stylesheet need a restart
+  // (issue #1078: `editorTheme` is RestartRequired in the catalog).
+  'editorThemePreset',
+  'editorColorHeaderBackground',
+  'editorColorHeaderText',
+  'editorColorAccent',
+  'editorColorWorkspaceBackground',
+  'editorColorSidebarBackground',
+  'editorColorEnvironmentBanner',
   // httpNodeCors is RestartRequired in the catalog (issue #1076).
   'httpNodeCorsEnabled',
   'httpNodeCorsOrigins',

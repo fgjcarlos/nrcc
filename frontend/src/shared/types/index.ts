@@ -183,6 +183,58 @@ export interface EditorTheme {
 }
 
 // ============================================
+// EDITOR COLORS (issue #1078)
+// ============================================
+
+/**
+ * Custom editor colors (top-level `editorColors`, not a Node-RED key). The
+ * backend validates the hex values and owns the generated page.css file.
+ */
+export interface EditorColors {
+  headerBackground?: string;
+  headerText?: string;
+  accent?: string;
+  workspaceBackground?: string;
+  sidebarBackground?: string;
+  environmentBanner?: string;
+}
+
+/** EditorColors field -> flat form-data field. */
+export const EDITOR_COLOR_FORM_FIELDS = {
+  headerBackground: 'editorColorHeaderBackground',
+  headerText: 'editorColorHeaderText',
+  accent: 'editorColorAccent',
+  workspaceBackground: 'editorColorWorkspaceBackground',
+  sidebarBackground: 'editorColorSidebarBackground',
+  environmentBanner: 'editorColorEnvironmentBanner',
+} as const satisfies Record<keyof EditorColors, string>;
+
+export type EditorColorFormField = (typeof EDITOR_COLOR_FORM_FIELDS)[keyof typeof EDITOR_COLOR_FORM_FIELDS];
+
+export function editorColorsToFormData(colors?: EditorColors | null): Record<EditorColorFormField, string> {
+  return {
+    editorColorHeaderBackground: colors?.headerBackground ?? '',
+    editorColorHeaderText: colors?.headerText ?? '',
+    editorColorAccent: colors?.accent ?? '',
+    editorColorWorkspaceBackground: colors?.workspaceBackground ?? '',
+    editorColorSidebarBackground: colors?.sidebarBackground ?? '',
+    editorColorEnvironmentBanner: colors?.environmentBanner ?? '',
+  };
+}
+
+/** Only non-empty fields; undefined when every field is empty (Default). */
+export function editorColorsFromFormData(
+  formData: Partial<Record<EditorColorFormField, string>>
+): EditorColors | undefined {
+  const colors: EditorColors = {};
+  for (const [key, field] of Object.entries(EDITOR_COLOR_FORM_FIELDS) as [keyof EditorColors, EditorColorFormField][]) {
+    const value = formData[field];
+    if (value) colors[key] = value;
+  }
+  return Object.keys(colors).length > 0 ? colors : undefined;
+}
+
+// ============================================
 // RUNTIME STATE
 // ============================================
 
@@ -279,6 +331,8 @@ export interface NodeRedConfig {
   userDir?: string;
   nodesDir?: string;
   editorTheme?: EditorTheme;
+  // Custom editor colors (issue #1078). Absent = Default.
+  editorColors?: EditorColors;
   runtimeState?: RuntimeStateSettings;
   lang?: string;
   adminAuth?: AdminAuthSettings;
@@ -352,6 +406,14 @@ export interface NodeRedConfigFormData {
   editorTours: boolean;
   editorLoginImage: string;
   editorLogoutRedirect: string;
+  // Node-RED appearance (issue #1078) — '' = Default / unset.
+  editorThemePreset?: string;
+  editorColorHeaderBackground?: string;
+  editorColorHeaderText?: string;
+  editorColorAccent?: string;
+  editorColorWorkspaceBackground?: string;
+  editorColorSidebarBackground?: string;
+  editorColorEnvironmentBanner?: string;
   runtimeStateEnabled: boolean;
   runtimeStateFile: string;
   lang: string;
@@ -471,6 +533,8 @@ export function configToFormData(config: NodeRedConfig): NodeRedConfigFormData {
     editorTours: config.editorTheme?.tours !== false,
     editorLoginImage: config.editorTheme?.login?.image || '',
     editorLogoutRedirect: config.editorTheme?.logout?.redirect || '',
+    editorThemePreset: config.editorTheme?.theme || '',
+    ...editorColorsToFormData(config.editorColors),
     runtimeStateEnabled: config.runtimeState?.enabled || false,
     runtimeStateFile: config.runtimeState?.file || '',
     lang: config.lang || 'en-US',
@@ -539,6 +603,7 @@ export function formDataToConfig(formData: NodeRedConfigFormData): Partial<NodeR
           fontSize: formData.editorCodeFontSize,
         },
       } : undefined,
+      theme: formData.editorThemePreset || undefined,
       userMenu: formData.editorUserMenu ? true : false,
       tours: formData.editorTours ? true : false,
       login: formData.editorLoginImage ? {
@@ -571,7 +636,10 @@ export function formDataToConfig(formData: NodeRedConfigFormData): Partial<NodeR
   // CORS for http-in endpoints — disabled omits the key entirely.
   const httpNodeCors = httpNodeCorsFromFormData(formData);
   if (httpNodeCors) config.httpNodeCors = httpNodeCors;
-  
+
+  const editorColors = editorColorsFromFormData(formData);
+  if (editorColors) config.editorColors = editorColors;
+
   if (config.editorTheme) {
     Object.keys(config.editorTheme).forEach(key => {
       if (config.editorTheme && config.editorTheme[key as keyof typeof config.editorTheme] === undefined) {
