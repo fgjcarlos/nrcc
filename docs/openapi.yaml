@@ -1436,9 +1436,10 @@ paths:
       operationId: postEnv
       summary: Set an environment variable
       description: |
-        Creates or updates an environment variable. If Node-RED is currently running,
-        it is restarted automatically. The `restarted` field in the response indicates
-        whether a restart was triggered.
+        Creates or updates an environment variable in NRCC's store. The change is
+        staged: Node-RED is never restarted here (`restarted` is always `false`).
+        `pendingRestart` is `true` while Node-RED runs with older values; call
+        `POST /api/env/apply` to restart once.
       security:
         - bearerAuth: []
       requestBody:
@@ -1459,15 +1460,106 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/env/effective:
+    get:
+      tags: [Environment]
+      operationId: getEnvEffective
+      summary: List the effective environment variables
+      description: |
+        Read-only view of every variable Node-RED receives, one row per key, with
+        its winning `source` and the lower-precedence layers it `shadows`.
+        Precedence, highest first: `node-red` (unmanaged global-config entries),
+        `dotenv`, `nrcc`, `container`. Container-only keys are not listed.
+        Encrypted values are blank for everyone; container values are always
+        `********`; non-admin callers receive every other non-empty value, shadows
+        included, as `********`. Never writes and never runs host commands.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Effective environment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_EffectiveEnvList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/env/apply:
+    post:
+      tags: [Environment]
+      operationId: postEnvApply
+      summary: Apply staged environment changes
+      description: |
+        **Admin-only.** Restarts Node-RED once so it launches with the staged
+        environment (the launch reconciles the global-config mirror). When
+        Node-RED is not running the mirror is reconciled immediately and no
+        restart happens. `409 APPLY_IN_FLIGHT` when another apply holds the
+        data-dir lock; `503 NODE_RED_SYNC_UNAVAILABLE` when management is disabled.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_EnvSetResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/env/bulk:
+    post:
+      tags: [Environment]
+      operationId: postEnvBulk
+      summary: Validate or import environment variables in bulk
+      description: |
+        Parses `KEY=VALUE[#type]` lines. With `commit: false` (default) it only
+        validates and returns the report. With `commit: true` the valid lines are
+        written to NRCC's store without restarting Node-RED; `pendingRestart`
+        reports whether an apply is needed. An invalid payload answers 400 with
+        the same report.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkEnvRequest"
+      responses:
+        "200":
+          description: Validation report, or the committed lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_BulkEnvResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/env/{key}:
     delete:
       tags: [Environment]
       operationId: deleteEnv
       summary: Delete an environment variable
       description: |
-        Deletes the specified environment variable. If Node-RED is running it is
-        restarted automatically. Returns 204 if no restart occurred, or 200 with
-        a restart confirmation if one did.
+        Deletes the specified environment variable from NRCC's store. The change is
+        staged and never restarts Node-RED; `pendingRestart` reports whether an
+        apply is needed.
       security:
         - bearerAuth: []
       parameters:
@@ -1479,10 +1571,8 @@ paths:
             type: string
             example: MY_VAR
       responses:
-        "204":
-          description: Variable deleted (no restart triggered)
         "200":
-          description: Variable deleted and Node-RED restarted
+          description: Variable deleted (staged, no restart triggered)
           content:
             application/json:
               schema:
@@ -1501,6 +1591,8 @@ paths:
         Imports Node-RED 5 `global-config` environment entries. Existing NRCC-managed
         entries, including encrypted secrets, take precedence. Entries previously
         imported from Node-RED are refreshed only when their value or type changes.
+        With `commit: true` the entries are adopted into NRCC's store without
+        restarting Node-RED.
       security:
         - bearerAuth: []
       requestBody:
@@ -1557,8 +1649,8 @@ paths:
       operationId: putDotenv
       summary: Save .env file content
       description: |
-        Replaces the entire `data/.env` file. If Node-RED is running it is
-        restarted automatically.
+        Replaces the entire `data/.env` file. The change is staged and never
+        restarts Node-RED; `pendingRestart` reports whether an apply is needed.
       security:
         - bearerAuth: []
       requestBody:
@@ -3148,6 +3240,126 @@ components:
           enum: [nrcc, node-red]
           description: Origin of the value; NRCC values take precedence during Node-RED imports.
 
+    EffectiveEnvShadow:
+      type: object
+      required: [source, value, encrypted]
+      properties:
+        source:
+          type: string
+          enum: [node-red, dotenv, nrcc, container]
+        value:
+          type: string
+        encrypted:
+          type: boolean
+
+    EffectiveEnvVar:
+      type: object
+      required: [key, value, type, description, encrypted, source, managed, shadows]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+          description: Masked per the rules on `GET /api/env/effective`
+        type:
+          type: string
+          enum: [string, number, boolean, secret]
+        description:
+          type: string
+        encrypted:
+          type: boolean
+        source:
+          type: string
+          enum: [node-red, dotenv, nrcc, container]
+          description: Highest-precedence layer that defines the key
+        managed:
+          type: boolean
+          description: True when the key exists in NRCC's store (editable and deletable)
+        shadows:
+          type: array
+          description: Lower-precedence layers that also define the key, highest first
+          items:
+            $ref: "#/components/schemas/EffectiveEnvShadow"
+
+    EffectiveEnvList:
+      type: object
+      required: [variables, unmanaged, pendingRestart, runtime]
+      properties:
+        variables:
+          type: array
+          items:
+            $ref: "#/components/schemas/EffectiveEnvVar"
+        unmanaged:
+          type: array
+          description: Keys of Node-RED global-config entries NRCC does not manage (drift)
+          items:
+            type: string
+        pendingRestart:
+          type: boolean
+          description: Node-RED runs with older NRCC/dotenv values than the stored ones
+        runtime:
+          type: string
+          enum: [running, stopped, unmanaged]
+
+    BulkEnvRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          description: "`KEY=VALUE[#type]` lines; empty lines and `#` comments are ignored"
+        commit:
+          type: boolean
+          default: false
+          description: Persist the valid lines instead of only validating them
+
+    BulkEnvLine:
+      type: object
+      required: [line, key]
+      properties:
+        line:
+          type: integer
+        key:
+          type: string
+        value:
+          type: string
+        type:
+          type: string
+
+    BulkEnvIssue:
+      type: object
+      required: [line, reason]
+      properties:
+        line:
+          type: integer
+        key:
+          type: string
+        reason:
+          type: string
+
+    BulkEnvResult:
+      type: object
+      required: [lines, issues, valid, summary]
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkEnvLine"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkEnvIssue"
+        valid:
+          type: boolean
+        summary:
+          type: string
+        restarted:
+          type: boolean
+          description: Present on commit; always false because commits are staged
+        pendingRestart:
+          type: boolean
+          description: Present on commit; true when Node-RED needs an apply
+
     NodeRedEnvImportRequest:
       type: object
       properties:
@@ -3196,6 +3408,12 @@ components:
           type: boolean
         summary:
           type: string
+        restarted:
+          type: boolean
+          description: Present on commit; always false because commits are staged
+        pendingRestart:
+          type: boolean
+          description: Present on commit; true when Node-RED needs an apply
 
     SettingsDocument:
       type: object
@@ -3829,13 +4047,16 @@ components:
 
     EnvSetResult:
       type: object
-      required: [message, restarted]
+      required: [message, restarted, pendingRestart]
       properties:
         message:
           type: string
         restarted:
           type: boolean
-          description: True if Node-RED was restarted after the change
+          description: True only when the call restarted Node-RED (`POST /api/env/apply`); always false for staged mutations
+        pendingRestart:
+          type: boolean
+          description: True while Node-RED runs with older environment values
 
     DotenvContent:
       type: object
@@ -4779,6 +5000,38 @@ components:
           properties:
             data:
               $ref: "#/components/schemas/EnvSetResult"
+
+    SuccessEnvelope_EffectiveEnvList:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/EffectiveEnvList"
+
+    SuccessEnvelope_BulkEnvResult:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/BulkEnvResult"
 
     SuccessEnvelope_NodeRedEnvImportResult:
       allOf:

@@ -2,14 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EnvVarRow } from './EnvVarRow';
-import type { EnvVar } from '../services/envService';
+import type { EffectiveEnvVar } from '../services/envService';
 
-function renderRow(envVar: EnvVar, { showSecret = false, onToggleSecret = vi.fn() } = {}) {
+type RowInput = Pick<EffectiveEnvVar, 'key' | 'value' | 'type'> & Partial<EffectiveEnvVar>;
+
+function renderRow(input: RowInput, { showSecret = false, onToggleSecret = vi.fn(), canManage = true } = {}) {
+  const envVar: EffectiveEnvVar = { description: '', encrypted: false, source: 'nrcc', managed: true, shadows: [], ...input };
   return render(
     <table>
       <tbody>
         <EnvVarRow
           envVar={envVar}
+          canManage={canManage}
           onDelete={vi.fn()}
           onEdit={vi.fn()}
           onToggleSecret={onToggleSecret}
@@ -33,6 +37,26 @@ describe('EnvVarRow', () => {
     expect(screen.queryByText('runtime only')).not.toBeInTheDocument();
   });
 
+  it('hides edit and delete when the row cannot be managed', () => {
+    renderRow({ key: 'FROM_NODE_RED', value: 'yes', type: 'string', source: 'node-red', managed: false }, { canManage: false });
+
+    expect(screen.queryByRole('button', { name: 'Edit FROM_NODE_RED' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete FROM_NODE_RED' })).toBeNull();
+  });
+
+  it('lists shadowed layers as overrides and marks shadowed encrypted values without a value', () => {
+    renderRow({
+      key: 'DB',
+      value: 'a',
+      type: 'string',
+      source: 'dotenv',
+      shadows: [{ source: 'nrcc', value: '', encrypted: true }, { source: 'container', value: '********', encrypted: false }],
+    });
+
+    expect(screen.getByText('NRCC: (secret)')).toBeInTheDocument();
+    expect(screen.getByText('Container: ********')).toBeInTheDocument();
+  });
+
   it('shows whether a variable originated in NRCC or Node-RED', () => {
     renderRow({ key: 'FROM_NODE_RED', value: 'yes', type: 'string', source: 'node-red' });
 
@@ -41,7 +65,7 @@ describe('EnvVarRow', () => {
 
   it('names the secret toggle by its action and variable and exposes its pressed state', async () => {
     const onToggleSecret = vi.fn();
-    const secret: EnvVar = { key: 'API_KEY', value: 's3cret', type: 'secret', encrypted: true };
+    const secret: RowInput = { key: 'API_KEY', value: 's3cret', type: 'secret', encrypted: true };
     const { unmount } = renderRow(secret, { onToggleSecret });
 
     const show = screen.getByRole('button', { name: 'Show value of API_KEY' });

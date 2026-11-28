@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { installApiMocks, login } from './helpers'
+import { envelope, installApiMocks, login } from './helpers'
 import { hostStatus } from '../src/test/msw/fixtures'
 
 test.describe('NRCC smoke E2E flows with fixture API', () => {
@@ -154,5 +154,35 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     // sees the action affordance.
     await page.getByTestId('boundary-admin-auth').locator('summary').click()
     await expect(page.getByRole('button', { name: 'Save admin auth' })).toBeDisabled()
+  })
+
+  test('environment page opens with read-only requests and shows drift and pending banners', async ({ page }) => {
+    await login(page)
+    await page.route(/\/api\/env\/effective$/, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(envelope({
+          variables: [{
+            key: 'API_URL', value: 'https://x', type: 'string', encrypted: false, source: 'dotenv', managed: true,
+            shadows: [{ source: 'nrcc', value: 'https://y', encrypted: false }],
+          }],
+          unmanaged: ['FOO', 'BAR'],
+          pendingRestart: true,
+          runtime: 'running',
+        })),
+      }),
+    )
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/env') && request.method() !== 'GET') writes.push(`${request.method()} ${request.url()}`)
+    })
+
+    await page.goto('/environment')
+
+    const row = page.getByRole('row', { name: /API_URL/ })
+    await expect(row).toContainText('NRCC: https://y')
+    await expect(page.getByTestId('env-drift-banner')).toContainText('2 variables in Node-RED are not managed by NRCC')
+    await expect(page.getByTestId('env-pending-banner')).toContainText('Pending restart')
+    expect(writes).toEqual([])
   })
 })

@@ -90,9 +90,9 @@ export async function installApiMocks(page: Page, scenario: Scenario = 'initiali
     if (method === 'GET' && path === '/libraries') return json(envelope(libraries))
 
     // Coverage for the previously unmocked routes (issue #565):
-    // /env, /env/dotenv, /updates/state, /updates/status, /updates/check,
+    // /env/effective, /env/dotenv, /updates/state, /updates/status, /updates/check,
     // /updates/history. Each is the smallest shape the consuming page needs.
-    if (method === 'GET' && path === '/env') return json(envelope([]))
+    if (method === 'GET' && path === '/env/effective') return json(envelope({ variables: [], unmanaged: [], pendingRestart: false, runtime: 'stopped' }))
     if (method === 'GET' && path === '/env/dotenv') return json(envelope({ content: 'NRCC_TEST=1\n', path: '/tmp/nrcc-smoke/.env', exists: true }))
     if (method === 'POST' && path === '/env/import-from-node-red') return json(envelope({ lines: [], issues: [], valid: true, summary: 'No env vars imported in test mode' }))
     if (method === 'GET' && path === '/updates/state') return json(envelope({ phase: 'idle', currentVersion: '1.0.0', targetVersion: null, progress: 0, startedAt: null, finishedAt: null, error: null }))

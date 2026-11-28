@@ -32,11 +32,10 @@ export function DotenvEditor() {
   const saveMutation = useMutation({
     mutationFn: () => envService.saveDotenv(content),
     onSuccess: (data) => {
-      toast.success(data.message);
       setIsEditing(false);
-      if (data.restarted) {
-        toast.info(t('env-vars:savingToast'));
-      }
+      // Staged, not applied: the page banner offers the single restart.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.envVars.root });
+      toast.success(data.pendingRestart ? t('env-vars:dotenvSavedPending') : t('env-vars:dotenvSaved'));
     },
     onError: (error: unknown) => {
       let message = t('env-vars:dotenvSaveError');

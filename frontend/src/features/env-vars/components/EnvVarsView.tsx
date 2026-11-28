@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { type EnvVar } from '@/features/env-vars/services';
-import { Plus, FileStack, Download } from 'lucide-react';
+import { useState } from 'react';
+import { type EnvVar, type EffectiveEnvVar } from '@/features/env-vars/services';
+import { Plus, FileStack } from 'lucide-react';
 import { EnvVarRow } from '@/features/env-vars/components';
 import { EnvVarModal } from '@/features/env-vars/components';
 import { BulkImportModal } from '@/features/env-vars/components';
@@ -10,7 +10,6 @@ import { EmptyState, ErrorState } from '@/shared/components/feedback';
 import { Button, Table, TabPanel, Tabs } from '@/shared/components/ui';
 import { useEnvVarsData, useEnvVarsActions } from '@/features/env-vars/hooks';
 import { useAuth } from '@/features/auth/hooks';
-import { envService } from '@/features/env-vars/services';
 import { useT } from '@/i18n';
 
 export function EnvVarsView() {
@@ -18,22 +17,18 @@ export function EnvVarsView() {
   const { user } = useAuth();
 
   // Data queries
-  const { envVars, isLoading, isError, refetchEnvVars } = useEnvVarsData();
+  const { envVars, unmanaged, pendingRestart, isLoading, isError, refetchEnvVars } = useEnvVarsData();
 
   // Mutations
-  const { createMutation, deleteMutation } = useEnvVarsActions();
+  const { createMutation, deleteMutation, adoptMutation, applyMutation } = useEnvVarsActions();
+  const isAdmin = user?.role === 'admin';
 
   // UI state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBulkOpen, setIsBulkOpen] = useState(false);
-  const [editingVar, setEditingVar] = useState<EnvVar | null>(null);
+  const [editingVar, setEditingVar] = useState<EffectiveEnvVar | null>(null);
   const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
   const [activeTab, setActiveTab] = useState<'table' | 'dotenv'>('table');
-  const [nodeRedSyncState, setNodeRedSyncState] = useState<'idle' | 'loading' | 'synced' | 'unavailable' | 'error'>('idle');
-  // Server summary or failure reason; the sentence around it comes from the catalog.
-  const [nodeRedSyncMessage, setNodeRedSyncMessage] = useState('');
-  const didAutoImport = useRef(false);
-  const isMounted = useRef(false);
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title: string;
@@ -49,40 +44,12 @@ export function EnvVarsView() {
     description: '',
   });
 
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
-  const syncFromNodeRed = useCallback(async () => {
-    setNodeRedSyncState('loading');
-    setNodeRedSyncMessage('');
-    const result = await envService.importFromNodeRed(true);
-    if (!isMounted.current) return;
-
-    if (result.status !== 'synced') {
-      setNodeRedSyncState(result.status);
-      setNodeRedSyncMessage(result.summary);
-      return;
-    }
-    if (result.lines.length > 0) refetchEnvVars();
-    setNodeRedSyncState('synced');
-    setNodeRedSyncMessage(result.summary);
-  }, [refetchEnvVars]);
-
-  useEffect(() => {
-    if (user?.role !== 'admin' || didAutoImport.current) return;
-    didAutoImport.current = true;
-    void syncFromNodeRed();
-  }, [syncFromNodeRed, user?.role]);
-
-  const openModal = (envVar?: EnvVar) => {
+  const openModal = (envVar?: EffectiveEnvVar) => {
     if (envVar) {
       setEditingVar(envVar);
-      // Only blank the value for encrypted/secret types; for others, pre-populate with actual value
-      const value = envVar.encrypted ? '' : envVar.value;
+      // Edit NRCC's own value: a higher layer (dotenv) may be what the row shows.
+      const stored = envVar.source === 'nrcc' ? envVar : envVar.shadows.find((shadow) => shadow.source === 'nrcc');
+      const value = !stored || stored.encrypted ? '' : stored.value;
       setFormData({
         key: envVar.key,
         value: value,
@@ -136,20 +103,8 @@ export function EnvVarsView() {
           <h1 className="text-xl font-bold text-ds-text-primary">{t('env-vars:pageTitle')}</h1>
           <p className="max-w-[75ch] text-pretty text-sm text-ds-text-secondary">{t('env-vars:pageIntro')}</p>
         </div>
-        {activeTab === 'table' && (
+        {activeTab === 'table' && isAdmin && (
           <div className="flex shrink-0 flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void syncFromNodeRed()}
-              disabled={nodeRedSyncState === 'loading'}
-              data-testid="import-from-node-red-button"
-              title={t('env-vars:resyncTitle')}
-              className="min-h-11 md:min-h-9"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {nodeRedSyncState === 'loading' ? t('env-vars:resyncing') : t('env-vars:resyncNodeRed')}
-            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -168,28 +123,45 @@ export function EnvVarsView() {
         )}
       </header>
 
-      {nodeRedSyncState !== 'idle' && (
+      {pendingRestart && (
         <div
           role="status"
-          aria-live="polite"
-          data-testid="node-red-sync-status"
-          className={`rounded-box border px-3 py-2 text-sm ${
-            nodeRedSyncState === 'error'
-              ? 'border-ds-danger/35 bg-ds-danger/10 text-ds-on-tint-error'
-              : nodeRedSyncState === 'unavailable'
-                ? 'border-ds-warning/35 bg-ds-warning/10 text-ds-on-tint-warning'
-                : 'border-ds-border-subtle text-ds-text-secondary'
-          }`}
+          data-testid="env-pending-banner"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-ds-info py-1 pl-3 text-sm text-ds-text-secondary"
         >
-          {nodeRedSyncState === 'loading'
-            ? t('env-vars:syncLoading')
-            : nodeRedSyncState === 'unavailable'
-              ? t('env-vars:syncUnavailable', { reason: nodeRedSyncMessage })
-              : nodeRedSyncState === 'error'
-                ? t('env-vars:syncError', { reason: nodeRedSyncMessage })
-                : nodeRedSyncMessage
-                  ? t('env-vars:syncSynced', { summary: nodeRedSyncMessage })
-                  : t('env-vars:syncSyncedEmpty')}
+          <span className="min-w-0 flex-1">{t('env-vars:pendingBanner')}</span>
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => applyMutation.mutate()}
+              disabled={applyMutation.isPending}
+              title={t('env-vars:applyTitle')}
+              className="min-h-11 md:min-h-9"
+            >
+              {applyMutation.isPending ? t('env-vars:applying') : t('env-vars:apply')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {isAdmin && unmanaged.length > 0 && (
+        <div
+          role="status"
+          data-testid="env-drift-banner"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-ds-warning py-1 pl-3 text-sm text-ds-on-tint-warning"
+        >
+          <span className="min-w-0 flex-1">{t('env-vars:driftBanner', { count: unmanaged.length })}</span>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => adoptMutation.mutate()}
+            disabled={adoptMutation.isPending}
+            title={t('env-vars:adoptTitle')}
+            className="min-h-11 md:min-h-9"
+          >
+            {adoptMutation.isPending ? t('env-vars:adopting') : t('env-vars:adopt')}
+          </Button>
         </div>
       )}
 
@@ -220,6 +192,7 @@ export function EnvVarsView() {
                   <th>{t('env-vars:colValue')}</th>
                   <th>{t('env-vars:colType')}</th>
                   <th>{t('env-vars:colSource')}</th>
+                  <th>{t('env-vars:colOverrides')}</th>
                   <th>{t('env-vars:colDescription')}</th>
                   <th className="text-right">{t('env-vars:colActions')}</th>
                 </tr>
@@ -229,6 +202,7 @@ export function EnvVarsView() {
                   <EnvVarRow
                     key={envVar.key}
                     envVar={envVar}
+                    canManage={isAdmin && envVar.managed}
                     onDelete={handleDelete}
                     onEdit={openModal}
                     onToggleSecret={toggleSecret}
