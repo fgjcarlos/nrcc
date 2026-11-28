@@ -60,12 +60,15 @@ Branch: `feat/1080-tailscale-vpn`. Phase 2 (WireGuard, Funnel) is out of scope.
 
 - T1 — S2,S3,S5,S7,S8 — inline — Go service: LocalAPI client, encrypted config, status view, connect/disconnect/logout + tests — commit: a3a2164
 - T2 — S2,S3,S5,S8 — inline — handler, admin routes, audit, OpenAPI + regenerated schema, authz tests — commit: 150723b
-- T3 — S2,S3,S4,S7 — worker — frontend Access/VPN page, service, route, nav, command palette, i18n en/es, tests — commit: pending
-- T4 — S1,S6,S7,S9 — worker — compose sidecar + entrypoint chown, operator doc, index, env-contract, docker-stack note; sidecar smoke — commit: pending
-- T5 — S5,S8,S1 — gentle-ai-verify (Risk: items 2, 5) — independent verification — commit: n/a
+- T3 — S2,S3,S4,S7 — worker — frontend Access/VPN page, service, route, nav, command palette, i18n en/es, tests — commit: dda8c0d
+- T4 — S1,S6,S7,S9 — worker — compose sidecar + entrypoint chown, operator doc, index, env-contract, docker-stack note; sidecar smoke — commit: 30a09dd
+- T5 — S5,S8,S1 — gentle-ai-verify (Risk: items 2, 5) — independent verification — commit: 10e282a (A1 fix), lint fix
 
 ## Log
 
 - L1 — User: "Resuelve la issue #1080"
 - L2 — Evidence: nrcc process runs as uid 1000 (docker/entrypoint.sh `su node-red`); tailscale `ipnauth.IsReadonlyConn` grants rw to "non-root user matching daemon"; LocalAPI `start` with `AuthKey` registers with the key; `logout` and PATCH `prefs` (`WantRunningSet`) exist; netstack dials 127.0.0.1 for inbound tailnet TCP.
 - L3 — Slice note: T1 (a3a2164) and T2 (150723b) exceed ~400 lines each mostly through tests, OpenAPI and the generated `schema.ts`; kept as backend service and API slices.
+- L4 — Sidecar smoke (tailscale/tailscale:stable 1.104.7, compose flags, read_only): uid 1000 GET status → NeedsLogin; PATCH prefs uid 1000 → 200; uid 1001 → 403 "prefs write access denied".
+- L5 — Verify: no blockers. A1 (audit meta recorded unvalidated hostname/tags) fixed in 10e282a with regression test. S6/S7 live join and recreation unverified (need a real auth key).
+- L6 — Checks: frontend 836 passed/1 skipped; golangci-lint v2.14.0 (go1.27.4) 0 issues; go test ./... has one failure, TestSaveConfig_WritesExplicitRuntimeSettingsAndRestarts, which also fails on base c96e508 (environment-dependent Node-RED version). .env.example not updated: blocked by the sensitive-path policy.

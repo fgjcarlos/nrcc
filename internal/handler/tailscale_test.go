@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fgjcarlos/nrcc/internal/audit"
 	"github.com/fgjcarlos/nrcc/internal/service"
@@ -31,7 +32,7 @@ func newTailscaleHandler(t *testing.T, localapi http.HandlerFunc) *TailscaleHand
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv := &http.Server{Handler: localapi}
+		srv := &http.Server{Handler: localapi, ReadHeaderTimeout: 5 * time.Second}
 		go func() { _ = srv.Serve(ln) }()
 		t.Cleanup(func() { _ = srv.Close() })
 	}

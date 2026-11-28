@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 const testTailscaleKey = "tskey-auth-kTEST123-SECRETVALUE"
@@ -87,7 +88,7 @@ func startFakeLocalAPI(t *testing.T, fake *fakeLocalAPI) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := &http.Server{Handler: fake}
+	srv := &http.Server{Handler: fake, ReadHeaderTimeout: 5 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return sock
@@ -192,7 +193,7 @@ func TestTailscaleConnectFreshNodeStartsWithKeyAndStoresItEncrypted(t *testing.T
 	if _, ok := fake.request(http.MethodPost, "/localapi/v0/login-interactive"); !ok {
 		t.Fatalf("fresh node must trigger login: %v", fake.paths())
 	}
-	raw, err := os.ReadFile(filepath.Join(dataDir, "tailscale-config.json"))
+	raw, err := os.ReadFile(filepath.Join(dataDir, "tailscale-config.json")) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatalf("read persisted config: %v", err)
 	}

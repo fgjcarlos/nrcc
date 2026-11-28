@@ -356,7 +356,7 @@ func (s *TailscaleService) localAPI(ctx context.Context, method, path string, in
 	if err != nil {
 		return ErrTailscaleUnavailable
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		msg := strings.TrimSpace(string(raw))
