@@ -150,7 +150,9 @@ func atomicWriteFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
+	// #nosec G703 -- callers pass NRCC-owned paths inside the data dir; tmpPath is path plus a constant suffix and a random token.
 	if err := os.Rename(tmpPath, path); err != nil {
+		// #nosec G703 -- same NRCC-owned tmp sibling as above.
 		_ = os.Remove(tmpPath)
 		return fmt.Errorf("rename tmp to %s: %w", path, err)
 	}
@@ -168,7 +170,7 @@ func writeSettingsTmp(path, content string) (string, error) {
 	tmpPath := path + settingsTmpSuffix + suffix
 	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
 	flags = flagsWithNoFollow(flags) // platform-specific O_NOFOLLOW on Linux
-	// #nosec G304 -- tmpPath is derived from path (already validated above) plus a constant suffix and a random hex token; not request-derived.
+	// #nosec G304,G703 -- tmpPath is derived from path (already validated above) plus a constant suffix and a random hex token; not request-derived.
 	f, err := os.OpenFile(tmpPath, flags, settingsFileMode)
 	if err != nil {
 		return "", fmt.Errorf("open tmp %s: %w", tmpPath, err)

@@ -129,6 +129,15 @@ const INITIAL_FORM_DATA: NodeRedConfigFormData = {
   // Editor - Logout
   editorLogoutRedirect: '',
 
+  // Node-RED appearance (issue #1078) — '' = Default / unset.
+  editorThemePreset: '',
+  editorColorHeaderBackground: '',
+  editorColorHeaderText: '',
+  editorColorAccent: '',
+  editorColorWorkspaceBackground: '',
+  editorColorSidebarBackground: '',
+  editorColorEnvironmentBanner: '',
+
   // Runtime State
   runtimeStateEnabled: false,
   runtimeStateFile: '',

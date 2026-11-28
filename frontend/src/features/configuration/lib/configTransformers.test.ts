@@ -1040,4 +1040,79 @@ describe('configTransformers', () => {
       expect(unsupported.httpNodeCors).toEqual({ origin: [], unsupported: true, raw });
     });
   });
+
+  // ============================================
+  // Node-RED appearance (issue #1078)
+  // ============================================
+
+  describe('Node-RED appearance (issue #1078)', () => {
+    const colors = {
+      headerBackground: '#112233',
+      headerText: '#ffffff',
+      accent: '#ff8800',
+      workspaceBackground: '#101010',
+      sidebarBackground: '#202020',
+      environmentBanner: '#cc0000',
+    };
+
+    it('round-trips editorTheme.theme and editorColors', () => {
+      const form = configToFormData({ editorTheme: { theme: 'dracula' }, editorColors: colors });
+      expect(form.editorThemePreset).toBe('dracula');
+      expect(form.editorColorHeaderBackground).toBe('#112233');
+      expect(form.editorColorEnvironmentBanner).toBe('#cc0000');
+      const payload = formDataToConfigPayload(form) as unknown as Record<string, unknown>;
+      expect((payload.editorTheme as Record<string, unknown>).theme).toBe('dracula');
+      expect(payload.editorColors).toEqual(colors);
+    });
+
+    it('sends only the non-empty color fields', () => {
+      const form = { ...configToFormData({}), editorColorAccent: '#ff8800' };
+      const payload = formDataToConfigPayload(form) as unknown as Record<string, unknown>;
+      expect(payload.editorColors).toEqual({ accent: '#ff8800' });
+    });
+
+    it('Default sends no theme key and no editorColors', () => {
+      const form = configToFormData({ editorTheme: { theme: 'dracula' }, editorColors: colors });
+      const cleared = {
+        ...form,
+        editorThemePreset: '',
+        editorColorHeaderBackground: '',
+        editorColorHeaderText: '',
+        editorColorAccent: '',
+        editorColorWorkspaceBackground: '',
+        editorColorSidebarBackground: '',
+        editorColorEnvironmentBanner: '',
+      };
+      const payload = formDataToConfigPayload(cleared) as unknown as Record<string, unknown>;
+      expect(payload.editorTheme).not.toHaveProperty('theme');
+      expect(payload).not.toHaveProperty('editorColors');
+      const untouched = formDataToConfigPayload(configToFormData({})) as unknown as Record<string, unknown>;
+      expect(untouched.editorTheme).not.toHaveProperty('theme');
+      expect(untouched).not.toHaveProperty('editorColors');
+    });
+
+    it('passes editorPageCss through unchanged next to a preset', () => {
+      const form = { ...configToFormData({}), editorThemePreset: 'nord-ish', editorPageCss: '/data/custom.css' };
+      const editorTheme = (formDataToConfigPayload(form) as unknown as { editorTheme: { page: { css: string } } }).editorTheme;
+      expect(editorTheme.page.css).toBe('/data/custom.css');
+    });
+
+    it('keeps the other editorTheme keys unchanged when a preset is set', () => {
+      const base = {
+        ...configToFormData({}),
+        editorPageTitle: 'My Node-RED',
+        editorHeaderTitle: 'Prod',
+        editorPaletteCatalogues: 'https://c.example.com',
+        editorCodeLib: 'monaco' as const,
+        editorCodeTheme: 'vs-dark',
+      };
+      const before = (formDataToConfigPayload(base) as unknown as { editorTheme: Record<string, unknown> }).editorTheme;
+      const after = (formDataToConfigPayload({ ...base, editorThemePreset: 'dracula' }) as unknown as {
+        editorTheme: Record<string, unknown>;
+      }).editorTheme;
+      const { theme, ...rest } = after;
+      expect(theme).toBe('dracula');
+      expect(rest).toEqual(before);
+    });
+  });
 });

@@ -37,7 +37,7 @@ func (c *ApplyCoordinator) applyRuntime(ctx context.Context, req ApplyRequest) (
 		return ApplyResult{}, &ApplyError{Stage: ApplyStageValidate, Cause: err, Path: req.Path, Request: req}
 	}
 	req.runtimeAdapter = adapter
-	state, err := c.stageStructured(&req)
+	state, err := c.stageStructured(ctx, &req)
 	if err != nil {
 		return ApplyResult{}, err
 	}

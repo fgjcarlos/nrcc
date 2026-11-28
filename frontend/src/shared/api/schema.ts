@@ -1957,7 +1957,26 @@ export interface components {
             requireHttps?: boolean;
             https?: components["schemas"]["HttpsConfig"];
             httpNodeCors?: components["schemas"]["HTTPNodeCorsConfig"];
+            /** @description Node-RED editorTheme block (page, header, palette, codeEditor and the other editor keys). */
+            editorTheme?: {
+                /** @description Theme preset from @node-red-contrib-themes/theme-collection. Absent means Default. NRCC installs the package when missing. */
+                theme?: string;
+            } & {
+                [key: string]: unknown;
+            };
+            editorColors?: components["schemas"]["EditorColorsConfig"];
         };
+        /** @description Custom editor colors rendered into an NRCC-generated stylesheet that editorTheme.page.css points at. Absent or all fields empty means Default (no generated stylesheet). */
+        EditorColorsConfig: {
+            headerBackground?: components["schemas"]["HexColor"];
+            headerText?: components["schemas"]["HexColor"];
+            accent?: components["schemas"]["HexColor"];
+            workspaceBackground?: components["schemas"]["HexColor"];
+            sidebarBackground?: components["schemas"]["HexColor"];
+            environmentBanner?: components["schemas"]["HexColor"];
+        };
+        /** @example #8f0000 */
+        HexColor: string;
         /** @description Server-observed console logging status for the managed Node-RED child. The values are read-only and never accepted from clients. */
         RuntimeConsoleLoggingStatus: {
             /** @description Literal console level read from the resolved settings.js path. */

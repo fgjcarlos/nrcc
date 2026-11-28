@@ -65,3 +65,22 @@ describe('httpNodeCors form mapping (issue #1076)', () => {
     });
   });
 });
+
+// Issue #1078 — the editorColors block and the theme preset must survive
+// the flat form model of the shared builders.
+describe('editorColors form mapping (issue #1078)', () => {
+  const colors = { headerBackground: '#112233', accent: '#ff8800' };
+
+  it('round-trips theme and colors', () => {
+    const cfg = { ...DEFAULT_CONFIG, editorTheme: { theme: 'dracula' }, editorColors: colors };
+    const out = formDataToConfig(configToFormData(cfg));
+    expect(out.editorTheme?.theme).toBe('dracula');
+    expect(out.editorColors).toEqual(colors);
+  });
+
+  it('Default omits theme and editorColors', () => {
+    const out = formDataToConfig(configToFormData(DEFAULT_CONFIG));
+    expect(out.editorTheme).not.toHaveProperty('theme');
+    expect(out).not.toHaveProperty('editorColors');
+  });
+});

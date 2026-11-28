@@ -87,6 +87,29 @@
   "credentialEncryption": "Credential Encryption",
   "httpsRedirect": "HTTPS Redirect",
   "tlsHttpsListener": "TLS (HTTPS Listener)",
+  "noderedAppearance": {
+    "title": "Node-RED appearance",
+    "description": "Pick a ready-made theme, set a few custom colors, or both. Custom colors override the preset. Changes need a Node-RED restart.",
+    "presetLabel": "Theme preset",
+    "presetDefault": "Default",
+    "presetHelp": "NRCC installs the theme package in the Node-RED user directory when you apply. Keep the code editor Theme below on its default so the preset's own Monaco theme is used.",
+    "colorsTitle": "Custom colors",
+    "colorsHelp": "Leave a color unset to keep the editor's own color. Colors are written to a generated stylesheet in the data volume.",
+    "colors": {
+      "headerBackground": "Header background",
+      "headerText": "Header text",
+      "accent": "Accent",
+      "workspaceBackground": "Workspace background",
+      "sidebarBackground": "Sidebar background",
+      "environmentBanner": "Environment banner"
+    },
+    "notSet": "Not set",
+    "clear": "Clear",
+    "previewLabel": "Preview of the Node-RED editor with the selected colors",
+    "previewDeploy": "Deploy",
+    "previewTitle": "Preview",
+    "reset": "Reset to default"
+  },
   "httpNodeCors": {
     "title": "CORS (http-in endpoints)",
     "description": "Cross-origin response headers for the http-in nodes. Without this block a browser on another origin cannot read responses from your http-in endpoints.",

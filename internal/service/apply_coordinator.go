@@ -197,7 +197,7 @@ func (c *ApplyCoordinator) Apply(ctx context.Context, req ApplyRequest) (ApplyRe
 	if c.resolve != nil {
 		return c.applyRuntime(ctx, req)
 	}
-	state, err := c.stageStructured(&req)
+	state, err := c.stageStructured(ctx, &req)
 	if err != nil {
 		return ApplyResult{}, err
 	}
@@ -222,7 +222,7 @@ func (c *ApplyCoordinator) Apply(ctx context.Context, req ApplyRequest) (ApplyRe
 	return result, nil
 }
 
-func (c *ApplyCoordinator) stageStructured(req *ApplyRequest) (*StructuredApplyInput, error) {
+func (c *ApplyCoordinator) stageStructured(ctx context.Context, req *ApplyRequest) (*StructuredApplyInput, error) {
 	// A patch is merged onto the live configuration and published as one
 	// commit, so the settings.js the apply writes is the merged one.
 	if req.StructuredPatch != nil {
@@ -234,7 +234,7 @@ func (c *ApplyCoordinator) stageStructured(req *ApplyRequest) (*StructuredApplyI
 		req.Content = state.Content
 		req.BackupDir = state.BackupDir
 		req.StructuredConfig = &state.Committed
-		return &state, nil
+		return c.ensureThemePackage(ctx, req, &state)
 	}
 	if req.StructuredConfig == nil {
 		return nil, nil
@@ -246,7 +246,21 @@ func (c *ApplyCoordinator) stageStructured(req *ApplyRequest) (*StructuredApplyI
 	}
 	req.Content = state.Content
 	req.BackupDir = state.BackupDir
-	return &state, nil
+	return c.ensureThemePackage(ctx, req, &state)
+}
+
+// ensureThemePackage installs the selected editor theme package before the
+// apply writes settings.js. A failed install restores the committed store.
+func (c *ApplyCoordinator) ensureThemePackage(ctx context.Context, req *ApplyRequest, state *StructuredApplyInput) (*StructuredApplyInput, error) {
+	err := c.apply.configSvc.EnsureEditorThemePackage(ctx, state.Committed)
+	if err == nil {
+		return state, nil
+	}
+	if restoreErr := c.apply.configSvc.RestoreStructured(*state); restoreErr != nil {
+		err = errors.Join(err, fmt.Errorf("restore structured config: %w", restoreErr))
+	}
+	c.apply.emit(*req, "apply.failure", ApplyStageValidate, "error", err)
+	return nil, &ApplyError{Stage: ApplyStageValidate, Cause: err, Path: req.Path, Request: *req}
 }
 
 // acquire grabs the per-path slot. Returns ErrApplyInFlight if

@@ -87,6 +87,29 @@
   "credentialEncryption": "Cifrado de credenciales",
   "httpsRedirect": "Redirección HTTPS",
   "tlsHttpsListener": "TLS (listener HTTPS)",
+  "noderedAppearance": {
+    "title": "Apariencia de Node-RED",
+    "description": "Elige un tema prediseñado, define algunos colores personalizados o ambos. Los colores personalizados prevalecen sobre el tema. Los cambios requieren reiniciar Node-RED.",
+    "presetLabel": "Tema predefinido",
+    "presetDefault": "Predeterminado",
+    "presetHelp": "NRCC instala el paquete del tema en el directorio de usuario de Node-RED al aplicar. Mantén el Theme del editor de código de abajo en su valor predeterminado para usar el tema Monaco propio del tema predefinido.",
+    "colorsTitle": "Colores personalizados",
+    "colorsHelp": "Deja un color sin definir para conservar el color propio del editor. Los colores se escriben en una hoja de estilos generada en el volumen de datos.",
+    "colors": {
+      "headerBackground": "Fondo de la cabecera",
+      "headerText": "Texto de la cabecera",
+      "accent": "Color de acento",
+      "workspaceBackground": "Fondo del área de trabajo",
+      "sidebarBackground": "Fondo de la barra lateral",
+      "environmentBanner": "Banner de entorno"
+    },
+    "notSet": "Sin definir",
+    "clear": "Borrar",
+    "previewLabel": "Vista previa del editor de Node-RED con los colores seleccionados",
+    "previewDeploy": "Desplegar",
+    "previewTitle": "Vista previa",
+    "reset": "Restablecer a predeterminado"
+  },
   "httpNodeCors": {
     "title": "CORS (endpoints http-in)",
     "description": "Cabeceras de origen cruzado para los nodos http-in. Sin este bloque, un navegador en otro origen no puede leer las respuestas de tus endpoints http-in.",
