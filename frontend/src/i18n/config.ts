@@ -18,6 +18,7 @@ import enLibraries from '@/locales/en/libraries.json';
 import enSecurity from '@/locales/en/security.json';
 import enUpdates from '@/locales/en/updates.json';
 import enLogs from '@/locales/en/logs.json';
+import enAccess from '@/locales/en/access.json';
 
 import esCommon from '@/locales/es/common.json';
 import esAuth from '@/locales/es/auth.json';
@@ -31,6 +32,7 @@ import esLibraries from '@/locales/es/libraries.json';
 import esSecurity from '@/locales/es/security.json';
 import esUpdates from '@/locales/es/updates.json';
 import esLogs from '@/locales/es/logs.json';
+import esAccess from '@/locales/es/access.json';
 
 const resources = {
   en: {
@@ -46,6 +48,7 @@ const resources = {
     security: enSecurity,
     updates: enUpdates,
     logs: enLogs,
+    access: enAccess,
   },
   es: {
     common: esCommon,
@@ -60,6 +63,7 @@ const resources = {
     security: esSecurity,
     updates: esUpdates,
     logs: esLogs,
+    access: esAccess,
   },
 };
 
@@ -77,7 +81,7 @@ if (!w.__nrccI18nInitOnce) {
       defaultNS: 'common',
       ns: [
         'common', 'auth', 'setup', 'backups', 'bootstrap', 'configuration',
-        'dashboard', 'env-vars', 'libraries', 'security', 'updates', 'logs',
+        'dashboard', 'env-vars', 'libraries', 'security', 'updates', 'logs', 'access',
       ],
       resources,
       detection: {

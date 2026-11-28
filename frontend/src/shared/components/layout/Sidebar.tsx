@@ -8,6 +8,7 @@ import {
   Gauge,
   HardDrive,
   Library,
+  Network,
   ScrollText,
   RotateCw,
   Settings,
@@ -37,6 +38,7 @@ const navItems: NavItemDef[] = [
 const adminItems: NavItemDef[] = [
   { to: '/flows', labelKey: 'configuration:flows.title', icon: GitBranch },
   { to: '/settings/users', labelKey: 'auth:userManagement', icon: UsersRound },
+  { to: '/settings/access', labelKey: 'access:title', icon: Network },
   { to: '/maintenance/updates', labelKey: 'updates:title', icon: RotateCw },
   { to: '/maintenance/libraries', labelKey: 'libraries:title', icon: Library },
   { to: '/maintenance/logs', labelKey: 'logs:title', icon: ScrollText },

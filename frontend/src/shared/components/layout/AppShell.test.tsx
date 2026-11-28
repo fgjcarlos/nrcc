@@ -78,6 +78,7 @@ describe('App shell (T6)', () => {
       'Respaldos',
       'Host y entorno',
       'Usuarios',
+      'Acceso / VPN',
       'Actualizaciones',
       'Bibliotecas',
     ]) {
@@ -92,6 +93,7 @@ describe('App shell (T6)', () => {
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     expect(within(nav).getByRole('link', { name: 'Backups' })).toHaveAttribute('href', '/backups')
     expect(within(nav).getByRole('link', { name: 'Host & environment' })).toHaveAttribute('href', '/bootstrap')
+    expect(within(nav).getByRole('link', { name: 'Access / VPN' })).toHaveAttribute('href', '/settings/access')
     expect(within(nav).getByRole('link', { name: 'Updates' })).toHaveAttribute('href', '/maintenance/updates')
     expect(within(nav).getByRole('link', { name: 'Libraries' })).toHaveAttribute('href', '/maintenance/libraries')
     for (const legacy of [/Recovery/, /Bootstrap/, /Maintenance/, /Orchestrator/]) {
@@ -115,7 +117,7 @@ describe('App shell (T6)', () => {
   it('groups the admin links under Administration for admins only', () => {
     const { unmount } = renderShell()
     const group = screen.getByRole('group', { name: 'Administration' })
-    for (const name of ['Users', 'Updates', 'Libraries']) {
+    for (const name of ['Users', 'Access / VPN', 'Updates', 'Libraries']) {
       expect(within(group).getByRole('link', { name })).toBeInTheDocument()
     }
     unmount()
@@ -123,7 +125,7 @@ describe('App shell (T6)', () => {
     auth.role = 'viewer'
     renderShell()
     expect(screen.queryByRole('group', { name: 'Administration' })).not.toBeInTheDocument()
-    for (const name of ['Users', 'Updates', 'Libraries']) {
+    for (const name of ['Users', 'Access / VPN', 'Updates', 'Libraries']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
   })

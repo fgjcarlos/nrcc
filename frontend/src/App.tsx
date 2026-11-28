@@ -75,6 +75,10 @@ const SecurityView = lazyNamed(
   'SecurityView',
 );
 const FlowsView = lazyNamed(() => import('@/features/flows/FlowsView'), 'FlowsView');
+const AccessView = lazyNamed(
+  () => import('@/features/access/components/AccessView'),
+  'AccessView',
+);
 const LogsView = lazyNamed(
   () => import('@/features/logs/components/LogsView'),
   'LogsView',
@@ -193,6 +197,7 @@ function AppRoutes() {
         <Route path="security" element={routeElement('security', <SecurityView />)} />
         <Route path="profile" element={routeElement('profile', <ProfileView />)} />
         <Route path="settings/users" element={routeElement('users', <UsersView />, 'admin')} />
+        <Route path="settings/access" element={routeElement('access', <AccessView />, 'admin')} />
         <Route path="maintenance/logs" element={routeElement('logs', <LogsView />, 'admin')} />
         <Route path="maintenance/updates" element={routeElement('maintenance updates', <UpdatesView />, 'admin')} />
         <Route path="maintenance/libraries" element={routeElement('maintenance libraries', <LibrariesView />, 'admin')} />

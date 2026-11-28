@@ -106,7 +106,8 @@
       "environment": "Gestiona los valores de entorno del runtime.",
       "backups": "Abre el historial de respaldos, las opciones de restauración y la programación.",
       "profile": "Abre tu perfil de cuenta.",
-      "users": "Gestiona los usuarios y roles de NRCC."
+      "users": "Gestiona los usuarios y roles de NRCC.",
+      "access": "Gestiona la conexión VPN de Tailscale y la exposición."
     },
     "restart": {
       "title": "Reiniciar Node-RED",
