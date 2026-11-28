@@ -36,8 +36,14 @@ func (h *TailscaleHandler) PostConnect(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &in) {
 		return
 	}
-	meta := map[string]string{"hostname": strings.TrimSpace(in.Hostname), "tags": strings.Join(in.Tags, ","), "newAuthKey": boolString(strings.TrimSpace(in.AuthKey) != "")}
 	err := h.svc.Connect(r.Context(), in)
+	meta := map[string]string{"newAuthKey": boolString(strings.TrimSpace(in.AuthKey) != "")}
+	// Only validated values are audited: a key pasted into the wrong field
+	// must never reach the audit log.
+	if err == nil {
+		meta["hostname"] = strings.TrimSpace(in.Hostname)
+		meta["tags"] = strings.Join(in.Tags, ",")
+	}
 	h.logAction(r, "TAILSCALE_CONNECT", err, meta)
 	if err != nil {
 		respondTailscaleError(w, err)

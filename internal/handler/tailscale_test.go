@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fgjcarlos/nrcc/internal/audit"
 	"github.com/fgjcarlos/nrcc/internal/service"
 )
 
@@ -115,5 +116,39 @@ func TestTailscaleHandlerDisconnectAndLogout(t *testing.T) {
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"available":true`) {
 			t.Fatalf("status = %d body = %s", w.Code, w.Body.String())
 		}
+	}
+}
+
+// A key pasted into the wrong field must not reach the audit log (#1080).
+func TestTailscaleHandlerAuditNeverRecordsRejectedInput(t *testing.T) {
+	h := newTailscaleHandler(t, okLocalAPI)
+	auditDir := t.TempDir()
+	auditSvc, err := audit.NewService(auditDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = auditSvc.Close() })
+	h.SetAuditService(auditSvc)
+
+	w := httptest.NewRecorder()
+	h.PostConnect(w, aiRequest(http.MethodPost, "/api/access/tailscale/connect", `{"authKey":"`+handlerTailscaleKey+`","hostname":"tskey-auth-PASTED"}`))
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "TAILSCALE_INVALID_HOSTNAME") {
+		t.Fatalf("status = %d body = %s", w.Code, w.Body.String())
+	}
+	logged := ""
+	_ = filepath.WalkDir(auditDir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			// #nosec G122,G304 -- walks a t.TempDir().
+			if data, readErr := os.ReadFile(p); readErr == nil {
+				logged += string(data)
+			}
+		}
+		return nil
+	})
+	if !strings.Contains(logged, "TAILSCALE_CONNECT") {
+		t.Fatalf("connect attempt must be audited: %q", logged)
+	}
+	if strings.Contains(logged, "tskey-") {
+		t.Fatalf("audit log recorded key material: %s", logged)
 	}
 }
