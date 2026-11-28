@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"os/exec"
@@ -34,7 +35,9 @@ var ErrForeignListener = errors.New("node-red port is already bound by a foreign
 //   1. OS environ (base)
 //   2. EnvService.GetAll() — variables managed by NRCC
 //   3. dataDir/.env file (highest priority)
-// Single source of truth: mergeEnvLayers below.
+// Single source of truth: mergeEnvLayers below. Node-RED then applies the
+// unmanaged global-config env entries of flows.json on top (see
+// EnvService.Effective); ReconcileMirror keeps the managed ones in sync at launch.
 
 // ProcessManager manages the Node-RED child process lifecycle.
 //
@@ -68,8 +71,11 @@ type ProcessManager struct {
 	runtimePort         int // port resolved for the most recent successful Start; guarded by mu
 	runtimeSettingsPath string
 	launchConsoleLevel  *string
-	startedAt           time.Time
-	restartCount        int
+	// launchEnvFingerprint hashes the NRCC store and dotenv the running child
+	// was launched with; empty when stopped or unavailable (issue #1079).
+	launchEnvFingerprint string
+	startedAt            time.Time
+	restartCount         int
 	// restartsExhausted is set when automatic restarts give up and cleared
 	// by the next successful user-initiated Start; /healthz reports it.
 	restartsExhausted bool
@@ -330,6 +336,19 @@ func mergeEnvLayers(osEnviron []string, stored map[string]string, dotenvVars map
 	return envMap
 }
 
+// EnvRestartPending reports whether the running child was launched with a
+// different NRCC store or dotenv than the current one. False when stopped.
+func (pm *ProcessManager) EnvRestartPending() bool {
+	pm.mu.Lock()
+	running, launched, svc := pm.running, pm.launchEnvFingerprint, pm.envSvc
+	pm.mu.Unlock()
+	if !running || launched == "" || svc == nil {
+		return false
+	}
+	current, err := svc.Fingerprint()
+	return err == nil && current != launched
+}
+
 // Start starts the Node-RED process. Returns an error if already running,
 // or ErrForeignListener if another process already binds the runtime port.
 func (pm *ProcessManager) Start() error {
@@ -366,6 +385,7 @@ func (pm *ProcessManager) startLocked(resetCounter bool) error {
 	}
 	pm.runtimeSettingsPath = ""
 	pm.launchConsoleLevel = nil
+	pm.launchEnvFingerprint = ""
 
 	// Resolve explicit Node-RED runtime contract (NODE_RED_PORT/USER_DIR/SETTINGS).
 	// See resolveNodeRedRuntime for precedence and validation.
@@ -388,6 +408,19 @@ func (pm *ProcessManager) startLocked(resetCounter bool) error {
 		return fmt.Errorf("failed to create settings.js: %w", err)
 	}
 	launchConsoleLevel := readConsoleLoggingLevel(rt.SettingsPath)
+
+	// Node-RED is down, so this is the one safe moment to bring the flows.json
+	// env mirror in line with NRCC's store. Best effort: a failure must not
+	// keep Node-RED from launching.
+	var launchFingerprint string
+	if pm.envSvc != nil {
+		if err := pm.envSvc.ReconcileMirror(); err != nil {
+			log.Printf("env: cannot reconcile the Node-RED env mirror before launch: %v", err)
+		}
+		if fp, err := pm.envSvc.Fingerprint(); err == nil {
+			launchFingerprint = fp
+		}
+	}
 
 	// #nosec G204,G702 -- pm.nodeRedCmd is operator-supplied via configuration; rt fields are derived from operator-controlled dataDir.
 	cmd := exec.Command(pm.nodeRedCmd,
@@ -430,6 +463,7 @@ func (pm *ProcessManager) startLocked(resetCounter bool) error {
 	pm.runtimePort = runtimePort
 	pm.runtimeSettingsPath = rt.SettingsPath
 	pm.launchConsoleLevel = launchConsoleLevel
+	pm.launchEnvFingerprint = launchFingerprint
 	pm.stopCh = stopCh
 	pm.stopOnce = &sync.Once{}
 	pm.doneCh = doneCh

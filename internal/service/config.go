@@ -79,6 +79,17 @@ func (s *ConfigService) Get() (model.NodeRedConfig, error) {
 	return cfg, nil
 }
 
+// readStored returns the persisted configuration exactly as the store holds
+// it: no decorateConfig, no HostService.Detect and no settings.js parsing, so
+// read-only callers (GET /api/env) never shell out. A missing store yields the
+// defaults, which carry no env vars.
+func (s *ConfigService) readStored() (model.NodeRedConfig, error) {
+	if s.store.Exists() {
+		return s.store.Read()
+	}
+	return s.GetDefault(), nil
+}
+
 // Update atomically mutates the persisted Node-RED configuration and returns
 // the snapshot whose JSON commit completed successfully.
 func (s *ConfigService) Update(fn func(*model.NodeRedConfig) error) (model.NodeRedConfig, error) {

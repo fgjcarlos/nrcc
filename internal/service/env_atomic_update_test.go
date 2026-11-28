@@ -7,7 +7,7 @@ import (
 	"github.com/fgjcarlos/nrcc/internal/model"
 )
 
-func TestEnvService_ListMigration_Concurrent(t *testing.T) {
+func TestEnvService_MigrateStoredEnv_Concurrent(t *testing.T) {
 	configSvc := NewIsolatedConfigService(t.TempDir())
 	base := configSvc.GetDefault()
 	base.EnvVars = []model.EnvVar{{
@@ -22,18 +22,12 @@ func TestEnvService_ListMigration_Concurrent(t *testing.T) {
 
 	envSvc := NewEnvService(configSvc, "migration-key")
 	const callers = 16
-	results := make([][]model.EnvVar, callers)
-	errs := runConcurrent(t, callers, func(i int) error {
-		var err error
-		results[i], err = envSvc.List()
-		return err
-	})
+	errs := runConcurrent(t, callers, func(i int) error { return envSvc.MigrateStoredEnv() })
 	assertNoError(t, errs)
 
-	for i, result := range results {
-		if len(result) != 1 || result[0].Key != "LEGACY_SECRET" || result[0].Type != "secret" || result[0].Value != "" {
-			t.Errorf("List result %d = %#v, want one masked migrated secret", i, result)
-		}
+	result, err := envSvc.List()
+	if err != nil || len(result) != 1 || result[0].Key != "LEGACY_SECRET" || result[0].Type != "secret" || result[0].Value != "" {
+		t.Errorf("List result = %#v, %v; want one masked migrated secret", result, err)
 	}
 	committed, err := configSvc.store.Read()
 	if err != nil {
@@ -48,7 +42,7 @@ func TestEnvService_ListMigration_Concurrent(t *testing.T) {
 	}
 }
 
-func TestEnvService_ListMigration_EncryptedTypeOnly(t *testing.T) {
+func TestEnvService_MigrateStoredEnv_EncryptedTypeOnly(t *testing.T) {
 	dir := t.TempDir()
 	configSvc := NewIsolatedConfigService(dir)
 	ciphertext, err := Encrypt("already-encrypted", "migration-key")
@@ -66,7 +60,11 @@ func TestEnvService_ListMigration_EncryptedTypeOnly(t *testing.T) {
 		t.Fatalf("seed config: %v", err)
 	}
 
-	result, err := NewEnvService(configSvc, "migration-key").List()
+	envSvc := NewEnvService(configSvc, "migration-key")
+	if err := envSvc.MigrateStoredEnv(); err != nil {
+		t.Fatalf("MigrateStoredEnv: %v", err)
+	}
+	result, err := envSvc.List()
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

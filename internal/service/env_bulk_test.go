@@ -212,22 +212,14 @@ func TestApplyBulkEnvRejectsInvalid(t *testing.T) {
 	}
 }
 
-func TestApplyBulkEnv_SyncCountOne(t *testing.T) {
-	svc := NewEnvService(NewIsolatedConfigService(t.TempDir()))
-	syncCalls := 0
-	svc.syncNodeRedGlobals = func(keys []string) error {
-		syncCalls++
-		if len(keys) != 3 {
-			t.Fatalf("sync received %d keys, want 3", len(keys))
-		}
-		return nil
-	}
-	parsed := ParseBulkEnv("A=1\nB=2\nC=3")
-	if _, err := svc.ApplyBulkEnv(parsed, nil); err != nil {
+func TestApplyBulkEnv_DoesNotWriteFlows(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewEnvService(NewIsolatedConfigService(dir))
+	if _, err := svc.ApplyBulkEnv(ParseBulkEnv("A=1\nB=2\nC=3"), nil); err != nil {
 		t.Fatalf("ApplyBulkEnv: %v", err)
 	}
-	if syncCalls != 1 {
-		t.Fatalf("sync calls=%d, want 1", syncCalls)
+	if _, err := os.Stat(filepath.Join(dir, "flows.json")); !os.IsNotExist(err) {
+		t.Fatalf("staging a bulk import wrote flows.json (stat err=%v)", err)
 	}
 }
 
@@ -240,6 +232,9 @@ func TestApplyBulkEnv_PreservesManualGlobals(t *testing.T) {
 	parsed := ParseBulkEnv("A=1\nTOKEN=hidden#secret")
 	if _, err := svc.ApplyBulkEnv(parsed, nil); err != nil {
 		t.Fatalf("ApplyBulkEnv: %v", err)
+	}
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatalf("ReconcileMirror: %v", err)
 	}
 	// #nosec G304 -- dir is t.TempDir()
 	flows, err := os.ReadFile(filepath.Join(dir, "flows.json"))
@@ -261,16 +256,16 @@ func TestParseBulkEnv_SecretConversionRemovesGlobal(t *testing.T) {
 	if err := svc.Set("KEY", "public", "string", "", false); err != nil {
 		t.Fatalf("seed global: %v", err)
 	}
-
-	syncGlobals := svc.syncNodeRedGlobals
-	syncCalls := 0
-	svc.syncNodeRedGlobals = func(keys []string) error {
-		syncCalls++
-		return syncGlobals(keys)
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatalf("seed mirror: %v", err)
 	}
+
 	parsed := ParseBulkEnv("KEY=private#secret")
 	if _, err := svc.ApplyBulkEnv(parsed, nil); err != nil {
 		t.Fatalf("ApplyBulkEnv: %v", err)
+	}
+	if err := svc.ReconcileMirror(); err != nil {
+		t.Fatalf("ReconcileMirror: %v", err)
 	}
 
 	config, err := svc.configSvc.Get()
@@ -292,27 +287,16 @@ func TestParseBulkEnv_SecretConversionRemovesGlobal(t *testing.T) {
 	if strings.Contains(string(flows), `"name": "KEY"`) || strings.Contains(string(flows), "private") {
 		t.Fatalf("converted secret remained in globals: %s", flows)
 	}
-	if syncCalls != 1 {
-		t.Fatalf("final sync calls=%d, want 1", syncCalls)
-	}
 }
 
 func TestApplyBulkEnv_PartialFailureRollback(t *testing.T) {
 	svc := NewEnvService(NewIsolatedConfigService(t.TempDir()))
-	syncCalls := 0
-	svc.syncNodeRedGlobals = func([]string) error {
-		syncCalls++
-		return nil
-	}
 	parsed := BulkEnvResult{Valid: true, Lines: []BulkEnvLine{
 		{Line: 1, Key: "A", Value: "1", Type: "string"},
 		{Line: 2, Key: "BAD\nKEY", Value: "2", Type: "string"},
 	}}
 	if _, err := svc.ApplyBulkEnv(parsed, nil); err == nil || !strings.Contains(err.Error(), "line 2") {
 		t.Fatalf("expected contextual second-line failure, got %v", err)
-	}
-	if syncCalls != 0 {
-		t.Fatalf("partial apply synchronized %d times, want 0", syncCalls)
 	}
 	config, err := svc.configSvc.Get()
 	if err != nil {
@@ -578,14 +562,7 @@ func TestApplyBulkEnvRestartCallback(t *testing.T) {
 
 func TestParseBulkEnv_CallbacksExecutedOnSuccess(t *testing.T) {
 	svc := NewEnvService(NewIsolatedConfigService(t.TempDir()))
-	setCalled, stopCalled, syncCalled := 0, 0, 0
-	svc.syncNodeRedGlobals = func(keys []string) error {
-		syncCalled++
-		if len(keys) != 1 || keys[0] != "KEY" {
-			t.Fatalf("sync keys=%v, want [KEY]", keys)
-		}
-		return nil
-	}
+	setCalled, stopCalled := 0, 0
 	parsed := ParseBulkEnv("KEY=value")
 	_, err := svc.ApplyBulkEnv(parsed, func(set func() error) (bool, error) {
 		stopCalled++
@@ -598,8 +575,8 @@ func TestParseBulkEnv_CallbacksExecutedOnSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApplyBulkEnv: %v", err)
 	}
-	if setCalled != 1 || stopCalled != 1 || syncCalled != 1 {
-		t.Fatalf("set=%d stop=%d sync=%d, want 1/1/1", setCalled, stopCalled, syncCalled)
+	if setCalled != 1 || stopCalled != 1 {
+		t.Fatalf("set=%d stop=%d, want 1/1", setCalled, stopCalled)
 	}
 	config, err := svc.configSvc.Get()
 	if err != nil {
@@ -620,23 +597,14 @@ func TestNodeRedGlobalEnv_ErrorPaths(t *testing.T) {
 			t.Fatal("nodeRedGlobalEnvList error=nil")
 		}
 	})
-	t.Run("invalid sync key", func(t *testing.T) {
-		svc := NewEnvService(NewIsolatedConfigService(t.TempDir()))
-		if err := svc.syncNodeRedGlobalEnv("BAD\nKEY", nil); err == nil {
-			t.Fatal("syncNodeRedGlobalEnv error=nil")
-		}
-		if err := svc.syncNodeRedGlobalEnvs([]string{"BAD\nKEY"}); err == nil {
-			t.Fatal("syncNodeRedGlobalEnvs error=nil")
-		}
-	})
 	t.Run("malformed global environment", func(t *testing.T) {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "flows.json"), []byte(`[{"type":"global-config","env":{}}]`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		svc := NewEnvService(NewIsolatedConfigService(dir))
-		if err := svc.syncNodeRedGlobalEnvs([]string{"A"}); err == nil || !strings.Contains(err.Error(), "parse Node-RED global environment") {
-			t.Fatalf("unexpected sync error: %v", err)
+		if err := svc.ReconcileMirror(); err == nil || !strings.Contains(err.Error(), "parse global-config env") {
+			t.Fatalf("unexpected reconcile error: %v", err)
 		}
 		if _, err := svc.nodeRedGlobalEnvList(); err == nil {
 			t.Fatal("nodeRedGlobalEnvList error=nil")

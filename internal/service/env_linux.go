@@ -18,11 +18,10 @@ import (
 
 // EnvService handles environment variable operations
 type EnvService struct {
-	configSvc          *ConfigService
-	encryptionKey      string
-	mu                 sync.Mutex
-	pm                 *ProcessManager
-	syncNodeRedGlobals func([]string) error
+	configSvc     *ConfigService
+	encryptionKey string
+	mu            sync.Mutex
+	pm            *ProcessManager
 }
 
 // NewEnvService creates a new environment variable service.
@@ -32,12 +31,10 @@ func NewEnvService(configSvc *ConfigService, encryptionKey ...string) *EnvServic
 	if len(encryptionKey) > 0 {
 		key = encryptionKey[0]
 	}
-	s := &EnvService{
+	return &EnvService{
 		configSvc:     configSvc,
 		encryptionKey: key,
 	}
-	s.syncNodeRedGlobals = s.syncNodeRedGlobalEnvs
-	return s
 }
 
 // EncryptionKeyConfigured reports whether NRCC_ENCRYPTION_KEY is set
@@ -146,21 +143,44 @@ func MigrateEnvTypes(ev model.EnvVar) model.EnvVar {
 	return ev
 }
 
+// List returns the masked NRCC store. It is read-only: legacy entries are
+// migrated in memory only (MigrateEnvTypes); persisting the migration is the
+// startup step MigrateStoredEnv, so GET /api/env never writes. It reads the
+// store without ConfigService.decorateConfig, so it never shells out.
 func (s *EnvService) List() ([]model.EnvVar, error) {
+	config, err := s.configSvc.readStored()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get config: %w", err)
+	}
+	return maskEnvVars(migrateEnvVars(config.EnvVars)), nil
+}
+
+func migrateEnvVars(envVars []model.EnvVar) []model.EnvVar {
+	migrated := make([]model.EnvVar, len(envVars))
+	for i, envVar := range envVars {
+		migrated[i] = MigrateEnvTypes(envVar)
+	}
+	return migrated
+}
+
+// MigrateStoredEnv persists the legacy type vocabulary and encrypts legacy
+// plaintext secrets once. It runs at startup, where EnvService is built,
+// never from a read path.
+func (s *EnvService) MigrateStoredEnv() error {
 	for {
-		config, err := s.configSvc.Get()
+		config, err := s.configSvc.readStored()
 		if err != nil {
-			return nil, fmt.Errorf("failed to get config: %w", err)
+			return fmt.Errorf("failed to get config: %w", err)
 		}
 		if !envMigrationNeeded(config.EnvVars, s.encryptionKey) {
-			return maskEnvVars(config.EnvVars), nil
+			return nil
 		}
 
 		staged, err := stageEnvMigration(config.EnvVars, s.encryptionKey)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		committed, err := s.configSvc.Update(func(current *model.NodeRedConfig) error {
+		_, err = s.configSvc.Update(func(current *model.NodeRedConfig) error {
 			if !envMigrationNeeded(current.EnvVars, s.encryptionKey) {
 				return errEnvMigrationAlreadyDone
 			}
@@ -181,16 +201,12 @@ func (s *EnvService) List() ([]model.EnvVar, error) {
 			continue
 		}
 		if errors.Is(err, errEnvMigrationAlreadyDone) {
-			current, getErr := s.configSvc.Get()
-			if getErr != nil {
-				return nil, fmt.Errorf("read migrated environment config: %w", getErr)
-			}
-			return maskEnvVars(current.EnvVars), nil
+			return nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("migrate environment config: %w", err)
+			return fmt.Errorf("migrate environment config: %w", err)
 		}
-		return maskEnvVars(committed.EnvVars), nil
+		return nil
 	}
 }
 
@@ -259,7 +275,7 @@ func maskEnvVars(envVars []model.EnvVar) []model.EnvVar {
 // The typ parameter should be one of: "string", "number", "boolean", "secret"
 // Description is optional and used to document the purpose of the variable.
 func (s *EnvService) Set(key, value string, typ string, description string, encrypted bool) error {
-	return s.set(key, value, typ, description, encrypted, "nrcc", true)
+	return s.set(key, value, typ, description, encrypted, "nrcc")
 }
 
 func envVarSource(envVar model.EnvVar) string {
@@ -269,7 +285,7 @@ func envVarSource(envVar model.EnvVar) string {
 	return "nrcc"
 }
 
-func (s *EnvService) set(key, value string, typ string, description string, encrypted bool, source string, syncGlobal bool) error {
+func (s *EnvService) set(key, value string, typ string, description string, encrypted bool, source string) error {
 	if err := ValidateEnvKey(key); err != nil {
 		return err
 	}
@@ -291,14 +307,12 @@ func (s *EnvService) set(key, value string, typ string, description string, encr
 			return fmt.Errorf("encrypt value: %w", err)
 		}
 	}
-	previousNodeRedGlobal := false
 	_, err = s.configSvc.Update(func(current *model.NodeRedConfig) error {
 		found := false
 		for i, envVar := range current.EnvVars {
 			if envVar.Key != key {
 				continue
 			}
-			previousNodeRedGlobal = !envVar.Encrypted && envVar.Type != "secret"
 			committedValue := stagedValue
 			if value == "" && envVar.Encrypted {
 				committedValue = envVar.Value
@@ -329,17 +343,6 @@ func (s *EnvService) set(key, value string, typ string, description string, encr
 	if err != nil {
 		return fmt.Errorf("update environment config: %w", err)
 	}
-	if syncGlobal && (previousNodeRedGlobal || !encrypted && typ != "secret") {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		nodeRedVar, err := s.currentNodeRedGlobal(key)
-		if err != nil {
-			return fmt.Errorf("environment JSON committed but current value reload failed: %w", err)
-		}
-		if err := s.syncNodeRedGlobalEnv(key, nodeRedVar); err != nil {
-			return fmt.Errorf("environment JSON committed but Node-RED global sync failed: %w", err)
-		}
-	}
 	return nil
 }
 
@@ -348,14 +351,11 @@ func (s *EnvService) Delete(key string) error {
 	if err := ValidateEnvKey(key); err != nil {
 		return err
 	}
-	managed := false
 	_, err := s.configSvc.Update(func(current *model.NodeRedConfig) error {
 		newEnvVars := make([]model.EnvVar, 0, len(current.EnvVars))
 		for _, envVar := range current.EnvVars {
 			if envVar.Key != key {
 				newEnvVars = append(newEnvVars, envVar)
-			} else {
-				managed = !envVar.Encrypted && envVar.Type != "secret"
 			}
 		}
 		current.EnvVars = newEnvVars
@@ -364,55 +364,37 @@ func (s *EnvService) Delete(key string) error {
 	if err != nil {
 		return fmt.Errorf("update environment config: %w", err)
 	}
-	if managed {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		nodeRedVar, err := s.currentNodeRedGlobal(key)
-		if err != nil {
-			return fmt.Errorf("environment JSON committed but current value reload failed: %w", err)
-		}
-		if err := s.syncNodeRedGlobalEnv(key, nodeRedVar); err != nil {
-			return fmt.Errorf("environment JSON committed but Node-RED global sync failed: %w", err)
-		}
-	}
 	return nil
-}
-
-func (s *EnvService) currentNodeRedGlobal(key string) (*model.EnvVar, error) {
-	config, err := s.configSvc.Get()
-	if err != nil {
-		return nil, err
-	}
-	for _, envVar := range config.EnvVars {
-		if envVar.Key == key && !envVar.Encrypted && envVar.Type != "secret" {
-			current := envVar
-			return &current, nil
-		}
-	}
-	return nil, nil
 }
 
 // GetAll returns all environment variables as a decrypted map
 func (s *EnvService) GetAll() (map[string]string, error) {
-	config, err := s.configSvc.Get()
+	config, err := s.configSvc.readStored()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get config: %w", err)
 	}
 
 	result := make(map[string]string)
 	for _, ev := range config.EnvVars {
-		val := ev.Value
-		if ev.Encrypted && s.encryptionKey != "" && IsEncrypted(val) {
-			decrypted, err := Decrypt(val, s.encryptionKey)
-			if err != nil {
-				return nil, fmt.Errorf("decrypt %s: %w", ev.Key, err)
-			}
-			val = decrypted
+		val, err := s.decryptedValue(ev)
+		if err != nil {
+			return nil, err
 		}
 		result[ev.Key] = val
 	}
 
 	return result, nil
+}
+
+func (s *EnvService) decryptedValue(ev model.EnvVar) (string, error) {
+	if ev.Encrypted && s.encryptionKey != "" && IsEncrypted(ev.Value) {
+		decrypted, err := Decrypt(ev.Value, s.encryptionKey)
+		if err != nil {
+			return "", fmt.Errorf("decrypt %s: %w", ev.Key, err)
+		}
+		return decrypted, nil
+	}
+	return ev.Value, nil
 }
 
 // parseEnvFile reads and parses a .env file
