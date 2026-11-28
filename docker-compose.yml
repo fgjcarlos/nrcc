@@ -23,11 +23,20 @@
 # with their reason in docs/configuration/env-contract.md. Changing any value
 # needs `docker compose up -d` to recreate the container.
 #
-# Ports are bound to 127.0.0.1 (loopback) by default. On a host with
-# Tailscale installed the same ports are reachable via the Tailscale
-# IP of this host (e.g. http://100.x.y.z:3001) without exposing them
-# to the LAN. To expose to the LAN, change the host binding to
-# "0.0.0.0" or remove the prefix.
+# Ports are bound to 127.0.0.1 (loopback) by default. To expose to the
+# LAN, change the host binding to "0.0.0.0" or remove the prefix.
+#
+# Tailscale, two ways to reach the same ports without exposing them to
+# the LAN:
+#   - Managed sidecar (no host changes): the optional `tailscale` service
+#     below joins the nrcc network namespace, so the nrcc and Node-RED
+#     ports are reachable on the tailnet IP / MagicDNS name of the node
+#     (e.g. http://100.x.y.z:3001). Enable it with
+#     `docker compose --profile tailscale up -d` (or COMPOSE_PROFILES=tailscale
+#     in the host env file), then connect from Settings > Access / VPN in
+#     the nrcc UI. See docs/handbook/operator/tailscale-sidecar.md.
+#   - Host-installed Tailscale keeps working unchanged: the host's Tailscale
+#     IP reaches the loopback-bound ports through `tailscale serve`.
 services:
   nrcc:
     image: ghcr.io/fgjcarlos/nrcc:${NRCC_IMAGE_TAG:-latest}
@@ -70,10 +79,17 @@ services:
       # of letting the stack boot in a degraded state. Generate one with
       # `openssl rand -hex 32` and put it in .env before `docker compose up`.
       NRCC_ENCRYPTION_KEY: "${NRCC_ENCRYPTION_KEY:?NRCC_ENCRYPTION_KEY must be set}"
+      # In-container path of the tailscaled LocalAPI socket shared with the
+      # optional `tailscale` service (volume nrcc_tailscale). Pinned like the
+      # other image-layout paths: not forwarded from the host.
+      NRCC_TAILSCALE_SOCKET: "/var/lib/tailscale/tailscaled.sock"
     volumes:
       - nrcc_data:/data
       - nrcc_backups:/data/backups
       - nrcc_node_modules:/data/node_modules
+      # Always mounted so the entrypoint can hand it to node-red; it stays
+      # empty unless the `tailscale` profile is enabled.
+      - nrcc_tailscale:/var/lib/tailscale
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3001/healthz"]
       interval: 30s
@@ -118,7 +134,44 @@ services:
         soft: 65535
         hard: 65535
 
+  # Optional Tailscale sidecar (profile `tailscale`), driven by nrcc through
+  # the tailscaled LocalAPI socket. See docs/handbook/operator/tailscale-sidecar.md.
+  tailscale:
+    image: tailscale/tailscale:${TAILSCALE_IMAGE_TAG:-stable}
+    profiles: ["tailscale"]
+    restart: unless-stopped
+    # Share the nrcc network namespace: the tailnet node answers on the
+    # tailnet IP and forwards inbound TCP to 127.0.0.1:<port> inside it, so
+    # the host ports stay bound to 127.0.0.1.
+    network_mode: "service:nrcc"
+    depends_on:
+      nrcc:
+        condition: service_healthy
+    # uid 1000 on purpose: tailscaled grants LocalAPI write access to a
+    # non-root client that has the daemon's own uid, and nrcc runs as
+    # node-red (uid 1000). A different uid would leave nrcc read-only.
+    user: "1000:1000"
+    # Userspace networking (netstack): no NET_ADMIN, no /dev/net/tun, no
+    # privileged container. Runs tailscaled directly, not containerboot.
+    entrypoint:
+      - tailscaled
+      - --tun=userspace-networking
+      - --statedir=/var/lib/tailscale/state
+      - --socket=/var/lib/tailscale/tailscaled.sock
+    volumes:
+      - nrcc_tailscale:/var/lib/tailscale
+    # Hardening — same posture as nrcc, plus a read-only rootfs: state and
+    # socket live in the volume, scratch space in tmpfs.
+    read_only: true
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+
 volumes:
   nrcc_data:
   nrcc_backups:
   nrcc_node_modules:
+  nrcc_tailscale:

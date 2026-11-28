@@ -55,6 +55,8 @@ var composePinned = map[string]string{
 	"NODE_RED_CMD":      "node-red",
 	"NODE_RED_USER_DIR": "/data",
 	"NODE_RED_SETTINGS": "/data/settings.js",
+	// #1080: the managed Tailscale sidecar socket on the shared volume.
+	"NRCC_TAILSCALE_SOCKET": "/var/lib/tailscale/tailscaled.sock",
 }
 
 // composeNotForwarded are contract variables the canonical stack

@@ -8,7 +8,10 @@
 For the NRCC process's own bootstrap variables (`PORT`, `JWT_SECRET`,
 `NRCC_*`) see
 [`docs/configuration/env-contract.md`](../../configuration/env-contract.md).
-This page covers the variables Node-RED receives.
+This page covers the variables Node-RED receives. The optional
+Tailscale sidecar adds `NRCC_TAILSCALE_SOCKET` (an NRCC bootstrap
+variable pinned by the shipped compose; Node-RED does not receive it):
+see [`tailscale-sidecar.md`](tailscale-sidecar.md).
 
 ## Where a variable can come from
 

@@ -13,7 +13,8 @@
 - **Operators** running NRCC in production. Start at
   [operator/playbook.md](operator/playbook.md), then jump into the
   topic page that matches your task (upgrade, certificate rotation,
-  backup, recovery, dashboard access, …).
+  backup, recovery, dashboard access, tailnet access via the
+  [Tailscale sidecar](operator/tailscale-sidecar.md), …).
 - **Contributors** extending the configuration catalog, the parser,
   the renderer, or the API. Start at
   [contributing/style.md](contributing/style.md) and follow the
@@ -46,7 +47,8 @@ handbook/
 │   ├── playbook.md          ← task-oriented guides
 │   ├── troubleshooting.md   ← symptom → diagnosis → recovery
 │   ├── environment-variables.md ← Node-RED env layers, staging, apply
-│   └── support-matrix.md    ← Node-RED ↔ NRCC ↔ Dashboard versions
+│   ├── support-matrix.md    ← Node-RED ↔ NRCC ↔ Dashboard versions
+│   └── tailscale-sidecar.md ← optional managed Tailscale sidecar (tailnet access)
 └── governance/
     └── ownership.md         ← who owns what, link check, release review
 ```

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
+  starts a `tailscale/tailscale` userspace-networking service in the nrcc network
+  namespace, with its own `nrcc_tailscale` state volume, and the admin-only
+  **Settings → Access / VPN** page connects, disconnects or logs out of a tailnet
+  with an auth key (encrypted at rest, never returned or logged, audited). No host
+  commands and no Funnel. The shipped compose pins the new `NRCC_TAILSCALE_SOCKET`
+  (`/var/lib/tailscale/tailscaled.sock`) and the entrypoint hands the volume to
+  `node-red`. See `docs/handbook/operator/tailscale-sidecar.md`.
 - **Security — behavior change:** failed logins no longer lock an account
   everywhere. Six failures lock that username only for the address that sent
   them; a slower limit of 30 failures per username in 15 minutes still stops

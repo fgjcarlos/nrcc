@@ -68,6 +68,9 @@ variable has exactly one routing decision, pinned by
   `NODE_RED_SETTINGS=/data/settings.js`. Change the host side with
   `NRCC_HOST_PORT` and `NODE_RED_HOST_PORT` (Compose interpolation only,
   never seen by the binary) instead.
+  `NRCC_TAILSCALE_SOCKET=/var/lib/tailscale/tailscaled.sock`, the
+  tailscaled LocalAPI socket of the optional `tailscale` service
+  ([operator page](../handbook/operator/tailscale-sidecar.md)).
 - **Image**: `NRCC_IMAGE_TAG` selects `ghcr.io/fgjcarlos/nrcc:<tag>`
   (Compose interpolation only, never seen by the binary). It takes the
   version without the `v` prefix and defaults to `latest`; the installer
@@ -124,6 +127,7 @@ does not apply the change.
 | `NRCC_AI_ENDPOINT` | OpenAI chat completions URL for `openai`, else empty | Custom AI endpoint URL | yes |
 | `NRCC_AI_MODEL` | `gpt-4o-mini` | Model id | yes |
 | `NRCC_AI_API_KEY` | none | AI provider API key (not used by native Ollama) | yes |
+| `NRCC_TAILSCALE_SOCKET` | `/var/lib/tailscale/tailscaled.sock` | Path of the tailscaled LocalAPI unix socket NRCC drives for the Access / VPN page. The canonical Compose stack pins it to the `nrcc_tailscale` volume shared with the optional `tailscale` service | yes |
 | `NRCC_METRICS_PUBLIC` | `false` | When `true`, Prometheus `/metrics` is served unauthenticated. Default `false` gates `/metrics` behind the same JWT as other routes (#671); opt out only on a private metrics network. | yes |
 
 The AI analysis timeout is configured through `timeoutSeconds` in the

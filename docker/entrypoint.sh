@@ -38,6 +38,15 @@ if [ -d /data ]; then
     fi
 fi
 
+# The tailscaled LocalAPI socket and state live in the shared
+# nrcc_tailscale volume (optional `tailscale` compose profile). tailscaled
+# runs as uid 1000, so the volume root must belong to node-red. Non-recursive
+# is enough (the sidecar owns what it creates) and `-h` never follows a
+# symlink. Failure is tolerated like the /data block above.
+if [ -d /var/lib/tailscale ] && [ -n "$(find /var/lib/tailscale -maxdepth 0 -not -user node-red -print 2>/dev/null)" ]; then
+    chown -h node-red:node-red /var/lib/tailscale 2>/dev/null || true
+fi
+
 # Drop to node-red (uid 1000). BusyBox su clears $HOME/$PATH/$USER by
 # default; we want that — the runtime inside nrcc reads DATA_DIR from
 # the original env, which su inherits because it does not -l.
