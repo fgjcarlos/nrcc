@@ -27,16 +27,45 @@ Branch: `feat/1080-tailscale-vpn`. Phase 2 (WireGuard, Funnel) is out of scope.
 - Compose profile `tailscale` keeps the sidecar optional.
 - Socket path: `NRCC_TAILSCALE_SOCKET` (default `/var/lib/tailscale/tailscaled.sock`).
 - Auth key persisted AES-GCM encrypted in `tailscale-config.json` (0600), write-only via API.
+- API (admin only, `docs/openapi.yaml` tag `Access`, generated types in `frontend/src/shared/api/schema.ts`):
+  `GET /api/access/tailscale` → `TailscaleStatus`; `POST /api/access/tailscale/connect` body
+  `{authKey?, hostname?, tags?}`; `POST .../disconnect` (stop, keep key); `POST .../logout` (logout, forget key).
+  All return `TailscaleStatus` in the success envelope. Error codes: `TAILSCALE_UNAVAILABLE` (503),
+  `TAILSCALE_ENCRYPTION_KEY_REQUIRED` (503), `TAILSCALE_INVALID_AUTH_KEY` / `TAILSCALE_AUTH_KEY_REQUIRED` /
+  `TAILSCALE_INVALID_HOSTNAME` / `TAILSCALE_INVALID_TAG` (400), `TAILSCALE_ERROR` (502).
+  `TailscaleStatus`: `available, connected, exposure (local|tailnet), backendState?, hostname?, dnsName?,
+  tailnetIPs[], urls?{nrcc,nodeRed}, health?[], configuredHostname?, tags[], authKeyConfigured`.
+- Frontend (T3): admin-only route `settings/access` (App.tsx `routeElement(..., 'admin')`), admin block in
+  `Sidebar.tsx`, `adminOnly` entry in `CommandPalette.tsx`, service in the style of
+  `features/configuration/services/aiService.ts`, i18n en/es (user copy may be Spanish/English via catalogs).
+  Page: exposure badge (Local only / Tailnet) with the ADR 0002 warning that exposing NRCC or Node-RED exposes
+  flows, credentials, environment variables, logs and backup operations; sidecar-unavailable state explaining the
+  `tailscale` compose profile; form (password-type auth key input never prefilled, "key stored" hint when
+  `authKeyConfigured`, hostname, comma-separated ACL tags); Connect / Disconnect / Logout (logout confirms);
+  status card with backend state, tailnet IPs, MagicDNS name, links to NRCC and Node-RED URLs; health messages.
+- Compose (T4): service `tailscale` with `profiles: ["tailscale"]`, image `tailscale/tailscale:${TAILSCALE_IMAGE_TAG:-stable}`,
+  `network_mode: service:nrcc`, `depends_on: nrcc: condition: service_healthy`, `user: "1000:1000"`,
+  `entrypoint: ["tailscaled", "--tun=userspace-networking", "--statedir=/var/lib/tailscale/state", "--socket=/var/lib/tailscale/tailscaled.sock"]`,
+  volume `nrcc_tailscale:/var/lib/tailscale`, `cap_drop: [ALL]`, `no-new-privileges`, `read_only: true` + tmpfs `/tmp`,
+  `restart: unless-stopped`. The `nrcc` service always mounts `nrcc_tailscale:/var/lib/tailscale` and pins
+  `NRCC_TAILSCALE_SOCKET: "/var/lib/tailscale/tailscaled.sock"`; `docker/entrypoint.sh` chowns `/var/lib/tailscale`
+  (non-recursive is enough) to node-red before dropping privileges. Enabling: `COMPOSE_PROFILES=tailscale` in `.env`
+  or `docker compose --profile tailscale up -d`. Security model to document: auth key encrypted with
+  NRCC_ENCRYPTION_KEY, never returned or logged, admin-only and audited (TAILSCALE_CONNECT/DISCONNECT/LOGOUT);
+  anything running as uid 1000 in the nrcc container (NRCC and Node-RED flows, e.g. exec nodes) can drive the
+  tailnet node through the socket, so Node-RED editor access is equivalent to tailnet node control; tailnet only,
+  no Funnel/public exposure; ACL tags recommended; host ports stay bound to 127.0.0.1.
 
 ## Tasks
 
-- T1 — S2,S3,S5,S7,S8 — inline — Go service: LocalAPI client, encrypted config, status view, connect/disconnect/logout + tests — commit: pending
-- T2 — S2,S3,S5,S8 — inline — handler, admin routes, audit, OpenAPI + regenerated schema, authz tests — commit: pending
-- T3 — S2,S3,S4,S7 — inline — frontend Access/VPN page, service, route, nav, command palette, i18n en/es, tests — commit: pending
-- T4 — S1,S6,S7,S9 — inline — compose sidecar + entrypoint chown, operator doc, index, env-contract, docker-stack note; sidecar smoke — commit: pending
+- T1 — S2,S3,S5,S7,S8 — inline — Go service: LocalAPI client, encrypted config, status view, connect/disconnect/logout + tests — commit: a3a2164
+- T2 — S2,S3,S5,S8 — inline — handler, admin routes, audit, OpenAPI + regenerated schema, authz tests — commit: 150723b
+- T3 — S2,S3,S4,S7 — worker — frontend Access/VPN page, service, route, nav, command palette, i18n en/es, tests — commit: pending
+- T4 — S1,S6,S7,S9 — worker — compose sidecar + entrypoint chown, operator doc, index, env-contract, docker-stack note; sidecar smoke — commit: pending
 - T5 — S5,S8,S1 — gentle-ai-verify (Risk: items 2, 5) — independent verification — commit: n/a
 
 ## Log
 
 - L1 — User: "Resuelve la issue #1080"
 - L2 — Evidence: nrcc process runs as uid 1000 (docker/entrypoint.sh `su node-red`); tailscale `ipnauth.IsReadonlyConn` grants rw to "non-root user matching daemon"; LocalAPI `start` with `AuthKey` registers with the key; `logout` and PATCH `prefs` (`WantRunningSet`) exist; netstack dials 127.0.0.1 for inbound tailnet TCP.
+- L3 — Slice note: T1 (a3a2164) and T2 (150723b) exceed ~400 lines each mostly through tests, OpenAPI and the generated `schema.ts`; kept as backend service and API slices.
