@@ -2,9 +2,9 @@
  * Formatter functions for Updates feature
  */
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+import type { TFunction } from 'i18next';
 
-export function formatCheckedAt(checkedAtStr: string | undefined, t: Translate, locale?: string): string {
+export function formatCheckedAt(checkedAtStr: string | undefined, t: TFunction, locale?: string): string {
   const date = checkedAtStr ? new Date(checkedAtStr) : null;
   // Go marshals an unset time as 0001-01-01: that is "never checked", not a date.
   if (!date || Number.isNaN(date.getTime()) || date.getUTCFullYear() < 2000) return t('updates:never');
