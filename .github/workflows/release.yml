@@ -296,6 +296,12 @@ jobs:
             echo "container did not answer /healthz" >&2
             exit 1
           fi
+          restic_version=$(docker exec "$container" restic version)
+          if [[ ! "$restic_version" =~ ^restic[[:space:]]0\.20\.0([[:space:]]|$) ]]; then
+            echo "shipped Restic version is '$restic_version', expected 0.20.0" >&2
+            exit 1
+          fi
+          echo "shipped Restic version: $restic_version"
           docker logs "$container" 2>&1 | grep -F "Version: $RELEASE_VERSION"
           echo "container is healthy and reported version $RELEASE_VERSION"
 
