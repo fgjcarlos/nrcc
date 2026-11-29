@@ -77,10 +77,10 @@ func NewResticProvider(cfg ResticConfig) (*ResticProvider, error) {
 		return nil, fmt.Errorf("restic provider requires either Password or PasswordFile")
 	}
 	if cfg.KeepDaily < 0 || cfg.KeepWeekly < 0 || cfg.KeepMonthly < 0 {
-		return nil, errors.New("Restic retention counts must be non-negative")
+		return nil, errors.New("restic retention counts must be non-negative")
 	}
 	if (cfg.RESTUsername == "") != (cfg.RESTPassword == "") {
-		return nil, errors.New("Restic REST basic authentication requires username and password")
+		return nil, errors.New("restic REST basic authentication requires username and password")
 	}
 	binary := strings.TrimSpace(cfg.Binary)
 	if binary == "" {

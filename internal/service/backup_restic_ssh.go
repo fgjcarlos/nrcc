@@ -19,7 +19,7 @@ func (p *ResticProvider) prepareSFTPArgs() (string, func(), error) {
 		return "", func() {}, errors.New("invalid SFTP SSH identity")
 	}
 	var stat syscall.Statfs_t
-	if err := syscall.Statfs("/dev/shm", &stat); err != nil || uint64(stat.Type) != tmpfsMagic {
+	if err := syscall.Statfs("/dev/shm", &stat); err != nil || stat.Type != tmpfsMagic {
 		return "", func() {}, errors.New("memory-backed SFTP identity storage unavailable")
 	}
 	dir, err := os.MkdirTemp("/dev/shm", "nrcc-restic-")

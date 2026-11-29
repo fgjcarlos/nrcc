@@ -32,6 +32,7 @@ func TestResticConfigEndpointsRedactCredentialsAndRejectInvalidBody(t *testing.T
 	if put.Code != http.StatusOK || strings.Contains(put.Body.String(), secret) || !strings.Contains(put.Body.String(), `"passwordConfigured":true`) {
 		t.Fatalf("PUT status=%d body=%s", put.Code, put.Body.String())
 	}
+	// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 	stored, err := os.ReadFile(filepath.Join(dir, "restic_config.json"))
 	if err != nil || strings.Contains(string(stored), secret) {
 		t.Fatalf("stored configuration leaked credential: err=%v", err)
@@ -40,6 +41,7 @@ func TestResticConfigEndpointsRedactCredentialsAndRejectInvalidBody(t *testing.T
 	before := string(stored)
 	bad := httptest.NewRecorder()
 	h.PutResticConfig(bad, httptest.NewRequest(http.MethodPut, "/api/backups/restic/config", strings.NewReader(`{"enabled":true,"unexpected":true}`)))
+	// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 	after, err := os.ReadFile(filepath.Join(dir, "restic_config.json"))
 	if err != nil || bad.Code != http.StatusBadRequest || string(after) != before {
 		t.Fatalf("invalid body changed configuration: status=%d err=%v", bad.Code, err)
@@ -88,6 +90,7 @@ func TestResticBackendCredentialsAreWriteOnlyThroughAPI(t *testing.T) {
 					t.Errorf("API response missing configured flag %s: %s", flag, w.Body.String())
 				}
 			}
+			// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 			stored, err := os.ReadFile(filepath.Join(dir, "restic_config.json"))
 			if err != nil {
 				t.Fatal(err)
@@ -108,6 +111,7 @@ func TestResticRetentionEndpointPersistsOptInPolicy(t *testing.T) {
 	if put.Code != http.StatusOK || !strings.Contains(put.Body.String(), `"keepDaily":2`) {
 		t.Fatalf("PUT status=%d body=%s", put.Code, put.Body.String())
 	}
+	// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 	stored, err := os.ReadFile(filepath.Join(dir, "restic_retention.json"))
 	if err != nil || !strings.Contains(string(stored), `"keepWeekly": 1`) {
 		t.Fatalf("retention not persisted: err=%v data=%s", err, stored)
@@ -115,6 +119,7 @@ func TestResticRetentionEndpointPersistsOptInPolicy(t *testing.T) {
 	before := string(stored)
 	bad := httptest.NewRecorder()
 	h.PutResticRetention(bad, httptest.NewRequest(http.MethodPut, "/api/backups/restic/retention", strings.NewReader(`{"keepDaily":-1}`)))
+	// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 	after, err := os.ReadFile(filepath.Join(dir, "restic_retention.json"))
 	if err != nil || bad.Code != http.StatusBadRequest || string(after) != before {
 		t.Fatalf("negative policy changed state: status=%d err=%v", bad.Code, err)
@@ -132,7 +137,11 @@ func TestResticLifecycleEndpointsHideToolOutput(t *testing.T) {
 	binary := filepath.Join(binDir, "restic")
 	const secret = "synthetic-tool-output-secret"
 	script := "#!/bin/sh\ncase \"$1\" in\ninit) exit 0 ;;\nsnapshots) printf '%s\\n' '" + secret + "'; exit 0 ;;\nesac\nexit 1\n"
-	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for handler invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir)
@@ -154,7 +163,11 @@ func TestResticLifecycleEndpointsHideToolOutput(t *testing.T) {
 			}
 		})
 	}
-	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf '%s\\n' '"+secret+"' >&2\nexit 1\n"), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf '%s\\n' '"+secret+"' >&2\nexit 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for handler invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	failed := httptest.NewRecorder()

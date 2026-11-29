@@ -175,7 +175,11 @@ printf '%s\n' 'repo=s3://synthetic-bucket?credential=` + syntheticSecret + `' >&
 printf '%s\n' '` + syntheticSecret + `'
 exit 1
 `
-	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for provider invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	p, err := NewResticProvider(ResticConfig{Binary: binary, Repo: "s3:synthetic-repo", Password: syntheticSecret})
@@ -200,7 +204,11 @@ restore) exit 0 ;;
 *) exit 2 ;;
 esac
 `
-	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for provider invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	p, err := NewResticProvider(ResticConfig{Binary: binary, Repo: "local:/tmp/synthetic-repo", Password: "synthetic-password"})
@@ -238,7 +246,11 @@ stats) printf '%s\n' '{"total_size":1234,"total_file_count":2}' ;;
 *) exit 2 ;;
 esac
 `
-	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for provider invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("ARGS_FILE", logPath)
@@ -253,6 +265,7 @@ esac
 	if err != nil || stats.RepositorySizeBytes != 1234 {
 		t.Fatalf("Stats() = %+v, %v", stats, err)
 	}
+	// #nosec G304 -- logPath is built inside this test's t.TempDir().
 	args, err := os.ReadFile(logPath)
 	if err != nil {
 		t.Fatal(err)
@@ -304,7 +317,11 @@ stats) printf '%s\n' '{"total_size":456}' ;;
 *) exit 2 ;;
 esac
 `
-	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for provider invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	svc := NewBackupService(dir)
@@ -361,7 +378,11 @@ esac
 
 func TestResticRetentionWithAllZeroCountsRunsNoDestructiveCommand(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "fake-restic")
-	if err := os.WriteFile(binary, []byte("#!/bin/sh\\nexit 99\\n"), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\\nexit 99\\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for provider invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	p, err := NewResticProvider(ResticConfig{Binary: binary, Repo: "/tmp/synthetic-repo", Password: "synthetic-password"})

@@ -17,7 +17,11 @@ func TestResticProviderUsesEphemeralStrictSFTPIdentity(t *testing.T) {
 	binary := filepath.Join(tmp, "restic")
 	argsFile := filepath.Join(tmp, "args")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$ARGS_FILE\"\n"
-	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(binary, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G302 -- this synthetic script must be executable for provider invocation.
+	if err := os.Chmod(binary, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("ARGS_FILE", argsFile)
@@ -36,6 +40,7 @@ func TestResticProviderUsesEphemeralStrictSFTPIdentity(t *testing.T) {
 	if _, err := p.run(context.Background(), "snapshots"); err != nil {
 		t.Fatal(err)
 	}
+	// #nosec G304 -- argsFile is built inside this test's t.TempDir().
 	args, err := os.ReadFile(argsFile)
 	if err != nil {
 		t.Fatal(err)
@@ -61,9 +66,10 @@ func TestResticProviderUsesEphemeralStrictSFTPIdentity(t *testing.T) {
 			identity = field
 		}
 	}
-	if identity == "" {
-		t.Fatalf("identity path missing from argv: %q", got)
+	if identity == "" || !filepath.IsAbs(identity) || !strings.HasPrefix(identity, "/dev/shm/nrcc-restic-") || !strings.HasSuffix(identity, "/identity") {
+		t.Fatalf("identity path missing or outside expected ephemeral location: %q", got)
 	}
+	// #nosec G703 -- identity is extracted from this test's argv and constrained to the provider's /dev/shm identity path above.
 	if _, err := os.Stat(identity); !os.IsNotExist(err) {
 		t.Fatalf("ephemeral identity still exists after command: %s (%v)", identity, err)
 	}

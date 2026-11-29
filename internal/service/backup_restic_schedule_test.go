@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -25,7 +26,7 @@ func TestResticSchedulerStatusDistinguishesLocalBackupFailure(t *testing.T) {
 	svc.SetBackupProvider(provider)
 	svc.scheduler.runAutomaticBackup()
 	svc.SetBackupProvider(nil)
-	status, err := svc.ResticStatus(nil)
+	status, err := svc.ResticStatus(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

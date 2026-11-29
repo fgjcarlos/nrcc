@@ -108,7 +108,7 @@ func (s *ResticConfigService) Save(input model.ResticConfigInput) error {
 // SaveRetention stores an explicit policy separately from repository credentials.
 func (s *ResticConfigService) SaveRetention(policy model.ResticRetentionPolicy) error {
 	if policy.KeepDaily < 0 || policy.KeepWeekly < 0 || policy.KeepMonthly < 0 {
-		return errors.New("Restic retention counts must be non-negative")
+		return errors.New("restic retention counts must be non-negative")
 	}
 	return s.retentionStore.Update(func(current *model.ResticRetentionPolicy) error {
 		*current = policy
@@ -321,7 +321,7 @@ func validateResticConfig(cfg model.ResticConfigInput) error {
 		return errors.New("unsupported Restic repository type")
 	}
 	if cfg.Password == "" {
-		return errors.New("Restic repository password is required")
+		return errors.New("restic repository password is required")
 	}
 	return nil
 }
@@ -412,7 +412,7 @@ func validResticKnownHosts(data string) bool {
 	}
 	for _, line := range lines {
 		fields := strings.Fields(line)
-		if len(fields) < 3 || strings.HasPrefix(fields[0], "@") || !(strings.HasPrefix(fields[1], "ssh-") || strings.HasPrefix(fields[1], "ecdsa-") || strings.HasPrefix(fields[1], "sk-")) {
+		if len(fields) < 3 || strings.HasPrefix(fields[0], "@") || (!strings.HasPrefix(fields[1], "ssh-") && !strings.HasPrefix(fields[1], "ecdsa-") && !strings.HasPrefix(fields[1], "sk-")) {
 			return false
 		}
 		if _, err := base64.StdEncoding.DecodeString(fields[2]); err != nil {

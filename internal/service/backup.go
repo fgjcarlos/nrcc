@@ -165,7 +165,7 @@ func (s *BackupService) ResticConfig() (model.ResticConfigView, error) {
 	cfg := s.resticConfig
 	s.mu.Unlock()
 	if cfg == nil {
-		return model.ResticConfigView{}, errors.New("Restic configuration is unavailable")
+		return model.ResticConfigView{}, errors.New("restic configuration is unavailable")
 	}
 	return cfg.Load()
 }
@@ -178,7 +178,7 @@ func (s *BackupService) ConfigureRestic(input model.ResticConfigInput) (model.Re
 	cfg := s.resticConfig
 	s.mu.Unlock()
 	if cfg == nil {
-		return model.ResticConfigView{}, errors.New("Restic configuration is unavailable")
+		return model.ResticConfigView{}, errors.New("restic configuration is unavailable")
 	}
 	if err := cfg.Save(input); err != nil {
 		return model.ResticConfigView{}, err
@@ -202,7 +202,7 @@ func (s *BackupService) ResticRetention() (model.ResticRetentionPolicy, error) {
 	cfg := s.resticConfig
 	s.mu.Unlock()
 	if cfg == nil {
-		return model.ResticRetentionPolicy{}, errors.New("Restic configuration is unavailable")
+		return model.ResticRetentionPolicy{}, errors.New("restic configuration is unavailable")
 	}
 	return cfg.Retention()
 }
@@ -213,7 +213,7 @@ func (s *BackupService) ConfigureResticRetention(policy model.ResticRetentionPol
 	cfg := s.resticConfig
 	s.mu.Unlock()
 	if cfg == nil {
-		return errors.New("Restic configuration is unavailable")
+		return errors.New("restic configuration is unavailable")
 	}
 	if err := cfg.SaveRetention(policy); err != nil {
 		return err
@@ -235,7 +235,7 @@ func (s *BackupService) ConfigureResticRetention(policy model.ResticRetentionPol
 func (s *BackupService) InitializeRestic(ctx context.Context) error {
 	provider, ok := s.BackupProvider().(*ResticProvider)
 	if !ok {
-		return errors.New("Restic provider is not configured")
+		return errors.New("restic provider is not configured")
 	}
 	return provider.Initialize(ctx)
 }
@@ -244,7 +244,7 @@ func (s *BackupService) InitializeRestic(ctx context.Context) error {
 func (s *BackupService) TestResticConnection(ctx context.Context) error {
 	provider, ok := s.BackupProvider().(*ResticProvider)
 	if !ok {
-		return errors.New("Restic provider is not configured")
+		return errors.New("restic provider is not configured")
 	}
 	return provider.TestConnection(ctx)
 }

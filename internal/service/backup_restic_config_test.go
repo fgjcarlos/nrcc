@@ -39,6 +39,7 @@ func TestResticConfigServicePersistsEncryptedSecretsAndReturnsSafeView(t *testin
 		t.Fatalf("credential configured flags missing: %+v", view)
 	}
 
+	// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 	data, err := os.ReadFile(filepath.Join(dir, resticConfigFile))
 	if err != nil {
 		t.Fatal(err)
@@ -60,6 +61,7 @@ func TestResticConfigServicePersistsRESTAndSFTPSecretsEncrypted(t *testing.T) {
 		if err := svc.Save(input); err != nil {
 			t.Fatalf("Save(%s): %v", input.RepositoryType, err)
 		}
+		// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 		data, err := os.ReadFile(filepath.Join(dir, resticConfigFile))
 		if err != nil {
 			t.Fatal(err)
@@ -245,6 +247,7 @@ func TestResticConfigRejectsNegativeRetentionWithoutChangingStoredConfig(t *test
 	if err := svc.SaveRetention(policy); err != nil {
 		t.Fatal(err)
 	}
+	// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 	before, err := os.ReadFile(filepath.Join(dir, "restic_retention.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -253,6 +256,7 @@ func TestResticConfigRejectsNegativeRetentionWithoutChangingStoredConfig(t *test
 	if err := svc.SaveRetention(policy); err == nil {
 		t.Fatal("expected negative retention to be rejected")
 	}
+	// #nosec G304 -- dir is an isolated t.TempDir() fixture.
 	after, err := os.ReadFile(filepath.Join(dir, "restic_retention.json"))
 	if err != nil || string(after) != string(before) {
 		t.Fatalf("rejected retention changed stored config: err=%v", err)
