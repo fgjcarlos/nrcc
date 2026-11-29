@@ -191,6 +191,12 @@ func (s *backupScheduler) runAutomaticBackup() {
 			Trigger:    "scheduler",
 			Error:      err.Error(),
 		})
+		if _, ok := s.svc.BackupProvider().(*ResticProvider); ok {
+			s.svc.recordEvent(model.BackupEvent{
+				Type: model.BackupEventTypeSchedulerRun, Status: "error", OccurredAt: now,
+				Message: "Scheduled Restic local backup failed", Trigger: "restic-local-backup",
+			})
+		}
 		return
 	}
 

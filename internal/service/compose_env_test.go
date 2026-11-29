@@ -74,6 +74,8 @@ var composeNotForwarded = map[string]string{ //nolint:gosec // G101 variable nam
 	"NRCC_RESTIC_PASSWORD":      "Restic is deferred (#432)",
 	"NRCC_RESTIC_PASSWORD_FILE": "Restic is deferred (#432)",
 	"NRCC_RESTIC_CACHE_DIR":     "Restic is deferred (#432)",
+	"RESTIC_REST_USERNAME":      "REST backend credentials are application bootstrap settings and are not forwarded by Compose",
+	"RESTIC_REST_PASSWORD":      "REST backend credentials are application bootstrap settings and are not forwarded by Compose",
 }
 
 func repoRootDir(t *testing.T) string {
