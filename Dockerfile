@@ -50,6 +50,20 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w -X main.Version=${VERSION}" -o nrcc .
 
+# Download the matching official Restic release asset and verify its
+# upstream SHA256SUMS digest before it can enter the runtime image.
+RUN apk add --no-cache bzip2 && \
+    case "${TARGETARCH}" in \
+      amd64) restic_sha256=0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7 ;; \
+      arm64) restic_sha256=1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef ;; \
+      *) echo "unsupported Restic target architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac && \
+    restic_asset="restic_0.20.0_linux_${TARGETARCH}.bz2" && \
+    wget -O "/tmp/${restic_asset}" "https://github.com/restic/restic/releases/download/v0.20.0/${restic_asset}" && \
+    printf '%s  %s\n' "${restic_sha256}" "/tmp/${restic_asset}" | sha256sum -c - && \
+    bunzip2 -c "/tmp/${restic_asset}" > /build/restic && \
+    chmod 755 /build/restic
+
 # ref: nodered/node-red:5.0.4-24-minimal — community image, pinned to
 # digest. Dependabot (docker ecosystem, weekly) bumps the digest when
 # upstream changes. See issue #593 and auditoria/devops-security.md §2.1.
@@ -67,6 +81,7 @@ LABEL org.opencontainers.image.title="nrcc" \
 # docker/entrypoint.sh for the su invocation.
 USER root
 COPY --chmod=755 --from=go-builder /build/nrcc /usr/local/bin/nrcc
+COPY --chmod=755 --from=go-builder /build/restic /usr/local/bin/restic
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/nrcc-entrypoint.sh
 
 VOLUME ["/data"]
