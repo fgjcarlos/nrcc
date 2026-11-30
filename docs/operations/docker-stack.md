@@ -167,11 +167,11 @@ NRCC ships two backup surfaces:
    These cover flows, settings.js, env store, and the npm package
    list. They are **not** off-host; if the volume is destroyed the
    snapshots go with it.
-2. **Restic — deferred.** Off-host encrypted backups are tracked in
-   [#432](https://github.com/fgjcarlos/nrcc/issues/432). The image ships
-   no `restic` binary and the canonical compose file does not forward the
-   `NRCC_RESTIC_*` variables, so setting them in `.env` has no effect.
-   Copy backup archives off the host yourself until #432 lands.
+2. **Restic off-host copies** — configure the encrypted repository from
+   **Backups > Off-host (Restic)**. The canonical Compose file deliberately
+   does not forward legacy `NRCC_RESTIC_*` bootstrap values from `.env`.
+   See the [Restic backup guide](backups.md) for setup, scheduling, retention,
+   status, and recovery details.
 
 Recommended: mount `<DATA_DIR>/backups` on a separate volume (the
 shipped `docker-compose.yml` does this — `nrcc_backups`) so a stack

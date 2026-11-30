@@ -83,7 +83,7 @@ variable has exactly one routing decision, pinned by
   | `NODE_RED_PORT` | The container port `1880` is fixed by the port mapping; use `NODE_RED_HOST_PORT`. |
   | `NRCC_MANAGE_NODE_RED` | `false` would leave the one-container stack without any Node-RED process. |
   | `NRCC_BACKUP_DIR`, `NRCC_BACKUP_ROOT` | Pinned to the `nrcc_backups` and `nrcc_data` volumes. |
-  | `NRCC_RESTIC_*` | Restic is deferred ([#432](https://github.com/fgjcarlos/nrcc/issues/432)): the image ships no `restic` binary. |
+  | `NRCC_RESTIC_*` | Legacy Restic bootstrap inputs; configured settings in the Backups UI take precedence and the canonical stack deliberately does not forward these variables. |
   | `NPM_BIN` | The image ships its own npm. |
   | `NRCC_IMAGE` | Display label only; `NRCC_IMAGE_TAG` selects the image the stack runs. |
 
@@ -103,7 +103,7 @@ does not apply the change.
 | `PORT` | `3001` | HTTP server port | yes |
 | `DATA_DIR` | `./data` | NRCC config + Node-RED userDir root | yes |
 | `JWT_SECRET` | generated/persisted | JWT signing secret. Required in prod. | yes |
-| `NRCC_ENCRYPTION_KEY` | none | **Required by the canonical Compose stack**, which refuses to start without it (#664). Encrypts the persisted env/secret store. A bare binary started without it boots, logs a warning, and returns 503 for writes that request encryption. | yes |
+| `NRCC_ENCRYPTION_KEY` | none | **Required by the canonical Compose stack**, which refuses to start without it (#664). Encrypts persisted environment secrets and Restic credentials. A bare binary started without it boots, logs a warning, and returns 503 for writes that request encryption. | yes |
 | `NRCC_CORS_ORIGINS` | empty (deny all cross-origin requests) | Comma-separated allowed origins | yes |
 | `NRCC_CORS_UNSAFE_WILDCARD` | `false` | Exactly `true` answers every origin with `*`, even when origins are set (dev only) | yes |
 | `NRCC_TRUSTED_PROXIES` | empty | Comma-separated CIDRs/IPs trusted for forwarded headers; the client is the rightmost `X-Forwarded-For` entry outside this list | yes |
@@ -116,11 +116,11 @@ does not apply the change.
 | `NRCC_BULK_MAX_ENTRIES` | `1000` | Maximum non-comment records accepted by a bulk environment import | yes |
 | `NRCC_BULK_MAX_ENTRY_BYTES` | `8192` | Maximum UTF-8 bytes in one parsed bulk key plus value | yes |
 | `NRCC_APPLY_READINESS_TIMEOUT` | `30s` | How long an apply waits for Node-RED to answer after a restart, as a Go duration (`45s`, `2m`). Raise it on slow hardware. An invalid or non-positive value stops the server at startup | yes |
-| `NRCC_RESTIC_REPO` | empty | **Deferred (#432)** — Restic repository URL. The provider activates when this and one of `_PASSWORD` / `_PASSWORD_FILE` are set; not supported by the canonical Compose stack | yes |
-| `NRCC_RESTIC_BINARY` | `restic` (on `PATH`) | Deferred (#432) — path to the restic binary; the image does not ship one | yes |
-| `NRCC_RESTIC_PASSWORD` | empty | Deferred (#432) — restic repository password | yes |
-| `NRCC_RESTIC_PASSWORD_FILE` | empty | Deferred (#432) — path to a file containing the restic password | yes |
-| `NRCC_RESTIC_CACHE_DIR` | `$TMPDIR/nrcc-restic-cache` | Deferred (#432) — local restic cache directory | yes |
+| `NRCC_RESTIC_REPO` | empty | Legacy bootstrap repository string. Used only when no persisted Restic configuration exists and a password input is also configured. | yes |
+| `NRCC_RESTIC_BINARY` | `restic` (on `PATH`) | Legacy bootstrap path/name for the Restic executable. | yes |
+| `NRCC_RESTIC_PASSWORD` | empty | Legacy bootstrap Restic repository password; prefer configuring credentials in Backups > Off-host (Restic). | yes |
+| `NRCC_RESTIC_PASSWORD_FILE` | empty | Legacy bootstrap path to a file containing the Restic repository password. | yes |
+| `NRCC_RESTIC_CACHE_DIR` | system temporary directory + `/nrcc-restic-cache` | Legacy bootstrap Restic cache directory. | yes |
 | `NPM_BIN` | empty | Override the npm binary path the palette manager invokes | yes |
 | `NRCC_AI_ENABLED` | `false` | Enable the in-UI AI assistant | yes |
 | `NRCC_AI_PROVIDER` | `offline` | AI provider id: `offline`, `openai`, `anthropic`, or `ollama` | yes |
@@ -139,6 +139,54 @@ AI endpoints must use `https`. A native `ollama` provider may use a literal
 private or loopback `http` address only when `allowPrivateHTTP` is enabled in
 the same settings; hostnames such as `localhost` are rejected because they can
 resolve outside the private ranges.
+
+### Restic bootstrap and persisted configuration
+
+Configure supported repository types in **Backups > Off-host (Restic)**. NRCC
+persists settings in the data volume; secret values are encrypted with
+`NRCC_ENCRYPTION_KEY` and API responses reveal only whether each credential is
+configured. Preserve the same encryption key across restarts, upgrades, and
+restores: changing or losing it makes persisted credentials unreadable. Empty
+credential fields while editing the same repository preserve saved secrets.
+
+`NRCC_RESTIC_*` is retained only for legacy/bootstrap deployments. If
+`<DATA_DIR>/restic_config.json` does not exist, `NRCC_RESTIC_REPO` plus either
+`NRCC_RESTIC_PASSWORD` or `NRCC_RESTIC_PASSWORD_FILE` can configure the
+bootstrap provider; `NRCC_RESTIC_BINARY` and `NRCC_RESTIC_CACHE_DIR` optionally
+select the executable and cache. For a REST repository, the legacy provider
+also accepts `RESTIC_REST_USERNAME` and `RESTIC_REST_PASSWORD` as an optional
+basic-auth pair; use this only with an HTTPS REST repository. A persisted
+configuration takes precedence, even if disabled. These variables are read at
+startup. The canonical Compose file intentionally forwards none of them, so
+setting them in its host `.env` has no effect; use the UI or explicitly pass
+the variables in a non-canonical deployment.
+
+The UI validates these repository forms: local absolute path; SFTP URL
+(`sftp://host/absolute/path`, no embedded user credentials, query, or fragment);
+S3-compatible endpoint using HTTPS, bucket, access key, and secret key; B2
+bucket with account ID and application key; and REST URL using HTTPS (no
+embedded credentials, query, or fragment). SFTP can use an optional configured
+SSH username, private key, and `known_hosts` content; when configured, all three
+are required together and host-key checking is strict. The key and known-hosts
+file are written for the Restic invocation only under `/dev/shm` (which must be
+tmpfs) and removed afterward. Without configured identity values, SFTP continues
+to use the operator-provided SSH environment/configuration. REST supports
+optional basic authentication through a username/password pair, only with the
+HTTPS URL form. NRCC maps these forms to Restic, but backend availability,
+server setup, network reachability, and provider-side credentials remain
+operator responsibilities. Do not assume other backend or authentication modes
+are configured by NRCC.
+
+Initialize an empty repository and test access in the card before relying on
+it. The existing backup scheduler supplies the calendar. Each scheduled backup
+creates the ordinary local archive first, then uploads that archive to Restic;
+a remote failure does not remove or invalidate the local copy. Retention is
+opt-in: if daily, weekly, and monthly counts are all zero (the default), NRCC
+runs neither `forget` nor `prune`. Positive counts apply `forget` to NRCC-tagged
+snapshots, then prune unreferenced data. Status reports the latest recorded
+outcome and live count/size statistics for NRCC-tagged snapshots. Restoring a
+remote snapshot uses the existing atomic restore path within the configured
+data-volume restore boundary.
 
 ## Node-RED runtime variables
 
@@ -231,11 +279,12 @@ Production should source secrets from:
   `NRCC_ENCRYPTION_KEY` and `NRCC_AI_API_KEY`.
 
 NRCC does not currently read any `*_FILE` variable for these secrets;
-it is a known TODO at the bootstrap layer. The only file-path secret
-the binary reads today is `NRCC_RESTIC_PASSWORD_FILE`, which belongs to
-the deferred Restic provider. Until then, set `JWT_SECRET`,
+it is a known TODO at the bootstrap layer. The legacy
+`NRCC_RESTIC_PASSWORD_FILE` bootstrap input is the exception, but it is
+not forwarded by the canonical Compose file. Set `JWT_SECRET`,
 `NRCC_ENCRYPTION_KEY` and `NRCC_AI_API_KEY` in the stack's own `.env`
-(mode `0600`), which the canonical Compose file forwards.
+(mode `0600`), which the canonical Compose file forwards. Configure Restic
+credentials in the Backups UI for the canonical stack.
 
 ## Per-stack guarantees
 
