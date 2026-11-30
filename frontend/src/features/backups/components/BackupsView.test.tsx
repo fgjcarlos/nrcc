@@ -16,6 +16,7 @@ vi.mock('@/features/backups/components', () => ({
   BackupListSection: () => null,
   BackupDetailSection: () => null,
   SchedulerConfigSection: () => null,
+  OffHostResticCard: () => null,
   RetentionPolicySection: (props: { onSave: (manual: number, auto: number, preRestore: number) => void }) => {
     retentionProps.current = props;
     return null;
