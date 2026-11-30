@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { envelope, installApiMocks, login } from './helpers'
 import { hostStatus } from '../src/test/msw/fixtures'
+import { installResticMocks } from './fixtures/restic'
 
 test.describe('NRCC smoke E2E flows with fixture API', () => {
   test('setup flow creates the first administrator without host side effects', async ({ page }) => {
@@ -43,6 +44,7 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
 
   test('backup creation uses fixture responses', async ({ page }) => {
     await login(page)
+    await installResticMocks(page)
     // T6: the sidebar label equals the page heading ("Backups"). Overview
     // also links to /backups ("Open Backups") — scope to the sidebar so
     // Playwright's strict-mode locators resolve to one element.
@@ -54,6 +56,7 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
 
   test('restore dry path requires confirmation and triggers a real restore', async ({ page }) => {
     await login(page)
+    await installResticMocks(page)
     await page.goto('/backups')
     await expect(page.getByRole('button', { name: 'Manual smoke backup' })).toBeVisible()
     await page.locator('button[title="Restore"]').first().click()
@@ -68,6 +71,7 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
 
   test('critical navigation pages render with fixture API data', async ({ page }) => {
     await login(page)
+    await installResticMocks(page)
     // Reach each route directly. Doing page.goto / url avoids race conditions
     // where the previous view is still tearing down when the next link click
     // fires (Backups in particular was catching the next nav mid-render).
@@ -94,6 +98,28 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     await page.getByRole('button', { name: /open user menu/i }).click()
     await page.getByRole('menuitem', { name: 'Profile' }).click()
     await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
+  })
+
+  test('admin configures SFTP credentials and initializes/tests with browser API mocks', async ({ page }) => {
+    await login(page)
+    const restic = await installResticMocks(page)
+    await page.goto('/backups')
+    await expect(page.getByRole('heading', { name: 'Off-host (Restic)' })).toBeVisible()
+    const username = page.getByLabel('Backend username')
+    await expect(username).toHaveValue('')
+    await expect(page.getByLabel('Backend password')).toHaveValue('')
+    await expect(page.getByLabel('SFTP private key')).toHaveValue('')
+    await expect(page.getByLabel('SFTP known hosts')).toHaveValue('')
+    await username.fill('backup-user')
+    await page.getByLabel('SFTP private key').fill('new-private-key')
+    await page.getByRole('button', { name: 'Save repository' }).click()
+    await expect.poll(() => restic.saved.length).toBe(1)
+    expect(restic.saved[0]).toMatchObject({ username: 'backup-user', sshPrivateKey: 'new-private-key' })
+    expect(restic.saved[0]).not.toHaveProperty('backendPassword')
+    expect(restic.saved[0]).not.toHaveProperty('sshKnownHosts')
+    await page.getByRole('button', { name: 'Initialize repository' }).click()
+    await page.getByRole('button', { name: 'Test connection' }).click()
+    await expect.poll(() => restic.actions).toEqual(['initialize', 'test'])
   })
 
   // Issue #762: editable runtime surfaces credentialSecret rotation,

@@ -9,6 +9,7 @@ import {
   SchedulerConfigSection,
   RetentionPolicySection,
   BackupActionDialog,
+  OffHostResticCard,
   type BackupAction,
   type SchedulerState,
 } from '@/features/backups/components';
@@ -276,6 +277,8 @@ export function BackupsView() {
             onClose={() => setSelectedBackupId(null)}
           />
         )}
+
+        <OffHostResticCard />
 
         {/* Schedule + Retention */}
         <div className="grid gap-x-8 md:grid-cols-2 max-md:divide-y max-md:divide-ds-border-subtle">
