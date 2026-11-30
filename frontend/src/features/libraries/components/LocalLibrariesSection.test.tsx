@@ -12,7 +12,7 @@ vi.mock('@/features/libraries/services', () => ({
   libraryService: {},
 }));
 
-const library = { alias: 'sensorKit', entryPoint: 'src/index.js', size: 1536, updatedAt: '2025-03-08T12:00:00Z' };
+const library = { alias: 'sensorKit', entryPoint: 'src/index.js', size: 1536, updatedAt: '2025-03-08T12:00:00Z', packageName: 'sensor-kit' };
 
 function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -36,6 +36,7 @@ describe('LocalLibrariesSection', () => {
     expect(screen.getByText('src/index.js')).toBeInTheDocument();
     expect(screen.getByText('1.5 KB')).toBeInTheDocument();
     expect(screen.getByText(/Mar 8, 2025/)).toBeInTheDocument();
+    expect(screen.getByText('sensor-kit')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Alias'), 'sensorKit');
     await user.type(screen.getByLabelText('Entry point (optional)'), 'src/main.js');
@@ -44,6 +45,7 @@ describe('LocalLibrariesSection', () => {
     const manifest = new File(['{}'], 'package.json', { type: 'application/json' });
     Object.defineProperty(manifest, 'webkitRelativePath', { value: 'sensor-kit/package.json' });
     await user.upload(screen.getByLabelText('Upload directory'), [main, manifest]);
+    expect(screen.getByRole('checkbox', { name: /expose package in the modules/i })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Replace local library' }));
 
     await waitFor(() => expect(localLibraryService.register).toHaveBeenCalled());
@@ -53,6 +55,21 @@ describe('LocalLibrariesSection', () => {
     expect(submittedFiles.map((file) => (file as File & { webkitRelativePath?: string }).webkitRelativePath)).toEqual([
       'sensor-kit/src/main.js', 'sensor-kit/package.json',
     ]);
+    expect(vi.mocked(localLibraryService.register).mock.calls[0][4]).toBe(true);
+  });
+
+  it('allows opting a ZIP into Modules and shows the returned package name', async () => {
+    vi.mocked(localLibraryService.register).mockResolvedValue({ ...library, packageName: 'zip-package' });
+    const user = userEvent.setup();
+    renderSection();
+    await user.type(screen.getByLabelText('Alias'), 'newLibrary');
+    await user.upload(screen.getByLabelText('Upload ZIP archive'), new File(['zip'], 'library.zip'));
+    await user.click(screen.getByRole('checkbox', { name: /expose package in the modules/i }));
+    await user.click(screen.getByRole('button', { name: 'Register local library' }));
+
+    await waitFor(() => expect(localLibraryService.register).toHaveBeenCalled());
+    expect(vi.mocked(localLibraryService.register).mock.calls[0][4]).toBe(true);
+    expect(await screen.findByRole('status')).toHaveTextContent('zip-package');
   });
 
   it('does not request the admin-only local library endpoint for a viewer', () => {
@@ -71,6 +88,7 @@ describe('LocalLibrariesSection', () => {
     await user.upload(screen.getByLabelText('Upload JavaScript file'), new File(['module'], 'module.js'));
     await user.click(screen.getByRole('button', { name: 'Replace local library' }));
     expect(await screen.findByRole('button', { name: 'Uploading…' })).toBeDisabled();
+    expect(vi.mocked(localLibraryService.register).mock.calls[0][4]).toBeUndefined();
     rejectUpload?.(new Error('upload rejected'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not register local library.');
   });

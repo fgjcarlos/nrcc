@@ -28,4 +28,8 @@ restart.
   alias in Node-RED's `functionGlobalContext`; Function nodes can read
   it with `global.get('<alias>')`. The page lists each alias, entry
   point, size, and last update, and requires confirmation before
-  removing a library and its managed files.
+  removing a library and its managed files. For a directory or ZIP with
+  `package.json`, administrators can opt to expose the package to Function
+  nodes: type its canonical package name from `package.json` into the
+  Modules tab. Uploaded code runs inside the Node-RED runtime; NRCC does
+  not install package dependencies or run lifecycle scripts.

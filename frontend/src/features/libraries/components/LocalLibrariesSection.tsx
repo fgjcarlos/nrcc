@@ -25,6 +25,7 @@ export function LocalLibrariesSection() {
   const { libraries, upload, remove } = useLocalLibraries(isAdmin);
   const [alias, setAlias] = useState('');
   const [entryPoint, setEntryPoint] = useState('');
+  const [exposePackage, setExposePackage] = useState<boolean | undefined>();
   const [kind, setKind] = useState<LocalLibraryUploadKind>('single');
   const [files, setFiles] = useState<File[]>([]);
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export function LocalLibrariesSection() {
   if (!isAdmin) return null;
 
   const existing = libraries.data?.some((library) => library.alias === alias.trim()) ?? false;
+  const shouldExposePackage = exposePackage ?? Boolean(libraries.data?.find((library) => library.alias === alias.trim())?.packageName);
   const chooseFiles = (selectedKind: LocalLibraryUploadKind, selected: FileList | null) => {
     setKind(selectedKind);
     setFiles(Array.from(selected ?? []));
@@ -39,7 +41,7 @@ export function LocalLibrariesSection() {
   };
   const submit = () => {
     if (!alias.trim() || files.length === 0) return;
-    upload.mutate({ alias: alias.trim(), kind, files, ...(entryPoint.trim() ? { entryPoint: entryPoint.trim() } : {}) }, {
+    upload.mutate({ alias: alias.trim(), kind, files, ...(entryPoint.trim() ? { entryPoint: entryPoint.trim() } : {}), ...(kind !== 'single' && shouldExposePackage ? { exposePackage: true } : {}) }, {
       onSuccess: () => { setFiles([]); setEntryPoint(''); },
     });
   };
@@ -60,11 +62,12 @@ export function LocalLibrariesSection() {
         emptySlot={<EmptyState title={t('libraries:localEmpty')} description={t('libraries:localEmptyHint')} />}
       >
         <Table stacked caption={t('libraries:localTitle')}>
-          <thead><tr><th>{t('libraries:localAlias')}</th><th>{t('libraries:localEntryPoint')}</th><th>{t('libraries:localSize')}</th><th>{t('libraries:localUpdated')}</th><th className="text-right">{t('libraries:colActions')}</th></tr></thead>
+          <thead><tr><th>{t('libraries:localAlias')}</th><th>{t('libraries:localEntryPoint')}</th><th>{t('libraries:localModulesPackage')}</th><th>{t('libraries:localSize')}</th><th>{t('libraries:localUpdated')}</th><th className="text-right">{t('libraries:colActions')}</th></tr></thead>
           <tbody>{libraries.data?.map((library) => (
             <tr key={library.alias}>
               <td data-label={t('libraries:localAlias')}><code className="font-mono text-sm">{library.alias}</code></td>
               <td data-label={t('libraries:localEntryPoint')}><code className="break-all font-mono text-xs">{library.entryPoint}</code></td>
+              <td data-label={t('libraries:localModulesPackage')}><code className="break-all font-mono text-xs">{library.packageName ?? '—'}</code></td>
               <td data-label={t('libraries:localSize')} className="tabular-nums">{formatSize(library.size)}</td>
               <td data-label={t('libraries:localUpdated')} className="tabular-nums">{new Date(library.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</td>
               <td data-label={t('libraries:colActions')} className="sm:text-right">
@@ -80,7 +83,11 @@ export function LocalLibrariesSection() {
       <form className="max-w-2xl space-y-3 border-t border-ds-border-subtle pt-4" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <h3 className="text-sm font-semibold text-ds-text-primary">{t('libraries:localUploadTitle')}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input label={t('libraries:localAlias')} value={alias} onChange={(event) => setAlias(event.target.value)} required autoComplete="off" />
+          <Input label={t('libraries:localAlias')} value={alias} onChange={(event) => {
+            const value = event.target.value;
+            setAlias(value);
+            setExposePackage(undefined);
+          }} required autoComplete="off" />
           <Input label={t('libraries:localEntryPointOptional')} value={entryPoint} onChange={(event) => setEntryPoint(event.target.value)} autoComplete="off" />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -88,10 +95,17 @@ export function LocalLibrariesSection() {
           <Input type="file" accept=".zip,application/zip" label={t('libraries:localZipFile')} onChange={(event) => chooseFiles('zip', event.target.files)} />
           <Input type="file" multiple label={t('libraries:localDirectory')} onChange={(event) => chooseFiles('directory', event.target.files)} {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement> & { webkitdirectory: string; directory: string })} />
         </div>
+        {kind !== 'single' && <div className="space-y-1">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ds-text-secondary md:min-h-6">
+            <input type="checkbox" checked={shouldExposePackage} onChange={(event) => setExposePackage(event.target.checked)} />
+            {t('libraries:localExposePackage')}
+          </label>
+          <p className="text-xs text-ds-text-secondary">{t('libraries:localExposePackageHint')}</p>
+        </div>}
         <p className="text-xs text-ds-text-secondary">{t('libraries:localSelection', { count: files.length })}</p>
         {upload.isError && <p role="alert" className="text-sm text-ds-on-tint-error">{errorMessage(upload.error, t('libraries:localUploadFailed'))}</p>}
         {remove.isError && <p role="alert" className="text-sm text-ds-on-tint-error">{errorMessage(remove.error, t('libraries:localRemoveFailed'))}</p>}
-        {upload.isSuccess && <p role="status" className="text-sm text-ds-on-tint-success">{t('libraries:localUploadSucceeded')}</p>}
+        {upload.isSuccess && <p role="status" className="text-sm text-ds-on-tint-success">{t('libraries:localUploadSucceeded')}{upload.data.packageName && <> {t('libraries:localModulesPackageResult', { name: upload.data.packageName })}</>}</p>}
         <Button type="submit" disabled={upload.isPending || !alias.trim() || files.length === 0} className="min-h-11 md:min-h-9">
           {upload.isPending ? t('libraries:localUploading') : existing ? t('libraries:localReplace') : t('libraries:localRegister')}
         </Button>

@@ -12,8 +12,8 @@ export function useLocalLibraries(isAdmin: boolean) {
     enabled: isAdmin,
   });
   const upload = useMutation({
-    mutationFn: ({ alias, kind, files, entryPoint }: { alias: string; kind: LocalLibraryUploadKind; files: File[]; entryPoint?: string }) =>
-      localLibraryService.register(alias, kind, files, entryPoint),
+    mutationFn: ({ alias, kind, files, entryPoint, exposePackage }: { alias: string; kind: LocalLibraryUploadKind; files: File[]; entryPoint?: string; exposePackage?: boolean }) =>
+      localLibraryService.register(alias, kind, files, entryPoint, exposePackage),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: localLibrariesKey }),
   });
   const remove = useMutation({

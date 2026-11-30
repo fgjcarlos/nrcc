@@ -25,6 +25,7 @@ export interface LocalLibraryInfo {
   entryPoint: string;
   size: number;
   updatedAt: string;
+  packageName?: string;
 }
 
 export type LocalLibraryUploadKind = 'single' | 'directory' | 'zip';

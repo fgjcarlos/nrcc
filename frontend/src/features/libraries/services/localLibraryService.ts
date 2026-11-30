@@ -12,10 +12,12 @@ export const localLibraryService = {
     kind: LocalLibraryUploadKind,
     files: File[],
     entryPoint?: string,
+    exposePackage = false,
   ): Promise<LocalLibraryInfo> => {
     const body = new FormData();
     body.append('kind', kind);
     if (entryPoint) body.append('entryPoint', entryPoint);
+    if (exposePackage && kind !== 'single') body.append('exposePackage', 'true');
     if (kind === 'directory') {
       for (const file of files) {
         const path = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
