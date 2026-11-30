@@ -955,14 +955,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pull a remote snapshot to a local destination
-         * @description Pulls the snapshot identified by `id` from the configured off-host
-         *     provider into `destination` (an absolute directory path). The
-         *     restored tree preserves the source path layout of the remote
-         *     snapshot; the handler does not swap files into the live runtime.
-         *     To actually swap, use the local ZIP path:
-         *     create/import a local archive from the restored files and call
-         *     `POST /api/backups/{local-id}/restore`.
+         * Restore a remote snapshot through the atomic backup restore path
+         * @description Admin-only. The legacy `destination` field is optional; when supplied,
+         *     it must resolve inside the configured backup root, but is not used as a
+         *     write target. The provider snapshot is downloaded to private staging, its
+         *     single NRCC ZIP archive is integrity-validated, and the existing
+         *     safety-backed atomic restore path publishes the validated files. The
+         *     current state is saved as a pre-restore backup before publication.
          */
         post: operations["restoreProviderSnapshot"];
         delete?: never;
@@ -5159,28 +5158,32 @@ export interface operations {
                 "application/json": {
                     /** @description Remote snapshot id */
                     id: string;
-                    /** @description Absolute path on the host filesystem */
+                    /** @description Optional legacy compatibility field; when supplied, must be an absolute path inside the configured backup root and is not used as a write target. */
                     destination?: string;
                 };
             };
         };
         responses: {
-            /** @description Restore completed */
+            /** @description Validated snapshot restored atomically */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        provider?: string;
-                        id?: string;
-                        destination?: string;
+                        provider: string;
+                        id: string;
+                        /** @description Legacy compatibility value; no files were written there. */
+                        destination: string;
+                        /** @description Local safety backup created before restore. */
+                        preRestoreId: string;
                     };
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description Provider call failed */
+            403: components["responses"]["Forbidden"];
+            /** @description Provider snapshot unavailable or invalid */
             502: {
                 headers: {
                     [name: string]: unknown;
