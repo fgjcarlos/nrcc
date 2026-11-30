@@ -131,15 +131,15 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	systemHandler.SetMetricsBuffer(metricsBuffer)
 
 	// Phase 6 handlers
+	encKey := os.Getenv("NRCC_ENCRYPTION_KEY")
 	backupSvc := service.NewBackupService(dataDir)
 	backupHandler := handler.NewBackupHandler(backupSvc)
-	if provider, perr := service.NewResticProviderFromEnv(); perr != nil {
-		log.Printf("backup: restic provider misconfigured: %v", perr)
-	} else if provider != nil {
-		backupSvc.SetBackupProvider(provider)
-		log.Printf("backup: restic provider configured (%s)", provider.Repo)
+	resticConfigSvc := service.NewResticConfigService(dataDir, encKey)
+	if err := backupSvc.SetResticConfigService(resticConfigSvc); err != nil {
+		// Persisted config errors are deliberately not logged: malformed data and
+		// tool errors must never echo repository URLs or credentials.
+		log.Printf("backup: Restic configuration unavailable; remote provider disabled")
 	}
-	encKey := os.Getenv("NRCC_ENCRYPTION_KEY")
 	if err := service.ValidateSecret("NRCC_ENCRYPTION_KEY", encKey); err != nil {
 		log.Fatalf("Encryption key error: %v", err)
 	}
@@ -407,6 +407,14 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 			r.Get("/storage", backupHandler.GetBackupStorage)
 			r.Get("/config", backupHandler.GetBackupConfig)
 			r.With(middleware.RequireAdmin).Post("/config", backupHandler.PostBackupConfig)
+			r.Route("/restic", func(r chi.Router) {
+				r.With(middleware.RequireAdmin).Get("/status", backupHandler.GetResticStatus)
+				r.With(middleware.RequireAdmin).Put("/retention", backupHandler.PutResticRetention)
+				r.With(middleware.RequireAdmin).Get("/config", backupHandler.GetResticConfig)
+				r.With(middleware.RequireAdmin).Put("/config", backupHandler.PutResticConfig)
+				r.With(middleware.RateLimitIP(10, time.Hour), middleware.RequireAdmin).Post("/initialize", backupHandler.InitializeRestic)
+				r.With(middleware.RateLimitIP(10, time.Hour), middleware.RequireAdmin).Post("/test", backupHandler.TestResticConnection)
+			})
 			r.Get("/provider", backupHandler.GetBackupProvider)
 			// #675: remote-snapshot list exposes provider name, snapshot ids,
 			// timestamps, and the remote repository layout. The neighbouring

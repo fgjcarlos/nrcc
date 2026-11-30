@@ -35,21 +35,36 @@ type ResticProvider struct {
 	// PasswordFile is the path to the RESTIC_PASSWORD_FILE.
 	PasswordFile string
 	// CacheDir is the RESTIC_CACHE_DIR. If empty, os.TempDir() is used.
-	CacheDir string
-	// extraEnv holds extra RESTIC_* env entries callers may inject
-	// (e.g. AWS_ACCESS_KEY_ID). Merged on top of the defaults.
-	extraEnv []string
+	CacheDir    string
+	KeepDaily   int
+	KeepWeekly  int
+	KeepMonthly int
+	// extraEnv holds backend credentials passed only in the child environment.
+	extraEnv      []string
+	SSHPrivateKey string
+	SSHKnownHosts string
+	RESTUsername  string
+	RESTPassword  string
+	initMu        sync.Mutex
+	initialized   bool
 }
 
 // ResticConfig captures the operator-facing knobs for the ResticProvider.
 // Empty fields fall back to environment variables or safe defaults.
 type ResticConfig struct {
-	Binary       string
-	Repo         string
-	Password     string
-	PasswordFile string
-	CacheDir     string
-	ExtraEnv     []string
+	Binary        string
+	Repo          string
+	Password      string
+	PasswordFile  string
+	CacheDir      string
+	ExtraEnv      []string
+	SSHPrivateKey string
+	SSHKnownHosts string
+	RESTUsername  string
+	RESTPassword  string
+	KeepDaily     int
+	KeepWeekly    int
+	KeepMonthly   int
 }
 
 // NewResticProvider builds a provider from a config struct. The repo must
@@ -61,17 +76,30 @@ func NewResticProvider(cfg ResticConfig) (*ResticProvider, error) {
 	if strings.TrimSpace(cfg.Password) == "" && strings.TrimSpace(cfg.PasswordFile) == "" {
 		return nil, fmt.Errorf("restic provider requires either Password or PasswordFile")
 	}
+	if cfg.KeepDaily < 0 || cfg.KeepWeekly < 0 || cfg.KeepMonthly < 0 {
+		return nil, errors.New("restic retention counts must be non-negative")
+	}
+	if (cfg.RESTUsername == "") != (cfg.RESTPassword == "") {
+		return nil, errors.New("restic REST basic authentication requires username and password")
+	}
 	binary := strings.TrimSpace(cfg.Binary)
 	if binary == "" {
 		binary = "restic"
 	}
 	return &ResticProvider{
-		Binary:       binary,
-		Repo:         cfg.Repo,
-		Password:     cfg.Password,
-		PasswordFile: cfg.PasswordFile,
-		CacheDir:     cfg.CacheDir,
-		extraEnv:     cfg.ExtraEnv,
+		Binary:        binary,
+		Repo:          cfg.Repo,
+		Password:      cfg.Password,
+		PasswordFile:  cfg.PasswordFile,
+		CacheDir:      cfg.CacheDir,
+		SSHPrivateKey: cfg.SSHPrivateKey,
+		SSHKnownHosts: cfg.SSHKnownHosts,
+		RESTUsername:  cfg.RESTUsername,
+		RESTPassword:  cfg.RESTPassword,
+		KeepDaily:     cfg.KeepDaily,
+		KeepWeekly:    cfg.KeepWeekly,
+		KeepMonthly:   cfg.KeepMonthly,
+		extraEnv:      cfg.ExtraEnv,
 	}, nil
 }
 
@@ -90,16 +118,26 @@ func NewResticProviderFromEnv() (*ResticProvider, error) {
 		Password:     os.Getenv("NRCC_RESTIC_PASSWORD"),
 		PasswordFile: os.Getenv("NRCC_RESTIC_PASSWORD_FILE"),
 		CacheDir:     os.Getenv("NRCC_RESTIC_CACHE_DIR"),
+		RESTUsername: os.Getenv("RESTIC_REST_USERNAME"),
+		RESTPassword: os.Getenv("RESTIC_REST_PASSWORD"),
 	}
 	return NewResticProvider(cfg)
 }
 
 func (p *ResticProvider) Name() string { return "restic" }
 
-// initOnce serializes the first `restic init` call so two concurrent
-// snapshots on a fresh repository cannot both invoke `init`. Subsequent
-// callers see the cached result without touching the network.
-var initOnce sync.Map // key: *ResticProvider -> *initResult
+// Initialize creates a repository explicitly; unlike backup's lazy init,
+// already-initialized repositories are reported as an error to the caller.
+func (p *ResticProvider) Initialize(ctx context.Context) error {
+	_, err := p.run(ctx, "init")
+	return err
+}
+
+// TestConnection verifies repository access without returning Restic output.
+func (p *ResticProvider) TestConnection(ctx context.Context) error {
+	_, err := p.run(ctx, "snapshots", "--json", "--tag", "nrcc")
+	return err
+}
 
 // env returns the env entries required for every restic invocation. Does not
 // include OS env; callers pass the result as cmd.Env.
@@ -113,6 +151,19 @@ func (p *ResticProvider) env() []string {
 	if p.PasswordFile != "" {
 		env = append(env, "RESTIC_PASSWORD_FILE="+p.PasswordFile)
 	}
+	if p.RESTUsername != "" {
+		env = append(env, "RESTIC_REST_USERNAME="+p.RESTUsername, "RESTIC_REST_PASSWORD="+p.RESTPassword)
+	}
+	if strings.HasPrefix(p.Repo, "sftp:") {
+		env = append(env, "PATH=/usr/bin:/bin")
+		if p.SSHPrivateKey == "" {
+			for _, key := range []string{"HOME", "SSH_AUTH_SOCK"} {
+				if value := os.Getenv(key); value != "" {
+					env = append(env, key+"="+value)
+				}
+			}
+		}
+	}
 	cache := p.CacheDir
 	if cache == "" {
 		cache = filepath.Join(os.TempDir(), "nrcc-restic-cache")
@@ -122,12 +173,22 @@ func (p *ResticProvider) env() []string {
 	return env
 }
 
-// run executes the restic binary with the given args and returns stdout.
-// stderr is captured separately so it can be surfaced in errors. The
-// returned error message redacts the argv and includes only the restic
-// stderr so admin-supplied values (id, destination) cannot leak through
-// the public error path.
+// run executes restic and reports only a bounded diagnostic code. stdout and
+// stderr are untrusted tool output and may contain credentials or repository URLs.
 func (p *ResticProvider) run(ctx context.Context, args ...string) ([]byte, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, resticCommandTimeout)
+	defer cancel()
+	sshArgs, cleanup, err := p.prepareSFTPArgs()
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	if sshArgs != "" {
+		args = append([]string{"-o", "sftp.args=" + sshArgs}, args...)
+	}
 	// #nosec G204 -- p.Binary is operator-supplied via configuration; args are validated by the restic provider.
 	cmd := exec.CommandContext(ctx, p.Binary, args...)
 	cmd.Env = p.env()
@@ -135,7 +196,7 @@ func (p *ResticProvider) run(ctx context.Context, args ...string) ([]byte, error
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("restic %s: %s", cmdName(args), strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("restic %s failed (%s)", cmdName(args), resticDiagnosticCode(stderr.String()))
 	}
 	return stdout.Bytes(), nil
 }
@@ -147,6 +208,22 @@ func cmdName(args []string) string {
 		return "command"
 	}
 	return args[0]
+}
+
+func resticDiagnosticCode(stderr string) string {
+	message := strings.ToLower(stderr)
+	switch {
+	case strings.Contains(message, "already initialized"), strings.Contains(message, "config file already exists"):
+		return "repository_already_initialized"
+	case strings.Contains(message, "wrong password"), strings.Contains(message, "wrong key"):
+		return "authentication_failed"
+	case strings.Contains(message, "repository does not exist"), strings.Contains(message, "unable to open config file"):
+		return "repository_unavailable"
+	case strings.Contains(message, "unable to create lock"), strings.Contains(message, "repository is already locked"):
+		return "repository_locked"
+	default:
+		return "command_failed"
+	}
 }
 
 // Snapshot uploads the file at srcPath. The repository is created on first
@@ -172,8 +249,8 @@ func (p *ResticProvider) Snapshot(ctx context.Context, srcPath string) (string, 
 	if perr != nil {
 		return "", perr
 	}
-	if id == "" {
-		return "", errors.New("restic backup completed but no snapshot id was reported")
+	if err := validateResticSnapshotID(id); err != nil {
+		return "", errors.New("restic backup completed but no valid snapshot id was reported")
 	}
 	return id, nil
 }
@@ -182,35 +259,16 @@ func (p *ResticProvider) Snapshot(ctx context.Context, srcPath string) (string, 
 // no-op (restic exits non-zero with a clear message in that case). The first
 // concurrent caller wins; the rest piggyback on its result.
 func (p *ResticProvider) initRepoIfNeeded(ctx context.Context) error {
-	type initResult struct {
-		err error
-	}
-	if v, ok := initOnce.Load(p); ok {
-		return v.(*initResult).err
-	}
-	actual, _ := initOnce.LoadOrStore(p, &initResult{})
-	// Another goroutine beat us to it; wait for its result.
-	if v, ok := initOnce.Load(p); ok && v != actual {
-		return v.(*initResult).err
-	}
-	res := actual.(*initResult)
-	// #nosec G204 -- p.Binary is operator-supplied via configuration; "init" is a fixed restic subcommand.
-	cmd := exec.CommandContext(ctx, p.Binary, "init")
-	cmd.Env = p.env()
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-	if err == nil {
-		res.err = nil
+	p.initMu.Lock()
+	defer p.initMu.Unlock()
+	if p.initialized {
 		return nil
 	}
-	msg := strings.TrimSpace(stderr.String())
-	if strings.Contains(msg, "already initialized") || strings.Contains(msg, "config file already exists") {
-		res.err = nil
-		return nil
+	if _, err := p.run(ctx, "init"); err != nil && !strings.Contains(err.Error(), "repository_already_initialized") {
+		return err
 	}
-	res.err = fmt.Errorf("restic init failed: %w: %s", err, msg)
-	return res.err
+	p.initialized = true
+	return nil
 }
 
 func (p *ResticProvider) List(ctx context.Context) ([]RemoteBackup, error) {
@@ -219,14 +277,17 @@ func (p *ResticProvider) List(ctx context.Context) ([]RemoteBackup, error) {
 		return nil, err
 	}
 	var raw []struct {
-		ID   string `json:"id"`
+		ID   string    `json:"id"`
 		Time time.Time `json:"time"`
 	}
 	if err := json.Unmarshal(stdout, &raw); err != nil {
-		return nil, fmt.Errorf("parse restic snapshots: %w", err)
+		return nil, errors.New("parse restic snapshots: invalid tool response")
 	}
 	out := make([]RemoteBackup, 0, len(raw))
 	for _, r := range raw {
+		if err := validateResticSnapshotID(r.ID); err != nil {
+			return nil, errors.New("parse restic snapshots: invalid snapshot id")
+		}
 		out = append(out, RemoteBackup{ID: r.ID, Time: r.Time})
 	}
 	return out, nil

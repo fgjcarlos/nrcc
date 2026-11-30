@@ -53,11 +53,12 @@ var ErrBackupCorrupt = errors.New("backup integrity check failed")
 
 // BackupService handles backup operations.
 type BackupService struct {
-	dataDir    string
-	backupDir  string
-	scheduler  *backupScheduler
-	eventStore *backupEventStore
-	provider   BackupProvider
+	dataDir      string
+	backupDir    string
+	scheduler    *backupScheduler
+	eventStore   *backupEventStore
+	provider     BackupProvider
+	resticConfig *ResticConfigService
 
 	mu           sync.Mutex
 	quiesceFunc  func() error
@@ -133,6 +134,119 @@ func (s *BackupService) SetBackupProvider(p BackupProvider) {
 	s.mu.Lock()
 	s.provider = p
 	s.mu.Unlock()
+}
+
+// SetResticConfigService installs persisted Restic configuration and resolves
+// the active provider. A malformed persisted file fails closed to local-only.
+func (s *BackupService) SetResticConfigService(cfg *ResticConfigService) error {
+	s.mu.Lock()
+	s.resticConfig = cfg
+	s.mu.Unlock()
+	if cfg == nil {
+		s.SetBackupProvider(nil)
+		return nil
+	}
+	provider, err := cfg.Provider()
+	if err != nil {
+		s.SetBackupProvider(nil)
+		return err
+	}
+	if provider == nil {
+		s.SetBackupProvider(nil)
+	} else {
+		s.SetBackupProvider(provider)
+	}
+	return nil
+}
+
+// ResticConfig returns the API-safe Restic configuration view.
+func (s *BackupService) ResticConfig() (model.ResticConfigView, error) {
+	s.mu.Lock()
+	cfg := s.resticConfig
+	s.mu.Unlock()
+	if cfg == nil {
+		return model.ResticConfigView{}, errors.New("restic configuration is unavailable")
+	}
+	return cfg.Load()
+}
+
+// ConfigureRestic saves encrypted settings and atomically switches the provider
+// used by subsequent backup operations. In-flight operations retain their
+// provider snapshot until they finish.
+func (s *BackupService) ConfigureRestic(input model.ResticConfigInput) (model.ResticConfigView, error) {
+	s.mu.Lock()
+	cfg := s.resticConfig
+	s.mu.Unlock()
+	if cfg == nil {
+		return model.ResticConfigView{}, errors.New("restic configuration is unavailable")
+	}
+	if err := cfg.Save(input); err != nil {
+		return model.ResticConfigView{}, err
+	}
+	provider, err := cfg.Provider()
+	if err != nil {
+		s.SetBackupProvider(nil)
+		return model.ResticConfigView{}, err
+	}
+	if provider == nil {
+		s.SetBackupProvider(nil)
+	} else {
+		s.SetBackupProvider(provider)
+	}
+	return cfg.Load()
+}
+
+// ResticRetention returns the persisted retention policy, defaulting to no deletion.
+func (s *BackupService) ResticRetention() (model.ResticRetentionPolicy, error) {
+	s.mu.Lock()
+	cfg := s.resticConfig
+	s.mu.Unlock()
+	if cfg == nil {
+		return model.ResticRetentionPolicy{}, errors.New("restic configuration is unavailable")
+	}
+	return cfg.Retention()
+}
+
+// ConfigureResticRetention persists policy values and refreshes the active provider.
+func (s *BackupService) ConfigureResticRetention(policy model.ResticRetentionPolicy) error {
+	s.mu.Lock()
+	cfg := s.resticConfig
+	s.mu.Unlock()
+	if cfg == nil {
+		return errors.New("restic configuration is unavailable")
+	}
+	if err := cfg.SaveRetention(policy); err != nil {
+		return err
+	}
+	provider, err := cfg.Provider()
+	if err != nil {
+		s.SetBackupProvider(nil)
+		return err
+	}
+	if provider == nil {
+		s.SetBackupProvider(nil)
+	} else {
+		s.SetBackupProvider(provider)
+	}
+	return nil
+}
+
+// InitializeRestic explicitly initializes the configured Restic repository.
+func (s *BackupService) InitializeRestic(ctx context.Context) error {
+	provider, ok := s.BackupProvider().(*ResticProvider)
+	if !ok {
+		return errors.New("restic provider is not configured")
+	}
+	return provider.Initialize(ctx)
+}
+
+// TestResticConnection checks the configured repository without exposing tool output.
+func (s *BackupService) TestResticConnection(ctx context.Context) error {
+	provider, ok := s.BackupProvider().(*ResticProvider)
+	if !ok {
+		return errors.New("restic provider is not configured")
+	}
+	return provider.TestConnection(ctx)
 }
 
 // BackupProvider returns the currently installed provider or NoopProvider{}.
@@ -928,6 +1042,15 @@ func (s *BackupService) pushToProviderIfConfigured(ctx context.Context, backup m
 		Message:    fmt.Sprintf("Remote push to %s ok (%s)", provider.Name(), remoteID),
 		Trigger:    "provider-push",
 	})
+	if restic, ok := provider.(*ResticProvider); ok {
+		if err := restic.ApplyRetention(ctx); err != nil {
+			s.recordEvent(model.BackupEvent{
+				Type: model.BackupEventTypeProviderPush, Status: "retention_error",
+				BackupID: backup.ID, BackupName: backup.Name, BackupType: backup.Type,
+				Message: "Restic backup succeeded but retention failed", Trigger: "provider-retention", Error: err.Error(),
+			})
+		}
+	}
 }
 
 // patchManifestChecksums rewrites the on-disk archive's manifest entry to
