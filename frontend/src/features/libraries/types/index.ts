@@ -19,3 +19,12 @@ export interface InstallResponse {
   jobId: string;
   message: string;
 }
+
+export interface LocalLibraryInfo {
+  alias: string;
+  entryPoint: string;
+  size: number;
+  updatedAt: string;
+}
+
+export type LocalLibraryUploadKind = 'single' | 'directory' | 'zip';

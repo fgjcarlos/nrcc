@@ -21,3 +21,11 @@ restart.
 - **npm nodes via the UI.** Install, search, and uninstall npm
   packages from the same panel that uses them. The package lands in
   the persistent `node_modules` volume.
+- **Local JavaScript libraries.** Administrators can register or
+  replace a `.js`, `.cjs`, or `.mjs` file, a ZIP archive, or a browser-
+  selected directory from the Libraries page. NRCC manages the files
+  and registers the chosen or detected entry point under the supplied
+  alias in Node-RED's `functionGlobalContext`; Function nodes can read
+  it with `global.get('<alias>')`. The page lists each alias, entry
+  point, size, and last update, and requires confirmation before
+  removing a library and its managed files.
