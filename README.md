@@ -21,7 +21,7 @@ NRCC is for solo operators, small teams, and integrators who run one Node-RED in
 - **Visual configuration of Node-RED `settings.js`** — typed catalog of high-value settings (#762), source-preserving advanced escape hatches (#764), transactional apply (#758) with backups (#431) and atomic rollback. See [`docs/control-plane.md`](docs/control-plane.md) for the full roadmap traceability table.
 - **Access administration** — NRCC users and roles (#759), separate surface for Node-RED `adminAuth` (#760), Dashboard authentication (#761).
 - **Instance management** — lifecycle, live logs, environment, npm library, flow import/export, system metrics.
-- **Backup and restore** — in-volume timestamped snapshots. Restic off-host encrypted backups are deferred (#432).
+- **Backup and restore** — in-volume timestamped snapshots, plus optional encrypted Restic off-host copies.
 
 NRCC configures. It does **not**:
 
@@ -114,7 +114,7 @@ Two stacks on the same host MUST differ on the Compose project name (it namespac
 
 ## Configuration
 
-All configuration is via environment variables. The shipped `.env.example` rejects three well-known placeholders; the binary refuses to start until they are replaced. Highlights:
+Bootstrap configuration is via environment variables. Restic off-host settings are persisted from the admin Backups page. The shipped `.env.example` rejects three well-known placeholders; the binary refuses to start until they are replaced. Highlights:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -126,7 +126,7 @@ All configuration is via environment variables. The shipped `.env.example` rejec
 | `EDGE_MODE` | `false` | Resource-safe defaults (ADR 0002) |
 | `NRCC_METRICS_PUBLIC` | `false` | Serve `/metrics` without authentication |
 
-The compose file forwards these and the other documented operational settings from `.env`; run `docker compose up -d` after a change. In-container `PORT`, `DATA_DIR` and the Node-RED paths are pinned. Restic (`NRCC_RESTIC_*`) is deferred (#432) and not forwarded. See [Compose forwarding](docs/configuration/env-contract.md#compose-forwarding).
+The compose file forwards these and the other documented operational settings from `.env`; run `docker compose up -d` after a change. In-container `PORT`, `DATA_DIR` and the Node-RED paths are pinned. Legacy Restic (`NRCC_RESTIC_*`) bootstrap variables are not forwarded; configure Restic from the Backups page. See [Compose forwarding](docs/configuration/env-contract.md#compose-forwarding) and the [Restic backup guide](docs/operations/backups.md).
 
 > **Operator self-check.** Before public exposure: set strong `JWT_SECRET` and `NRCC_ENCRYPTION_KEY`, persist `DATA_DIR` on durable storage, place NRCC behind a reverse proxy with HTTPS, and restrict `NRCC_CORS_ORIGINS`.
 
@@ -141,6 +141,8 @@ data/
 ├── flows.json               # Node-RED flows (managed by Node-RED)
 ├── settings.js              # Generated Node-RED settings
 ├── backup-settings.json     # Backup scheduler configuration
+├── restic_config.json       # Off-host repository settings (credentials encrypted)
+├── restic_retention.json    # Off-host retention policy
 ├── backups/                 # Timestamped backup archives (.zip)
 └── node_modules/            # Installed npm nodes (persistent)
 ```
@@ -249,7 +251,7 @@ Authentication: `Authorization: Bearer <jwt-token>` header (short-lived JWT, ref
 
 - Ensure `DATA_DIR` is writable inside the container.
 - Check disk space: `df -h $(DATA_DIR)`.
-- For Restic off-host backups, see [#432](https://github.com/fgjcarlos/nrcc/issues/432) and the related env vars in [docs/configuration/env-contract.md](docs/configuration/env-contract.md).
+- For Restic off-host backups, configure the Backups page and see the [operator guide](docs/operations/backups.md).
 
 **Q: Edits to `settings.js` are silently dropped (#707, #715)**
 
@@ -264,7 +266,7 @@ Authentication: `Authorization: Bearer <jwt-token>` header (short-lived JWT, ref
 
 NRCC is repositioned around the Node-RED 5 control plane described in [#765](https://github.com/fgjcarlos/nrcc/issues/765). The roadmap tracker lists the active capability work (settings catalog, advanced surface, transactional apply, recovery) and the planned UX overhaul (#766). A first-class Node-RED 5 handbook is being written in [#771](https://github.com/fgjcarlos/nrcc/issues/771).
 
-The multi-instance control plane (#428) and Restic off-host backups (#432) are tracked but **not** part of the current release — they describe adjacent work, not shipped behavior.
+The multi-instance control plane (#428) is tracked but **not** part of the current release. Restic off-host backups are available through the admin Backups page; see the [operator guide](docs/operations/backups.md).
 
 ## Read this before opening an issue or PR
 
