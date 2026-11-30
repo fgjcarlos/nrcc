@@ -1441,15 +1441,14 @@ paths:
     post:
       tags: [Backups]
       operationId: restoreProviderSnapshot
-      summary: Pull a remote snapshot to a local destination
+      summary: Restore a remote snapshot through the atomic backup restore path
       description: |
-        Pulls the snapshot identified by `id` from the configured off-host
-        provider into `destination` (an absolute directory path). The
-        restored tree preserves the source path layout of the remote
-        snapshot; the handler does not swap files into the live runtime.
-        To actually swap, use the local ZIP path:
-        create/import a local archive from the restored files and call
-        `POST /api/backups/{local-id}/restore`.
+        Admin-only. The legacy `destination` field is optional; when supplied,
+        it must resolve inside the configured backup root, but is not used as a
+        write target. The provider snapshot is downloaded to private staging, its
+        single NRCC ZIP archive is integrity-validated, and the existing
+        safety-backed atomic restore path publishes the validated files. The
+        current state is saved as a pre-restore backup before publication.
       security:
         - bearerAuth: []
       requestBody:
@@ -1465,24 +1464,28 @@ paths:
                   description: Remote snapshot id
                 destination:
                   type: string
-                  description: Absolute path on the host filesystem
+                  description: Optional legacy compatibility field; when supplied, must be an absolute path inside the configured backup root and is not used as a write target.
       responses:
         "200":
-          description: Restore completed
+          description: Validated snapshot restored atomically
           content:
             application/json:
               schema:
                 type: object
+                required: [provider, id, destination, preRestoreId]
                 properties:
                   provider: { type: string }
                   id: { type: string }
-                  destination: { type: string }
+                  destination: { type: string, description: Legacy compatibility value; no files were written there. }
+                  preRestoreId: { type: string, description: Local safety backup created before restore. }
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "502":
-          description: Provider call failed
+          description: Provider snapshot unavailable or invalid
         "503":
           description: No remote provider configured
 

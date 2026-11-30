@@ -133,21 +133,15 @@ func TestRestoreProviderSnapshotRejectsNonAbsoluteDestination(t *testing.T) {
 }
 
 // TestRestoreProviderSnapshotReturns503WhenDisabled ensures the write
-// endpoint also gates on the provider being configured.
+// endpoint accepts a snapshot id without the legacy destination field and
+// still gates on the provider being configured.
 func TestRestoreProviderSnapshotReturns503WhenDisabled(t *testing.T) {
-	dataDir := t.TempDir()
-	svc := service.NewBackupService(dataDir)
+	svc := service.NewBackupService(t.TempDir())
 	handler := NewBackupHandler(svc)
 	router := chi.NewRouter()
 	router.Post("/api/backups/provider/restore", handler.RestoreProviderSnapshot)
 
-	// Destination must resolve inside the service's dataDir so the new
-	// validateRestoreDestination containment check (HIGH-007) does not
-	// short-circuit with 400 before we reach the provider-availability
-	// branch. The handler returns 503 because no remote provider is
-	// configured on a fresh BackupService.
-	body := `{"id":"abc","destination":"` + dataDir + `/restore-target"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/backups/provider/restore", bytes.NewReader([]byte(body)))
+	req := httptest.NewRequest(http.MethodPost, "/api/backups/provider/restore", bytes.NewReader([]byte(`{"id":"abc"}`)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)

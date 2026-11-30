@@ -455,20 +455,9 @@ func (h *BackupHandler) ListProviderSnapshots(w http.ResponseWriter, r *http.Req
 	})
 }
 
-// RestoreProviderSnapshot pulls a remote snapshot into the data directory.
-// POST /api/backups/provider/restore
-// body: { "id": "<remote-id>", "destination": "<absolute path>" }
-//
-// `destination` is required and must be an absolute path with no `..`
-// segments (the handler refuses to follow symlinks out of the destination).
-// When omitted or empty the handler returns 400 — restic itself accepts a
-// relative target and the operator would otherwise end up writing inside
-// the NRCC working directory, which is rarely what they want.
-//
-// HIGH-007: destination is also validated to resolve inside the configured
-// backup root (NRCC_BACKUP_ROOT env, default = service dataDir). This
-// stops a malicious or mistyped destination like "/etc" or
-// "/data/../etc" from being handed to the provider.
+// RestoreProviderSnapshot restores a remote NRCC archive through #1024's
+// validated, safety-backed atomic restore path. The legacy destination field
+// is validated when supplied, but is never used as a provider write target.
 func (h *BackupHandler) RestoreProviderSnapshot(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID          string `json:"id"`
@@ -481,31 +470,43 @@ func (h *BackupHandler) RestoreProviderSnapshot(w http.ResponseWriter, r *http.R
 		model.RespondError(w, http.StatusBadRequest, "INVALID_REQUEST", "id is required")
 		return
 	}
-	if !isSafeAbsoluteDestination(req.Destination) {
-		model.RespondError(w, http.StatusBadRequest, "INVALID_REQUEST", "destination must be an absolute path with no '..' segments")
-		return
-	}
-	root := os.Getenv("NRCC_BACKUP_ROOT")
-	if root == "" {
-		root = h.svc.DataDir()
-	}
-	if err := service.ValidateRestoreDestination(req.Destination, root); err != nil {
-		model.RespondError(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
-		return
+	if req.Destination != "" {
+		if !isSafeAbsoluteDestination(req.Destination) {
+			model.RespondError(w, http.StatusBadRequest, "INVALID_REQUEST", "destination must be an absolute path with no '..' segments")
+			return
+		}
+		root := os.Getenv("NRCC_BACKUP_ROOT")
+		if root == "" {
+			root = h.svc.DataDir()
+		}
+		if err := service.ValidateRestoreDestination(req.Destination, root); err != nil {
+			model.RespondError(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
+			return
+		}
 	}
 	provider := h.svc.BackupProvider()
 	if _, ok := provider.(service.NoopProvider); ok {
 		model.RespondError(w, http.StatusServiceUnavailable, "PROVIDER_DISABLED", "No remote backup provider is configured")
 		return
 	}
-	if err := provider.Restore(r.Context(), req.ID, req.Destination, root); err != nil {
+	preRestoreID, err := h.svc.RestoreProviderSnapshot(r.Context(), req.ID)
+	if err != nil {
+		if h.backupMetrics != nil {
+			h.backupMetrics.RecordRestoreAttempt(false)
+		}
+		h.audit.Log(r, "", "BACKUP_RESTORE", req.ID, "fail", map[string]string{"error": err.Error()})
 		model.RespondError(w, http.StatusBadGateway, "PROVIDER_ERROR", err.Error())
 		return
 	}
+	if h.backupMetrics != nil {
+		h.backupMetrics.RecordRestoreAttempt(true)
+	}
+	h.audit.Log(r, "", "BACKUP_RESTORE", req.ID, "ok", map[string]string{"pre_restore_id": preRestoreID, "provider": provider.Name()})
 	model.RespondJSON(w, http.StatusOK, map[string]string{
-		"provider":    provider.Name(),
-		"id":          req.ID,
-		"destination": req.Destination,
+		"provider":     provider.Name(),
+		"id":           req.ID,
+		"destination":  req.Destination,
+		"preRestoreId": preRestoreID,
 	})
 }
 
