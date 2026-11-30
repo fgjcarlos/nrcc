@@ -112,11 +112,15 @@ cross-compile with `GOARCH`; only the final runtime stage is per
 architecture. The acceptance workflow starts the arm64 image under QEMU
 and waits for `/healthz`.
 Before anything is pushed, a single-platform build is loaded into the
-local daemon and checked twice: the `org.opencontainers.image.version`
-label must equal the release version, and the started container must
-remain running, answer `/healthz` and report the same version. The smoke
-container and its anonymous volume are removed afterward. Binary and OCI
-version metadata retain any `+build` suffix; container tags omit it.
+local daemon and checked: the `org.opencontainers.image.version` label
+must equal the release version, and the started container must remain
+running, answer `/healthz`, report the same version, and run Restic
+`0.20.0`. The Dockerfile downloads the official Restic Linux archive for
+the target architecture and checks its SHA-256 against the upstream
+release values before copying the executable into the runtime image.
+The smoke container and its anonymous volume are removed afterward.
+Binary and OCI version metadata retain any `+build` suffix; container
+tags omit it.
 
 ## Troubleshooting
 

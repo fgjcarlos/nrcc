@@ -1107,6 +1107,151 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /api/backups/restic/status:
+    get:
+      tags: [Backups]
+      operationId: getResticBackupStatus
+      summary: Get Restic backup status
+      description: Admin-only. Returns the persisted latest remote result and live count and raw-data size for NRCC-tagged snapshots. Result is success, error, retention_failed, or local_backup_failed.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Restic schedule and repository status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResticStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          description: Repository statistics unavailable
+  /api/backups/restic/retention:
+    put:
+      tags: [Backups]
+      operationId: putResticBackupRetention
+      summary: Configure Restic retention
+      description: Admin-only, opt-in retention. Non-negative daily, weekly, and monthly counts; zero omits that Restic flag, and all zero disables forget and prune.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResticRetentionInput"
+      responses:
+        "200":
+          description: Persisted Restic retention policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResticRetentionPolicy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/backups/restic/config:
+    get:
+      tags: [Backups]
+      operationId: getResticBackupConfig
+      summary: Get the admin-only Restic configuration
+      description: Returns repository settings and credential-configured flags; credential values are never returned.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Safe Restic configuration view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResticConfigView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags: [Backups]
+      operationId: putResticBackupConfig
+      summary: Configure the Restic repository
+      description: Admin-only write; credentials are encrypted at rest and omitted from the response.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResticConfigInput"
+      responses:
+        "200":
+          description: Safe Restic configuration view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResticConfigView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          description: Request body exceeds the configured body limit
+        "503":
+          description: NRCC_ENCRYPTION_KEY is required to store credentials
+  /api/backups/restic/initialize:
+    post:
+      tags: [Backups]
+      operationId: initializeResticBackupRepository
+      summary: Explicitly initialize the configured Restic repository
+      description: Admin-only operation, bounded by a per-request timeout; already initialized repositories are not treated as a fresh success.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Repository initialized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResticLifecycleResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          description: Initialization rate limit exceeded
+        "502":
+          description: Repository initialization failed
+  /api/backups/restic/test:
+    post:
+      tags: [Backups]
+      operationId: testResticBackupConnection
+      summary: Test the configured Restic repository connection
+      description: Admin-only operation, bounded by a per-request timeout; tool output is not returned.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Repository connection verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResticLifecycleResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          description: Connection-test rate limit exceeded
+        "502":
+          description: Repository connection failed
+
   /api/backups/{id}:
     get:
       tags: [Backups]
@@ -1296,15 +1441,14 @@ paths:
     post:
       tags: [Backups]
       operationId: restoreProviderSnapshot
-      summary: Pull a remote snapshot to a local destination
+      summary: Restore a remote snapshot through the atomic backup restore path
       description: |
-        Pulls the snapshot identified by `id` from the configured off-host
-        provider into `destination` (an absolute directory path). The
-        restored tree preserves the source path layout of the remote
-        snapshot; the handler does not swap files into the live runtime.
-        To actually swap, use the local ZIP path:
-        create/import a local archive from the restored files and call
-        `POST /api/backups/{local-id}/restore`.
+        Admin-only. The legacy `destination` field is optional; when supplied,
+        it must resolve inside the configured backup root, but is not used as a
+        write target. The provider snapshot is downloaded to private staging, its
+        single NRCC ZIP archive is integrity-validated, and the existing
+        safety-backed atomic restore path publishes the validated files. The
+        current state is saved as a pre-restore backup before publication.
       security:
         - bearerAuth: []
       requestBody:
@@ -1320,24 +1464,28 @@ paths:
                   description: Remote snapshot id
                 destination:
                   type: string
-                  description: Absolute path on the host filesystem
+                  description: Optional legacy compatibility field; when supplied, must be an absolute path inside the configured backup root and is not used as a write target.
       responses:
         "200":
-          description: Restore completed
+          description: Validated snapshot restored atomically
           content:
             application/json:
               schema:
                 type: object
+                required: [provider, id, destination, preRestoreId]
                 properties:
                   provider: { type: string }
                   id: { type: string }
-                  destination: { type: string }
+                  destination: { type: string, description: Legacy compatibility value; no files were written there. }
+                  preRestoreId: { type: string, description: Local safety backup created before restore. }
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "502":
-          description: Provider call failed
+          description: Provider snapshot unavailable or invalid
         "503":
           description: No remote provider configured
 
@@ -3982,6 +4130,82 @@ components:
           type: boolean
         includePackageJson:
           type: boolean
+
+    ResticConfigInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        repositoryType:
+          type: string
+          enum: [local, sftp, s3, b2, rest]
+        repository: { type: string }
+        endpoint: { type: string }
+        bucket: { type: string }
+        accessKey: { type: string, writeOnly: true }
+        secretKey: { type: string, writeOnly: true }
+        accountId: { type: string, writeOnly: true }
+        applicationKey: { type: string, writeOnly: true }
+        password: { type: string, writeOnly: true }
+        username: { type: string, writeOnly: true }
+        backendPassword: { type: string, writeOnly: true }
+        sshPrivateKey: { type: string, writeOnly: true }
+        sshKnownHosts: { type: string, writeOnly: true }
+
+    ResticConfigView:
+      type: object
+      required: [enabled, accessKeyConfigured, secretKeyConfigured, accountIdConfigured, applicationKeyConfigured, passwordConfigured, usernameConfigured, backendPasswordConfigured, sshPrivateKeyConfigured, sshKnownHostsConfigured]
+      properties:
+        enabled: { type: boolean }
+        repositoryType: { type: string }
+        repository: { type: string }
+        endpoint: { type: string }
+        bucket: { type: string }
+        accessKeyConfigured: { type: boolean }
+        secretKeyConfigured: { type: boolean }
+        accountIdConfigured: { type: boolean }
+        applicationKeyConfigured: { type: boolean }
+        passwordConfigured: { type: boolean }
+        usernameConfigured: { type: boolean }
+        backendPasswordConfigured: { type: boolean }
+        sshPrivateKeyConfigured: { type: boolean }
+        sshKnownHostsConfigured: { type: boolean }
+
+    ResticRetentionInput:
+      type: object
+      properties:
+        keepDaily: { type: integer, minimum: 0 }
+        keepWeekly: { type: integer, minimum: 0 }
+        keepMonthly: { type: integer, minimum: 0 }
+
+    ResticRetentionPolicy:
+      type: object
+      required: [keepDaily, keepWeekly, keepMonthly]
+      properties:
+        keepDaily: { type: integer, minimum: 0 }
+        keepWeekly: { type: integer, minimum: 0 }
+        keepMonthly: { type: integer, minimum: 0 }
+
+    ResticStatus:
+      type: object
+      required: [enabled, snapshotCount, repositorySizeBytes, keepDaily, keepWeekly, keepMonthly]
+      properties:
+        enabled: { type: boolean }
+        lastRunAt: { type: string, format: date-time }
+        lastResult: { type: string, enum: [success, error, retention_failed, local_backup_failed] }
+        lastError: { type: string }
+        snapshotCount: { type: integer, minimum: 0 }
+        repositorySizeBytes: { type: integer, format: int64, minimum: 0 }
+        keepDaily: { type: integer, minimum: 0 }
+        keepWeekly: { type: integer, minimum: 0 }
+        keepMonthly: { type: integer, minimum: 0 }
+
+    ResticLifecycleResponse:
+      type: object
+      required: [success, provider]
+      properties:
+        success: { type: boolean }
+        provider: { type: string, enum: [restic] }
 
     BackupSchedulerStatus:
       type: object

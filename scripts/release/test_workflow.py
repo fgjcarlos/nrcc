@@ -637,6 +637,25 @@ class TestReleaseWorkflowArtifacts(unittest.TestCase):
         self.assertIn("platforms: linux/amd64,linux/arm64\n", pushes[0])
         self.assertNotIn("arm/v7", self.release)
 
+    def test_restic_is_verified_from_the_shipped_image(self):
+        dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn('restic_asset="restic_0.20.0_linux_${TARGETARCH}.bz2"', dockerfile)
+        self.assertIn(
+            "amd64) restic_sha256=0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7",
+            dockerfile,
+        )
+        self.assertIn(
+            "arm64) restic_sha256=1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef",
+            dockerfile,
+        )
+        self.assertIn("| sha256sum -c -", dockerfile)
+        self.assertIn("--from=go-builder /build/restic /usr/local/bin/restic", dockerfile)
+        smoke = steps_using(self.jobs["image"], "docker run")
+        self.assertEqual(len(smoke), 1)
+        script = step_run(smoke[0])
+        self.assertRegex(script, r'docker exec .*restic version')
+        self.assertIn(r"0\.20\.0", script)
+
     def test_acceptance_smokes_the_arm64_image(self):
         # #1010: the cross-compiled arm64 image must start and answer
         # /healthz under emulation in the acceptance workflow.

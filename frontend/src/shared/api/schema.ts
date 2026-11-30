@@ -703,6 +703,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backups/restic/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Restic backup status
+         * @description Admin-only. Returns the persisted latest remote result and live count and raw-data size for NRCC-tagged snapshots. Result is success, error, retention_failed, or local_backup_failed.
+         */
+        get: operations["getResticBackupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/restic/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Configure Restic retention
+         * @description Admin-only, opt-in retention. Non-negative daily, weekly, and monthly counts; zero omits that Restic flag, and all zero disables forget and prune.
+         */
+        put: operations["putResticBackupRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/restic/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the admin-only Restic configuration
+         * @description Returns repository settings and credential-configured flags; credential values are never returned.
+         */
+        get: operations["getResticBackupConfig"];
+        /**
+         * Configure the Restic repository
+         * @description Admin-only write; credentials are encrypted at rest and omitted from the response.
+         */
+        put: operations["putResticBackupConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/restic/initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explicitly initialize the configured Restic repository
+         * @description Admin-only operation, bounded by a per-request timeout; already initialized repositories are not treated as a fresh success.
+         */
+        post: operations["initializeResticBackupRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backups/restic/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the configured Restic repository connection
+         * @description Admin-only operation, bounded by a per-request timeout; tool output is not returned.
+         */
+        post: operations["testResticBackupConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/{id}": {
         parameters: {
             query?: never;
@@ -851,14 +955,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pull a remote snapshot to a local destination
-         * @description Pulls the snapshot identified by `id` from the configured off-host
-         *     provider into `destination` (an absolute directory path). The
-         *     restored tree preserves the source path layout of the remote
-         *     snapshot; the handler does not swap files into the live runtime.
-         *     To actually swap, use the local ZIP path:
-         *     create/import a local archive from the restored files and call
-         *     `POST /api/backups/{local-id}/restore`.
+         * Restore a remote snapshot through the atomic backup restore path
+         * @description Admin-only. The legacy `destination` field is optional; when supplied,
+         *     it must resolve inside the configured backup root, but is not used as a
+         *     write target. The provider snapshot is downloaded to private staging, its
+         *     single NRCC ZIP archive is integrity-validated, and the existing
+         *     safety-backed atomic restore path publishes the validated files. The
+         *     current state is saved as a pre-restore backup before publication.
          */
         post: operations["restoreProviderSnapshot"];
         delete?: never;
@@ -2561,6 +2664,68 @@ export interface components {
             includeSettings: boolean;
             includeFlowsCred: boolean;
             includePackageJson: boolean;
+        };
+        ResticConfigInput: {
+            enabled: boolean;
+            /** @enum {string} */
+            repositoryType?: "local" | "sftp" | "s3" | "b2" | "rest";
+            repository?: string;
+            endpoint?: string;
+            bucket?: string;
+            accessKey?: string;
+            secretKey?: string;
+            accountId?: string;
+            applicationKey?: string;
+            password?: string;
+            username?: string;
+            backendPassword?: string;
+            sshPrivateKey?: string;
+            sshKnownHosts?: string;
+        };
+        ResticConfigView: {
+            enabled: boolean;
+            repositoryType?: string;
+            repository?: string;
+            endpoint?: string;
+            bucket?: string;
+            accessKeyConfigured: boolean;
+            secretKeyConfigured: boolean;
+            accountIdConfigured: boolean;
+            applicationKeyConfigured: boolean;
+            passwordConfigured: boolean;
+            usernameConfigured: boolean;
+            backendPasswordConfigured: boolean;
+            sshPrivateKeyConfigured: boolean;
+            sshKnownHostsConfigured: boolean;
+        };
+        ResticRetentionInput: {
+            keepDaily?: number;
+            keepWeekly?: number;
+            keepMonthly?: number;
+        };
+        ResticRetentionPolicy: {
+            keepDaily: number;
+            keepWeekly: number;
+            keepMonthly: number;
+        };
+        ResticStatus: {
+            enabled: boolean;
+            /** Format: date-time */
+            lastRunAt?: string;
+            /** @enum {string} */
+            lastResult?: "success" | "error" | "retention_failed" | "local_backup_failed";
+            lastError?: string;
+            snapshotCount: number;
+            /** Format: int64 */
+            repositorySizeBytes: number;
+            keepDaily: number;
+            keepWeekly: number;
+            keepMonthly: number;
+        };
+        ResticLifecycleResponse: {
+            success: boolean;
+            /** @enum {string} */
+            provider: "restic";
         };
         BackupSchedulerStatus: {
             enabled: boolean;
@@ -4620,6 +4785,197 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getResticBackupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restic schedule and repository status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResticStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Repository statistics unavailable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putResticBackupRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResticRetentionInput"];
+            };
+        };
+        responses: {
+            /** @description Persisted Restic retention policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResticRetentionPolicy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getResticBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Safe Restic configuration view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResticConfigView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putResticBackupConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResticConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Safe Restic configuration view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResticConfigView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Request body exceeds the configured body limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NRCC_ENCRYPTION_KEY is required to store credentials */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    initializeResticBackupRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repository initialized */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResticLifecycleResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Initialization rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Repository initialization failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    testResticBackupConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repository connection verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResticLifecycleResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Connection-test rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Repository connection failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getBackupById: {
         parameters: {
             query?: never;
@@ -4802,28 +5158,32 @@ export interface operations {
                 "application/json": {
                     /** @description Remote snapshot id */
                     id: string;
-                    /** @description Absolute path on the host filesystem */
+                    /** @description Optional legacy compatibility field; when supplied, must be an absolute path inside the configured backup root and is not used as a write target. */
                     destination?: string;
                 };
             };
         };
         responses: {
-            /** @description Restore completed */
+            /** @description Validated snapshot restored atomically */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        provider?: string;
-                        id?: string;
-                        destination?: string;
+                        provider: string;
+                        id: string;
+                        /** @description Legacy compatibility value; no files were written there. */
+                        destination: string;
+                        /** @description Local safety backup created before restore. */
+                        preRestoreId: string;
                     };
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description Provider call failed */
+            403: components["responses"]["Forbidden"];
+            /** @description Provider snapshot unavailable or invalid */
             502: {
                 headers: {
                     [name: string]: unknown;
