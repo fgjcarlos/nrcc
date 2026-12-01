@@ -30,6 +30,7 @@ func TestWriteLocalLibraryPackageAdapterUsesOnlyOwnedMetadataAndBridge(t *testin
 		t.Fatalf("dependency spec = %q", got.DependencySpec)
 	}
 	var manifest map[string]any
+	// #nosec G304 -- adapterDir is inside the test's t.TempDir() fixture.
 	data, err := os.ReadFile(filepath.Join(adapterDir, "package.json"))
 	if err != nil || json.Unmarshal(data, &manifest) != nil {
 		t.Fatalf("read generated package manifest: %v", err)
@@ -40,6 +41,7 @@ func TestWriteLocalLibraryPackageAdapterUsesOnlyOwnedMetadataAndBridge(t *testin
 	if len(manifest) != 3 || manifest["scripts"] != nil || manifest["dependencies"] != nil {
 		t.Fatalf("adapter copied untrusted package metadata: %#v", manifest)
 	}
+	// #nosec G304 -- adapterDir is inside the test's t.TempDir() fixture.
 	bridge, err := os.ReadFile(filepath.Join(adapterDir, "index.js"))
 	if err != nil || string(bridge) != "module.exports = require(\"../lib/index.js\");\n" {
 		t.Fatalf("bridge = %q, err=%v", bridge, err)
@@ -84,6 +86,7 @@ func TestLocalLibraryPackageAdapterOfflineRestoreDoesNotRunUploadedScript(t *tes
 	if err := os.WriteFile(globalConfig, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// #nosec G204 -- npm is resolved by exec.LookPath for this test-only offline fixture, not request input.
 	cmd := exec.Command(npm, "install", "--offline", "--no-fund", "--no-audit")
 	cmd.Dir = root
 	cmd.Env = []string{
@@ -105,6 +108,7 @@ func TestLocalLibraryPackageAdapterOfflineRestoreDoesNotRunUploadedScript(t *tes
 	if err != nil {
 		t.Skip("node unavailable; package require probe not run")
 	}
+	// #nosec G204 -- node is resolved by exec.LookPath for this test-only require probe on a t.TempDir() fixture, not request input.
 	probe := exec.Command(node, "-e", "const {createRequire}=require('module'); process.stdout.write(String(createRequire(process.cwd()+'/package.json')('sample')))")
 	probe.Dir = root
 	probe.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + isolatedHome}

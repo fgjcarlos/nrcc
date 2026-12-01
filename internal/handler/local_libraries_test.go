@@ -85,7 +85,7 @@ func TestLocalLibraryHandlerListRegisterAndRemove(t *testing.T) {
 	if err != nil || len(listed) != 1 || listed[0].EntryPoint != "index.js" {
 		t.Fatalf("service list after register = %+v, %v", listed, err)
 	}
-	settings, err := os.ReadFile(filepath.Join(dataDir, "settings.js"))
+	settings, err := os.ReadFile(filepath.Join(dataDir, "settings.js")) // #nosec G304 -- t.TempDir() path
 	if err != nil || !strings.Contains(string(settings), "nrcc:local-library") {
 		t.Fatalf("settings activation = %s, %v", settings, err)
 	}
@@ -152,7 +152,7 @@ func TestLocalLibraryHandlerRejectsInvalidPackageExposureWithoutMutation(t *test
 	if validRec.Code != http.StatusOK {
 		t.Fatalf("initial package registration = %d %s", validRec.Code, validRec.Body.String())
 	}
-	beforeSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js"))
+	beforeSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js")) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatal(err)
 	}

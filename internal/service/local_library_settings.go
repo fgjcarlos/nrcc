@@ -180,19 +180,19 @@ func localLibraryOwnedProperty(content string, property localLibraryProperty, re
 }
 
 func insertLocalLibraryProperty(content string, globals *localLibraryGlobals, entry string) string {
-	close := int(globals.object.Idx1()) - 2
-	if close < 0 || close >= len(content) || content[close] != '}' {
+	closingBrace := int(globals.object.Idx1()) - 2
+	if closingBrace < 0 || closingBrace >= len(content) || content[closingBrace] != '}' {
 		return content
 	}
 	separator := ""
 	if len(globals.properties) > 0 {
 		last := globals.properties[len(globals.properties)-1]
-		tail := content[last.end:close]
+		tail := content[last.end:closingBrace]
 		if !localLibraryHasTrailingComma(tail) {
 			separator = ", "
 		}
 	}
-	return content[:close] + separator + entry + content[close:]
+	return content[:closingBrace] + separator + entry + content[closingBrace:]
 }
 
 // The text after the final AST property contains only trivia and an optional
@@ -281,15 +281,16 @@ func removeLocalLibraryProperty(content string, property localLibraryProperty, g
 		return "", errLocalLibrarySettingsUnprovable
 	}
 	commentEnd := markerStart + len(marker)
-	if commentStart >= 2 && content[commentStart-2:commentStart] == "/*" {
+	switch {
+	case commentStart >= 2 && content[commentStart-2:commentStart] == "/*":
 		endComment := strings.Index(content[commentEnd:], "*/")
 		if endComment < 0 {
 			return "", errLocalLibrarySettingsUnprovable
 		}
 		commentEnd += endComment + 2
-	} else if commentStart >= 2 && content[commentStart-2:commentStart] == "//" {
+	case commentStart >= 2 && content[commentStart-2:commentStart] == "//":
 		// Keep the line ending and any following property text intact.
-	} else {
+	default:
 		return "", errLocalLibrarySettingsUnprovable
 	}
 	patches := [][2]int{{property.start, property.end}, {commentStart - 2, commentEnd}}

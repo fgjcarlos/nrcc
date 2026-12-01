@@ -49,7 +49,10 @@ func (h *LocalLibraryHandler) Register(w http.ResponseWriter, r *http.Request) {
 		model.RespondError(w, http.StatusInternalServerError, "LOCAL_LIBRARY_ERROR", "Unable to receive local library upload")
 		return
 	}
-	defer os.RemoveAll(scratch)
+	defer func() {
+		// Best-effort cleanup: a leftover scratch directory must not fail an otherwise successful upload.
+		_ = os.RemoveAll(scratch)
+	}()
 
 	source, entryPoint, exposePackage, code, message := receiveLocalLibraryUpload(w, r, scratch)
 	if code != 0 {
@@ -147,7 +150,8 @@ func receiveLocalLibraryUpload(w http.ResponseWriter, r *http.Request, scratch s
 			continue
 		}
 		var relative string
-		if name == "file" {
+		switch {
+		case name == "file":
 			namedFileParts++
 			singleName = path.Base(strings.ReplaceAll(part.FileName(), "\\", "/"))
 			ext := strings.ToLower(filepath.Ext(singleName))
@@ -163,14 +167,14 @@ func receiveLocalLibraryUpload(w http.ResponseWriter, r *http.Request, scratch s
 			if ext == ".zip" {
 				relative = "upload.zip"
 			}
-		} else if strings.HasPrefix(name, "file:") {
+		case strings.HasPrefix(name, "file:"):
 			pathFileParts++
 			relative = strings.TrimPrefix(name, "file:")
 			if !validLocalLibraryUploadPath(relative) {
 				_ = part.Close()
 				return "", "", false, http.StatusBadRequest, "Uploaded file path is invalid"
 			}
-		} else {
+		default:
 			_ = part.Close()
 			return "", "", false, http.StatusBadRequest, "Upload contains an unsupported field"
 		}
@@ -184,10 +188,12 @@ func receiveLocalLibraryUpload(w http.ResponseWriter, r *http.Request, scratch s
 			return "", "", false, http.StatusBadRequest, "Uploaded file path is invalid"
 		}
 		target := filepath.Join(scratch, filepath.FromSlash(relative))
+		// #nosec G703 -- relative is validated by validLocalLibraryUploadPath (no "..", absolute, or escaping segments) before this join under the scratch root.
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			_ = part.Close()
 			return "", "", false, http.StatusInternalServerError, "Unable to receive local library upload"
 		}
+		// #nosec G304 G703 -- target is the validated upload path under the os.MkdirTemp scratch root.
 		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			_ = part.Close()

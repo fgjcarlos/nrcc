@@ -166,6 +166,7 @@ func localLibraryLoopbackPort() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer listener.Close()
+	// Listener cleanup is best-effort: the helper only needs the port.
+	defer func() { _ = listener.Close() }()
 	return fmt.Sprint(listener.Addr().(*net.TCPAddr).Port), nil
 }
