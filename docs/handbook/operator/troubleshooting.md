@@ -1,5 +1,7 @@
 # Troubleshooting
 
+> **Quick path:** Find the matching symptom, run its diagnosis, apply the fix, and verify. For a known recurring scenario, follow the [operator playbook](playbook.md); for a complete recovery procedure, see [Operate](../../sections/operate.md).
+
 > **Symptom → diagnosis → fix → verification.** This page is the
 > diagnosis layer between the [playbook](playbook.md) (which
 > solves recurring scenarios) and the [`../glossary.md`](../glossary.md)

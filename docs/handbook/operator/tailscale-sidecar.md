@@ -1,5 +1,7 @@
 # Tailscale sidecar
 
+> **Quick path:** Enable the optional `tailscale` Compose profile, connect from **Settings → Access / VPN** with an auth key, then use the displayed MagicDNS name or tailnet IP. Keep tailnet ACLs restricted; access to these ports grants access to NRCC and Node-RED.
+
 > **Reach NRCC and Node-RED over your tailnet with no host commands.**
 > An optional `tailscale` service in the shipped `docker-compose.yml`
 > joins the NRCC network namespace. You connect it to your tailnet from
