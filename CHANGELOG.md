@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Audit events from signed-in requests now record who acted (#1132): backup
+  create, delete, restore and download, environment variable changes, file
+  upload and delete, and the update apply were written with an empty `actor`.
+  The audit log now fills it from the caller's session; unauthenticated events
+  (login failures, setup) are unchanged.
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
