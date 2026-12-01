@@ -106,7 +106,8 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 		if err != nil {
 			log.Printf("auth setup token unavailable: %v", err)
 		} else if len(users) == 0 && token.Raw != "" {
-			log.Printf("auth setup token: %s", token.Raw)
+			// Never log the credential itself (#1125): only where to read it.
+			log.Printf("auth setup token file: %s (mode 0600; read it with: docker compose exec -u node-red nrcc cat %s)", setupTokenPath, setupTokenPath)
 		}
 	}
 	authHandler.SetSetupTokenPath(setupTokenPath)

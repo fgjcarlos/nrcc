@@ -206,15 +206,14 @@ http_post_json() {
     -d "$body" "$url"
 }
 
-# Read only this Compose project's startup log and keep the credential out of output.
+# Read the token file from this Compose project's container; the log never carries it.
 setup_token() {
-  local project="$1" api_port="$2" nr_port="$3" logs token
+  local project="$1" api_port="$2" nr_port="$3" token
   if [[ "$DRY_RUN" == "1" ]]; then
     printf 'dry-run-setup-token'
     return 0
   fi
-  logs="$(set_compose_env "$project" "$api_port" "$nr_port"; docker compose -p "$project" -f "$COMPOSE_FILE" logs --no-color nrcc 2>/dev/null)" || return 1
-  token="$(printf '%s\n' "$logs" | sed -n 's/.*auth setup token: \([0-9a-f]\{64\}\).*/\1/p' | tail -1)"
+  token="$(set_compose_env "$project" "$api_port" "$nr_port"; docker compose -p "$project" -f "$COMPOSE_FILE" exec -T -u node-red nrcc cat /data/.nrcc-setup-token 2>/dev/null | sed -n 's/.*"token":"\([0-9a-f]\{64\}\)".*/\1/p' | tail -1)"
   [[ "$token" =~ ^[0-9a-f]{64}$ ]] || return 1
   printf '%s' "$token"
 }

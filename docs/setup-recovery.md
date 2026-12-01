@@ -3,10 +3,10 @@
 ## First boot
 
 NRCC writes a random 256-bit token to `$DATA_DIR/.nrcc-setup-token`
-(`/data/.nrcc-setup-token` in the container) with mode `0600`. Run
-`docker compose logs nrcc` on the host and copy the value from the
-`auth setup token:` line into the setup form. Keep the token and startup logs
-private. API clients send it in `X-Setup-Reset-Token`; on an unconfigured
+(`/data/.nrcc-setup-token` in the container) with mode `0600`. The startup
+log prints only that file's path, never the token. Run
+`docker compose exec -u node-red nrcc cat /data/.nrcc-setup-token` on the host and copy the
+`token` value from the JSON into the setup form. Keep the token private. API clients send it in `X-Setup-Reset-Token`; on an unconfigured
 instance, a missing or invalid token returns `401`.
 
 NRCC removes the token file before creating the administrator. If setup fails
@@ -56,7 +56,7 @@ Start an uninitialized stack and pass its token to Playwright through the
 environment:
 
 ```bash
-E2E_SETUP_TOKEN="$(docker compose logs --no-color nrcc | sed -n 's/.*auth setup token: \([0-9a-f]\{64\}\).*/\1/p' | tail -1)" pnpm --dir frontend run test:e2e:stack
+E2E_SETUP_TOKEN="$(docker compose exec -T -u node-red nrcc cat /data/.nrcc-setup-token | sed -n 's/.*"token":"\([0-9a-f]\{64\}\)".*/\1/p')" pnpm --dir frontend run test:e2e:stack
 ```
 
 Set `E2E_BASE_URL` and `E2E_NODE_RED_URL` when the stack uses non-default ports.

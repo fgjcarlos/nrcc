@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Security — operator-facing behavior change:** the first-run setup token is
+  no longer written to the startup log (#1125). The log now prints only the
+  token file path; read the token with
+  `docker compose exec -u node-red nrcc cat /data/.nrcc-setup-token` and copy the `token`
+  value into the setup form. Setup docs, the setup form copy (en/es) and the
+  acceptance scripts read the file instead of the log.
 - **Security — TOTP replay (#1130):** an accepted TOTP code can no longer be
   reused within its validity window. NRCC records the last accepted time step per
   enrolment (`lastUsedStep` in `mfa.json`, optional so existing files load
