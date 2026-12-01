@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -167,28 +168,28 @@ func (h *BackupHandler) DeleteBackup(w http.ResponseWriter, r *http.Request) {
 }
 
 // DownloadBackup downloads a backup
-// GET /api/backups/{id}/download[?password=...]
+// GET /api/backups/{id}/download
 //
 // If a passphrase is supplied, the zip bytes are wrapped with AES-256-GCM
 // using the operator's passphrase; the client must decrypt with the same
 // passphrase to recover the original archive. Without a passphrase the
 // raw zip is streamed unchanged for back-compat with existing callers.
 //
-// The passphrase is read from the `X-Backup-Password` request header
-// (preferred) or, for one release cycle of backwards compatibility, from
-// the `?password=` query parameter. The query-parameter form is
-// deprecated (#670) — the URL ends up in browser history and in any
-// reverse-proxy access log, both of which leak the bearer secret that
-// unlocks the export.
+// The passphrase is read only from the `X-Backup-Password` request header.
+// The `?password=` query form (deprecated in #670, removed in #1126) is
+// rejected with 400 rather than ignored: an ignored parameter would leave the
+// passphrase empty and silently stream the unencrypted zip.
 func (h *BackupHandler) DownloadBackup(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	password := r.Header.Get("X-Backup-Password")
-	if password == "" {
-		if legacy := r.URL.Query().Get("password"); legacy != "" {
-			h.audit.Log(r, "", "BACKUP_DOWNLOAD_PASSWORD_QUERY_DEPRECATED", id, "warn", nil)
-			password = legacy
-		}
+	// r.URL.Query() silently drops undecodable pairs, which would fall through
+	// to the raw zip; ParseQuery reports them so a malformed query is rejected too.
+	if q, err := url.ParseQuery(r.URL.RawQuery); err != nil || q.Has("password") {
+		h.audit.Log(r, "", "BACKUP_DOWNLOAD_PASSWORD_QUERY_REJECTED", id, "fail", nil)
+		model.RespondError(w, http.StatusBadRequest, "PASSWORD_QUERY_UNSUPPORTED",
+			"The password query parameter is no longer supported; send the passphrase in the X-Backup-Password header")
+		return
 	}
+	password := r.Header.Get("X-Backup-Password")
 
 	// Validate before writing any headers so a malicious id never reaches the
 	// Content-Disposition filename and never resolves to a path outside backups.

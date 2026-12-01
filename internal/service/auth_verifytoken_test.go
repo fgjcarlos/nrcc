@@ -3,6 +3,7 @@ package service
 import (
 	"testing"
 
+	"github.com/fgjcarlos/nrcc/internal/model"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -59,6 +60,10 @@ func TestVerifyToken_MalformedClaimsReturnError(t *testing.T) {
 // token must still verify and map every field correctly.
 func TestVerifyToken_ValidClaimsStillWork(t *testing.T) {
 	svc := newTestAuthService(t)
+	// The role comes from the stored user, not the claim (#1124).
+	if _, err := svc.UpdateUserRole("u1", model.RoleAdmin, "2026-01-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
 	tokenStr := signClaims(t, jwt.MapClaims{
 		"userId":   "u1",
 		"username": "admin",
