@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Apply readiness probe keeps retrying when Node-RED or a proxy answers 502, 503 or
+  504 until the readiness deadline, instead of failing on the first such answer and
+  rolling back a healthy settings change (#1134).
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
