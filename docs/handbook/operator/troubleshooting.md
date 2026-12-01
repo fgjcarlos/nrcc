@@ -135,6 +135,32 @@ docker logs <nrcc> --tail 100 | grep -iE "panic|fatal|migration"
   status` and consult the error.
 - Panic: capture the stack trace and open an issue.
 
+### NRCC exits at boot with "interrupted restore could not be rolled back"
+
+A backup restore died while publishing its files, and the next boot could
+not undo it. NRCC refuses to start (and does not start Node-RED) because the
+data directory may mix files from the old and the new backup set.
+
+**Diagnosis.** The fatal line names the `restore-staging-*` directory and the
+cause (a read-only or full volume, an unreadable file, or "another restore,
+backup or apply is in progress" when a second NRCC process holds the data
+directory lock).
+
+```
+docker logs <nrcc> --tail 100 | grep "interrupted restore"
+ls <data-dir> | grep restore-staging-
+```
+
+A lock failure names the lock file (`nrcc-data-op.lock`) instead of a staging
+directory. With a container restart policy (`restart: unless-stopped` and
+similar), NRCC keeps restarting and failing the same way until the cause is
+fixed.
+
+**Fix.** Remove the cause (free space, fix permissions, stop the other
+process) and start NRCC again: every `restore-staging-*` directory is rolled
+back on boot, newest first. Do not delete the directories by hand; their
+journals are what puts the previous files back.
+
 ## Node-RED-layer symptoms
 
 ### The editor returns `401 Unauthorized` for everyone

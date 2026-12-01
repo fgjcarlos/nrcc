@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Behavior change:** boot now stops, before Node-RED starts, when an
+  interrupted backup restore cannot be rolled back (`Cannot start: interrupted
+  restore could not be rolled back: ...`), instead of logging and running on a
+  data directory that mixes the old and new backup set. Recovery now rolls back
+  every `restore-staging-*` directory (newest first), takes the data-dir lock
+  and treats a busy lock as an error; the journals stay for the next boot. See
+  `docs/handbook/operator/troubleshooting.md` (#1127).
+- **Security — breaking change for API clients (#1126):** the deprecated
+  `?password=` query parameter on `GET /api/backups/{id}/download` is now
+  rejected with 400 `PASSWORD_QUERY_UNSUPPORTED` (no archive is streamed);
+  send the passphrase in the `X-Backup-Password` header instead.
+- **Security:** role changes now take effect immediately. The access-token check
+  uses the role stored for the user instead of the role signed into the token, so
+  a demoted administrator loses admin rights on the next request instead of
+  keeping them for up to 15 minutes (a promotion applies the same way) (#1124).
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
@@ -52,6 +67,8 @@
 - **Security — frontend dependencies:** raised the `undici` and
   `brace-expansion` override floors to address four HIGH advisories.
   The separate HIGH advisory affecting `braces` remains unresolved.
+- **Security — frontend dependencies:** raised the `minimatch` override to
+  `>=11.0.7` for GHSA-cf2h-pxjq-68xw (dev tooling only, reached through eslint).
 - Derive update capability from the managed Node-RED runtime, fail closed for
   unknown versions and unsupported installations, and explain image redeploys
   without suggesting npm as a whole-product upgrade.
@@ -86,3 +103,4 @@
   Provider-snapshot restore, environment apply, local library changes, flow
   reverts and the runtime Start/Restart controls refuse the same way.
   Restart NRCC to let boot recovery roll the restore back.
+  instead. The query-parameter form is rejected with 400 (#1126).
