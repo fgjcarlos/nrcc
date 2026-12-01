@@ -249,13 +249,13 @@ func TestMfaHandler_VerifyRejectsInvalidToken(t *testing.T) {
 func TestMfaHandler_VerifyHappyPath(t *testing.T) {
 	h, authHandler, mfaSvc, uid := setupMfaHandlerTest(t)
 	secret, _, _ := mfaSvc.BeginEnrollment(uid)
-	totpCode, _ := totp.GenerateCode(secret, time.Now())
+	totpCode, _ := totp.GenerateCode(secret, time.Now()) // confirmation code is consumed
 	if _, err := mfaSvc.ConfirmEnrollment(uid, totpCode); err != nil {
 		t.Fatalf("ConfirmEnrollment: %v", err)
 	}
 	tok, _ := mfaSvc.IssueMfaToken(uid)
 
-	fresh, _ := totp.GenerateCode(secret, time.Now())
+	fresh, _ := totp.GenerateCode(secret, time.Now().Add(service.MfaOtpPeriod*time.Second))
 	body, _ := json.Marshal(model.MfaVerifyRequest{MfaToken: tok, Code: fresh})
 	req := httptest.NewRequest(http.MethodPost, "https://nrcc.example/api/auth/mfa/verify", bytes.NewReader(body))
 	jar, err := cookiejar.New(nil)
@@ -392,5 +392,30 @@ func TestAuthHandler_LoginWithoutEnrollmentIsUnchanged(t *testing.T) {
 	}
 	if got := rec.Header().Get("Set-Cookie"); !strings.Contains(got, "nrcc_refresh=") {
 		t.Errorf("refresh cookie should be set on the non-MFA path, got %q", got)
+	}
+}
+
+func TestMfaHandler_VerifyRejectsReplayedCode(t *testing.T) {
+	h, _, mfaSvc, uid := setupMfaHandlerTest(t)
+	secret, _, _ := mfaSvc.BeginEnrollment(uid)
+	confirm, _ := totp.GenerateCode(secret, time.Now())
+	if _, err := mfaSvc.ConfirmEnrollment(uid, confirm); err != nil {
+		t.Fatalf("ConfirmEnrollment: %v", err)
+	}
+	code, _ := totp.GenerateCode(secret, time.Now().Add(service.MfaOtpPeriod*time.Second))
+
+	verify := func() int {
+		tok, _ := mfaSvc.IssueMfaToken(uid)
+		body, _ := json.Marshal(model.MfaVerifyRequest{MfaToken: tok, Code: code})
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/mfa/verify", bytes.NewReader(body))
+		rec := httptest.NewRecorder()
+		h.Verify(rec, req)
+		return rec.Code
+	}
+	if got := verify(); got != http.StatusOK {
+		t.Fatalf("first use: want 200, got %d", got)
+	}
+	if got := verify(); got != http.StatusUnauthorized {
+		t.Fatalf("replay: want 401, got %d", got)
 	}
 }

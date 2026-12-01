@@ -170,6 +170,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	envHandler := handler.NewEnvHandler(envSvc, dataDir) // TAREA 2c: Pass dataDir
 	// #676 item 2: wire the security-posture endpoint dependencies.
 	systemHandler.SetEnvService(envSvc)
+	systemHandler.SetDataDir(dataDir)
 	systemHandler.SetAuthService(authSvc)
 	systemHandler.SetMfaService(mfaSvc)
 	flowSvc := service.NewFlowService(dataDir)
@@ -178,6 +179,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	flowHandler := handler.NewFlowHandler(flowSvc)
 	runtimeLogsHandler := handler.NewRuntimeLogsHandler(nil)
 	flowHandler.SetVersionService(flowVersionSvc)
+	flowHandler.SetDataDir(dataDir)
 	dashboardHandler := handler.NewDashboardHandler(service.NewDashboardService(dataDir))
 	librarySvc := service.NewLibraryService(dataDir)
 	libraryHandler := handler.NewLibraryHandler(librarySvc)

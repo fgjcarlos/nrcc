@@ -11,6 +11,7 @@ import (
 
 	"github.com/fgjcarlos/nrcc/internal/middleware"
 	"github.com/fgjcarlos/nrcc/internal/model"
+	"github.com/fgjcarlos/nrcc/internal/service"
 	"github.com/pquerna/otp/totp"
 )
 
@@ -61,7 +62,7 @@ func TestMfaVerify_WrongCodesFromOneAddressDoNotLockOutAnother(t *testing.T) {
 	limiter := middleware.NewRateLimiter(t.TempDir())
 	h.SetRateLimiter(limiter)
 	secret, _, _ := mfaSvc.BeginEnrollment(uid)
-	code, _ := totp.GenerateCode(secret, time.Now())
+	code, _ := totp.GenerateCode(secret, time.Now()) // confirmation code is consumed
 	if _, err := mfaSvc.ConfirmEnrollment(uid, code); err != nil {
 		t.Fatalf("ConfirmEnrollment: %v", err)
 	}
@@ -85,7 +86,7 @@ func TestMfaVerify_WrongCodesFromOneAddressDoNotLockOutAnother(t *testing.T) {
 		t.Fatal("wrong codes must lock the failing address for the user")
 	}
 	tok, _ := mfaSvc.IssueMfaToken(uid)
-	fresh, _ := totp.GenerateCode(secret, time.Now())
+	fresh, _ := totp.GenerateCode(secret, time.Now().Add(service.MfaOtpPeriod*time.Second))
 	if got := verify("203.0.113.2", tok, fresh); got != http.StatusOK {
 		t.Fatalf("another address must verify, got %d", got)
 	}

@@ -431,7 +431,7 @@ func (s *BackupService) ListPaginated(opts model.PaginationOpts) (model.Paginate
 
 // Create creates a new backup using the default manual type.
 func (s *BackupService) Create(name string) (model.Backup, error) {
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return model.Backup{}, err
 	}
@@ -443,7 +443,7 @@ func (s *BackupService) Create(name string) (model.Backup, error) {
 // data-dir lock, so a scheduled backup cannot run during a restore or apply
 // (issue #1024).
 func (s *BackupService) CreateTyped(backupType model.BackupType, name string) (model.Backup, error) {
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return model.Backup{}, err
 	}
@@ -640,7 +640,7 @@ func (s *BackupService) SaveConfig(cfg model.BackupConfig) (model.BackupConfig, 
 // not by the full archive size — closing HIGH-006 (memory DoS) and
 // HIGH-008 (fail-fast on checksum mismatch) at the same time.
 func (s *BackupService) Restore(id string) error {
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return err
 	}
@@ -690,7 +690,7 @@ func (s *BackupService) restore(id string) (backupMetadata, error) {
 		// Undo the partial swap now; if even that fails, the journal stays
 		// and RecoverInterruptedRestore finishes the rollback at next boot.
 		if rollbackErr := rollbackRestoreStaging(s.dataDir, stagingDir); rollbackErr != nil {
-			return manifest, fmt.Errorf("%w (rollback pending at next boot: %w)", err, rollbackErr)
+			return manifest, fmt.Errorf("%w: %w (rollback pending at next boot: %w)", ErrRestorePending, err, rollbackErr)
 		}
 		return manifest, err
 	}
@@ -711,6 +711,10 @@ func (s *BackupService) RestoreWithSafetyBackup(id string) (string, error) {
 
 func (s *BackupService) restoreWithSafetyBackup(id string) (preRestoreID string, restoreErr error) {
 	if err := ValidateBackupID(id); err != nil {
+		return "", err
+	}
+	// Also guards RestoreProviderSnapshot, which reaches here under its own lock.
+	if err := checkNoPendingRestore(s.dataDir); err != nil {
 		return "", err
 	}
 	backupPath := filepath.Join(s.backupDir, id+".zip")
@@ -750,7 +754,9 @@ func (s *BackupService) restoreWithSafetyBackup(id string) (preRestoreID string,
 	// reads it from this closure variable (issue #1024).
 	packageRestored := false
 	defer func() {
-		if restart == nil {
+		// A failed rollback leaves a mixed tree until the next boot recovers
+		// it: Node-RED stays stopped instead of starting on it (#1128).
+		if restart == nil || errors.Is(restoreErr, ErrRestorePending) {
 			return
 		}
 		ctx := context.Background()
@@ -908,9 +914,9 @@ func (s *BackupService) createBackup(options createBackupOptions) (model.Backup,
 
 	// Write to a sibling temp file in the same directory so the final
 	// os.Rename below is atomic on POSIX (rename within a filesystem).
-	// ponytail: relies on the temp file living in s.backupDir; if a caller
-	// ever points s.backupDir at a special tmpfs without rename support,
-	// upgrade to fsync + explicit fsync-of-directory.
+	// The temp file must live in s.backupDir so the rename stays within one
+	// filesystem. Durability: the rewritten archive is fsynced before the
+	// rename and s.backupDir after it, both before retention pruning (#1136).
 	tmpPath := backupPath + ".tmp"
 	// #nosec G304 -- tmpPath is derived from operator-supplied backupPath + a constant suffix; not request-derived.
 	zipFile, err := os.Create(tmpPath)
@@ -948,18 +954,9 @@ func (s *BackupService) createBackup(options createBackupOptions) (model.Backup,
 		_ = os.Remove(tmpPath)
 		return model.Backup{}, fmt.Errorf("failed to finalize backup: %w", err)
 	}
-	// Force the OS to flush the archive to durable storage before we
-	// publish it via rename. Without fsync, a crash between close and
-	// rename can leave the published file empty on disk despite the
-	// "atomic" claim. ponytail: no dir-fsync; in practice the rename +
-	// the next open on the published path is enough to surface any
-	// missing data. Upgrade to dir-fsync if a deployment needs
-	// power-loss guarantees.
-	if err := zipFile.Sync(); err != nil {
-		_ = zipFile.Close()
-		_ = os.Remove(tmpPath)
-		return model.Backup{}, fmt.Errorf("failed to flush backup: %w", err)
-	}
+	// No fsync here: patchManifestChecksums rewrites the whole archive, so
+	// only the rewritten file (synced there) and the directory entry (synced
+	// after the rename below) are what gets published (#1136).
 	if err := zipFile.Close(); err != nil {
 		_ = os.Remove(tmpPath)
 		return model.Backup{}, fmt.Errorf("failed to close backup file: %w", err)
@@ -973,6 +970,11 @@ func (s *BackupService) createBackup(options createBackupOptions) (model.Backup,
 	if err := os.Rename(tmpPath, backupPath); err != nil {
 		_ = os.Remove(tmpPath)
 		return model.Backup{}, fmt.Errorf("failed to publish backup: %w", err)
+	}
+	// Make the rename durable before retention can delete an older archive.
+	if err := backupSyncDirHook(s.backupDir); err != nil {
+		_ = os.Remove(backupPath)
+		return model.Backup{}, fmt.Errorf("failed to sync backup directory: %w", err)
 	}
 
 	info, err := os.Stat(backupPath)
@@ -1053,6 +1055,13 @@ func (s *BackupService) pushToProviderIfConfigured(ctx context.Context, backup m
 	}
 }
 
+// Durability seams for the published archive. Tests replace them to observe
+// (or fail) the fsync of the rewritten file and of the backup directory.
+var (
+	backupSyncFileHook = func(f *os.File) error { return f.Sync() }
+	backupSyncDirHook  = syncParentDir
+)
+
 // patchManifestChecksums rewrites the on-disk archive's manifest entry to
 // include the per-entry checksums computed during zip creation. We do this as a
 // second pass over the just-written file because the manifest must be written
@@ -1122,6 +1131,9 @@ func (s *BackupService) patchManifestChecksums(zipPath string, manifest backupMe
 		_ = rc.Close()
 	}
 	if err := zw.Close(); err != nil {
+		return err
+	}
+	if err := backupSyncFileHook(out); err != nil {
 		return err
 	}
 	if err := out.Close(); err != nil {

@@ -280,8 +280,35 @@ func (s *AIService) BuildProviderRequest(req AIFlowRequest) (AIProviderRequest, 
 // TLS private-key passphrase ("passphrase") is part of the set: Node-RED
 // stores it next to the certificate material, so it must never leave the
 // host inside an AI request (issue #877).
-var secretKeyPattern = regexp.MustCompile(`(?i)(password|passwd|passphrase|secret|token|credential|credentials|apikey|api_key|access[_-]?key|refresh[_-]?token|private[_-]?key|authorization|bearer|cookie|session)`)
-var envSecretLinePattern = regexp.MustCompile(`(?im)^([A-Z0-9_]*(?:PASSWORD|PASSWD|PASSPHRASE|SECRET|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY|COOKIE|SESSION)[A-Z0-9_]*\s*=\s*)([^\n\r]+)`)
+const secretKeyWords = `password|passwd|passphrase|secret|token|credential|credentials|apikey|api_key|access[_-]?key|refresh[_-]?token|private[_-]?key|authorization|bearer|cookie|session`
+
+var secretKeyPattern = regexp.MustCompile(`(?i)(` + secretKeyWords + `)`)
+var envSecretLinePattern = regexp.MustCompile(`(?im)^([A-Z0-9_]*(?:PASSWORD|PASSWD|PASSPHRASE|SECRET|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY|COOKIE|SESSION)[A-Z0-9_]*\s*=\s*)([^\n\r]+)`)
+
+// String rules (issue #1133). All of them run, in order, on every string.
+var (
+	// scheme://user:pass@host -> scheme://[REDACTED]@host; the password may hold "@", so the match runs to the last "@" before the path.
+	urlUserinfoPattern = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^\s/@:"'<>]+:[^\s/"'<>]*@`)
+	// ?api_key=v / &token=v: the parameter name matches the key pattern.
+	querySecretPattern = regexp.MustCompile(`(?i)([?&;][A-Za-z0-9_.-]*(?:` + secretKeyWords + `)[A-Za-z0-9_.-]*=)[^&;\s"'\x60#<>]+`)
+	// name = 'v', name: "v" (also JSON-style "name": "v") where name matches the key pattern.
+	// shortcut: quoted values only, escaped quotes handled, template literals with ${} are not; upgrade if flows need it.
+	codeSecretSingle = regexp.MustCompile(`(?i)(["']?[A-Za-z0-9_.$-]*(?:` + secretKeyWords + `)[A-Za-z0-9_.$-]*["']?\s*[:=]\s*)'(?:[^'\\\n]|\\.)*'`)
+	codeSecretDouble = regexp.MustCompile(`(?i)(["']?[A-Za-z0-9_.$-]*(?:` + secretKeyWords + `)[A-Za-z0-9_.$-]*["']?\s*[:=]\s*)"(?:[^"\\\n]|\\.)*"`)
+	bearerPattern    = regexp.MustCompile(`(?i)\b(bearer\s+)[^\s,;'"\x60]+`)
+	// Basic is a common word, so it is only redacted after an Authorization header name on the same line.
+	basicAuthPattern = regexp.MustCompile(`(?i)(authorization[^\n]{0,40}?\bbasic\s+)[^\s,;'"\x60]+`)
+)
+
+func redactString(s string) string {
+	s = urlUserinfoPattern.ReplaceAllString(s, "${1}"+redactedValue+"@")
+	s = querySecretPattern.ReplaceAllString(s, "${1}"+redactedValue)
+	s = codeSecretSingle.ReplaceAllString(s, "${1}'"+redactedValue+"'")
+	s = codeSecretDouble.ReplaceAllString(s, "${1}\""+redactedValue+"\"")
+	s = bearerPattern.ReplaceAllString(s, "${1}"+redactedValue)
+	s = basicAuthPattern.ReplaceAllString(s, "${1}"+redactedValue)
+	return envSecretLinePattern.ReplaceAllString(s, "${1}"+redactedValue)
+}
 
 // RedactSecrets recursively redacts credentials, environment values, and payload samples.
 func RedactSecrets(v interface{}) interface{} {
@@ -313,13 +340,7 @@ func RedactSecrets(v interface{}) interface{} {
 		}
 		return out
 	case string:
-		if strings.Contains(typed, "=") {
-			return envSecretLinePattern.ReplaceAllString(typed, "${1}"+redactedValue)
-		}
-		if strings.Contains(strings.ToLower(typed), "bearer ") {
-			return regexp.MustCompile(`(?i)bearer\s+[^\s,;]+`).ReplaceAllString(typed, "Bearer "+redactedValue)
-		}
-		return typed
+		return redactString(typed)
 	default:
 		return typed
 	}

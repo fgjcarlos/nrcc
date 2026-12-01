@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 )
 
 // Restore swap journal (issue #1024).
@@ -30,6 +32,59 @@ const (
 	restoreJournalKeep = "keep"
 	restoreJournalNew  = "new"
 )
+
+// ErrRestorePending is returned by backup, restore and apply while a failed
+// restore left its journal (a restore-staging-* directory) in the data dir.
+// The data dir may then hold a mix of the old and the new set, so nothing may
+// archive, replace or run on it until RecoverInterruptedRestore rolls it back
+// at the next boot (issue #1128). Use errors.Is to detect it.
+var ErrRestorePending = errors.New("a previous restore did not finish rolling back; restart NRCC to recover the data directory before creating backups, restoring or applying settings")
+
+// checkNoPendingRestore returns ErrRestorePending when dataDir holds a
+// restore-staging-* directory with a journal: a restore began publishing files
+// and neither finished nor rolled back, so dataDir may be a mix of the old and
+// the new set. A staging directory without a journal never touched dataDir.
+// Callers hold the data-dir lock, so a staging directory of a restore that is
+// still running cannot be observed here.
+func checkNoPendingRestore(dataDir string) error {
+	entries, err := os.ReadDir(dataDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("scan data dir for pending restore: %w", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), restoreStagingPrefix) {
+			continue
+		}
+		for _, journal := range []string{restoreJournalName, restoreReplacedDir} {
+			if _, err := os.Stat(filepath.Join(dataDir, entry.Name(), journal)); err == nil {
+				return fmt.Errorf("%w (%s)", ErrRestorePending, entry.Name())
+			}
+		}
+	}
+	return nil
+}
+
+// RestorePending reports ErrRestorePending while a failed restore left its
+// journal in dataDir. Handlers that start or restart Node-RED call it without
+// the data-dir lock, so it can also report a restore that is still running.
+func RestorePending(dataDir string) error { return checkNoPendingRestore(dataDir) }
+
+// acquireIdleDataDirLock takes the data-dir lock and refuses while a failed
+// restore is pending, for the entry points that archive or replace the tree.
+func acquireIdleDataDirLock(dataDir string) (func(), error) {
+	release, err := acquireDataDirLock(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkNoPendingRestore(dataDir); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
+}
 
 // restoreSwapHook, when non-nil, runs after each published file. Tests use it
 // to emulate a process killed in the middle of the rename loop. Production
@@ -188,31 +243,66 @@ func validateRestoreRel(rel string) error {
 	return nil
 }
 
-// RecoverInterruptedRestore rolls back a restore that never finished
-// publishing its staged tree (#1024). It returns the staging directory it
-// rolled back, or "" when no restore was interrupted.
+// RecoverInterruptedRestore rolls back every restore that never finished
+// publishing its staged tree (#1024, #1127). It returns the staging
+// directories it rolled back (comma-separated), or "" when no restore was
+// interrupted.
+//
+// It holds the data-dir lock, so a busy lock (another process restoring,
+// backing up or applying) is an error, not a reason to proceed. Directories are
+// rolled back newest first: an older journal may describe files a newer restore
+// already replaced, so undoing in reverse order is what lands on the
+// pre-restore set. A failure stops the walk (older journals would overwrite
+// state the failed rollback still has to undo) and is returned; the journal
+// stays on disk so the next boot retries. The caller must treat an error as
+// fatal and not start Node-RED on a mixed tree.
 //
 // Call it at boot, before Node-RED starts, next to RecoverInterruptedApply.
 func RecoverInterruptedRestore(dataDir string) (string, error) {
 	if dataDir == "" {
 		return "", nil
 	}
+	release, err := acquireDataDirLock(dataDir)
+	if err != nil {
+		return "", fmt.Errorf("lock data dir for interrupted restore recovery: %w", err)
+	}
+	defer release()
 	entries, err := os.ReadDir(dataDir)
 	if err != nil {
 		return "", fmt.Errorf("scan data dir for interrupted restore: %w", err)
 	}
+	type staging struct {
+		name    string
+		modTime time.Time
+	}
+	var found []staging
 	for _, entry := range entries {
 		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), restoreStagingPrefix) {
 			continue
 		}
-		stagingDir := filepath.Join(dataDir, entry.Name())
-		if err := rollbackRestoreStaging(dataDir, stagingDir); err != nil {
-			// The journal stays so the next boot retries the rollback.
-			return "", fmt.Errorf("roll back interrupted restore %s: %w", entry.Name(), err)
+		info, err := entry.Info()
+		if err != nil {
+			return "", fmt.Errorf("inspect interrupted restore %s: %w", entry.Name(), err)
 		}
-		return stagingDir, nil
+		found = append(found, staging{entry.Name(), info.ModTime()})
 	}
-	return "", nil
+	// shortcut: ordering uses dir mtime, which breaks if the data dir is copied without mtimes or the clock steps back; use a sequence number in the journal if that is seen.
+	sort.Slice(found, func(i, j int) bool {
+		if !found[i].modTime.Equal(found[j].modTime) {
+			return found[i].modTime.After(found[j].modTime)
+		}
+		return found[i].name > found[j].name
+	})
+	var rolledBack []string
+	var errs []error
+	for _, dir := range found {
+		if err := rollbackRestoreStaging(dataDir, filepath.Join(dataDir, dir.name)); err != nil {
+			errs = append(errs, fmt.Errorf("roll back interrupted restore %s: %w", dir.name, err))
+			break
+		}
+		rolledBack = append(rolledBack, dir.name)
+	}
+	return strings.Join(rolledBack, ", "), errors.Join(errs...)
 }
 
 // rollbackRestoreStaging restores the previous set recorded in stagingDir. The
