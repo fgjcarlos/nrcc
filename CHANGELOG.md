@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release workflow (#1137): the install smoke now runs after the image push and before
+  the GitHub release is published, and the `release` job needs it, so a failing smoke
+  leaves no release. The smoke fetches `docs/install.sh` at the released commit
+  instead of `main`. See `docs/release-packaging.md`.
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
