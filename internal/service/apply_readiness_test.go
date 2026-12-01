@@ -65,9 +65,9 @@ func TestProbeAdminReady_HappyPath(t *testing.T) {
 // classification documented in apply_readiness.go.
 func TestProbeAdminReady_StatusMatrix(t *testing.T) {
 	cases := []struct {
-		name        string
-		status      int
-		wantAlive   bool
+		name      string
+		status    int
+		wantAlive bool
 	}{
 		{name: "200IsAlive", status: http.StatusOK, wantAlive: true},
 		{name: "204IsAlive", status: http.StatusNoContent, wantAlive: true},
@@ -77,6 +77,7 @@ func TestProbeAdminReady_StatusMatrix(t *testing.T) {
 		{name: "403IsAlive", status: http.StatusForbidden, wantAlive: true},
 		{name: "503IsNotAlive", status: http.StatusServiceUnavailable, wantAlive: false},
 		{name: "502IsNotAlive", status: http.StatusBadGateway, wantAlive: false},
+		{name: "504IsNotAlive", status: http.StatusGatewayTimeout, wantAlive: false},
 		{name: "500IsNotAlive", status: http.StatusInternalServerError, wantAlive: false},
 		{name: "404IsNotAlive", status: http.StatusNotFound, wantAlive: false},
 	}
@@ -87,8 +88,12 @@ func TestProbeAdminReady_StatusMatrix(t *testing.T) {
 				w.WriteHeader(tc.status)
 			}))
 			defer srv.Close()
-			probe := &fakeReadinessProbe{responses: []probeResponse{{status: tc.status}}}
-			err := probeAdminReady(context.Background(), srv.URL, withReadinessProbe(probe))
+			// Not-alive statuses are retried until the deadline (issue #1134),
+			// so keep it short.
+			err := probeAdminReady(context.Background(), srv.URL,
+				withReadinessDeadline(200*time.Millisecond),
+				withReadinessBackoff(10*time.Millisecond),
+			)
 			if tc.wantAlive {
 				if err != nil {
 					t.Errorf("alive status %d returned err = %v, want nil", tc.status, err)
@@ -101,7 +106,95 @@ func TestProbeAdminReady_StatusMatrix(t *testing.T) {
 			if !errors.Is(err, ErrReadinessNotReady) {
 				t.Errorf("err = %v, want ErrReadinessNotReady", err)
 			}
+			if want := fmt.Sprintf("status %d", tc.status); !strings.Contains(err.Error(), want) {
+				t.Errorf("err = %v, want the last status (%q)", err, want)
+			}
 		})
+	}
+}
+
+// TestProbeAdminReady_RetriesNotAliveStatusUntilAlive is the issue #1134
+// case: Node-RED (or a proxy) answers 502/503/504 while starting and the
+// probe must keep retrying instead of failing on the first answer.
+func TestProbeAdminReady_RetriesNotAliveStatusUntilAlive(t *testing.T) {
+	for _, status := range []int{http.StatusServiceUnavailable, http.StatusBadGateway, http.StatusGatewayTimeout} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			var calls int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if atomic.AddInt32(&calls, 1) <= 2 {
+					w.WriteHeader(status)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer srv.Close()
+			if err := probeAdminReady(context.Background(), srv.URL,
+				withReadinessDeadline(5*time.Second),
+				withReadinessBackoff(10*time.Millisecond),
+			); err != nil {
+				t.Fatalf("probeAdminReady: %v", err)
+			}
+			if got := atomic.LoadInt32(&calls); got != 3 {
+				t.Errorf("server calls = %d, want 3 (2 x %d + 1 success)", got, status)
+			}
+		})
+	}
+}
+
+// TestProbeAdminReady_NotAliveStatusFailsAtDeadlineNotBefore asserts an
+// always-503 server fails the probe only once the deadline passes.
+func TestProbeAdminReady_NotAliveStatusFailsAtDeadlineNotBefore(t *testing.T) {
+	const deadline = 300 * time.Millisecond
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	start := time.Now()
+	err := probeAdminReady(context.Background(), srv.URL,
+		withReadinessDeadline(deadline),
+		withReadinessBackoff(10*time.Millisecond),
+	)
+	elapsed := time.Since(start)
+	if !errors.Is(err, ErrReadinessNotReady) {
+		t.Fatalf("err = %v, want ErrReadinessNotReady", err)
+	}
+	if !strings.Contains(err.Error(), "status 503") {
+		t.Errorf("err = %v, want the last status 503", err)
+	}
+	if elapsed < deadline {
+		t.Errorf("probe gave up after %v, before the %v deadline", elapsed, deadline)
+	}
+	if elapsed > deadline+500*time.Millisecond {
+		t.Errorf("probe gave up after %v, well past the %v deadline", elapsed, deadline)
+	}
+}
+
+// TestProbeAdminReady_CancellationDuringNotAliveRetries asserts the caller's
+// context still ends the probe promptly while the server keeps answering 503.
+func TestProbeAdminReady_CancellationDuringNotAliveRetries(t *testing.T) {
+	var calls int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for atomic.LoadInt32(&calls) < 1 {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+	}()
+	start := time.Now()
+	err := probeAdminReady(ctx, srv.URL,
+		withReadinessDeadline(10*time.Second),
+		withReadinessBackoff(10*time.Millisecond),
+	)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("probe took %v to notice cancellation", elapsed)
 	}
 }
 

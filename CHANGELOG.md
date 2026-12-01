@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Apply readiness probe keeps retrying when Node-RED or a proxy answers 502, 503 or
+  504 until the readiness deadline, instead of failing on the first such answer and
+  rolling back a healthy settings change (#1134).
 - **Security:** AI request redaction now covers credentials inside string
   values (#1133): URL userinfo (`mqtt://user:pw@host`), secret query parameters
   (`?api_key=`), quoted secrets in function node code, `Basic` and `Bearer`
