@@ -60,6 +60,8 @@
 - **Security — frontend dependencies:** raised the `undici` and
   `brace-expansion` override floors to address four HIGH advisories.
   The separate HIGH advisory affecting `braces` remains unresolved.
+- **Security — frontend dependencies:** raised the `minimatch` override to
+  `>=11.0.7` for GHSA-cf2h-pxjq-68xw (dev tooling only, reached through eslint).
 - Derive update capability from the managed Node-RED runtime, fail closed for
   unknown versions and unsupported installations, and explain image redeploys
   without suggesting npm as a whole-product upgrade.
