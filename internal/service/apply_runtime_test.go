@@ -202,6 +202,48 @@ func TestRuntimeApplyRestartsAndEmitsSuccessOnceAfterReady(t *testing.T) {
 	}
 }
 
+func TestRuntimeApplyInvokesOptionalRollbackHookBeforeRecoveryRestart(t *testing.T) {
+	f := newApplyCoordinatorFixture(t)
+	order := []string{}
+	adapter := &rollbackHookOrderAdapter{fakeAdapter: &fakeAdapter{name: "runtime"}, order: &order}
+	coordinator := NewRuntimeApplyCoordinator(f.apply, func(ApplyRequest) (ApplyAdapter, error) { return adapter, nil })
+	request := ApplyRequest{
+		Path: f.settingsPath, Content: strings.Replace(validSettingsJS(t), "uiPort: 1880", "uiPort: 4599", 1),
+		Expected: f.liveRevision(t), BackupDir: filepath.Join(f.dir, "backups"),
+		rollbackStateHook: func(context.Context) error {
+			content, err := os.ReadFile(f.settingsPath)
+			if err != nil {
+				return err
+			}
+			if string(content) != validSettingsJS(t) {
+				return errors.New("rollback hook ran before settings restore")
+			}
+			order = append(order, "restore-state")
+			return nil
+		},
+	}
+	if _, err := coordinator.Apply(context.Background(), request); err == nil {
+		t.Fatal("candidate restart failure was not returned")
+	}
+	if strings.Join(order, ",") != "restore-state,restart" {
+		t.Fatalf("rollback sequence = %v; want restore-state before recovery restart", order)
+	}
+}
+
+type rollbackHookOrderAdapter struct {
+	*fakeAdapter
+	order *[]string
+}
+
+func (a *rollbackHookOrderAdapter) Restart(ctx context.Context) error {
+	if a.restartCalls == 0 {
+		a.restartCalls++
+		return errors.New("candidate restart failed")
+	}
+	*a.order = append(*a.order, "restart")
+	return nil
+}
+
 func TestRuntimeApplyFailureRestoresAndSurfacesRecoveryFailure(t *testing.T) {
 	f := newApplyCoordinatorFixture(t)
 	adapter := &firstRestartFailure{fakeAdapter: &fakeAdapter{name: "runtime"}}

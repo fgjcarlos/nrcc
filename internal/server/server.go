@@ -237,6 +237,10 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 		pm := server.processManager
 		return pm.Status().Status == "running"
 	}))
+	localLibrarySvc := service.NewLocalLibraryService(dataDir, configSvc, applyCoordinator, func() bool {
+		return server != nil && server.processManager != nil && server.processManager.Status().Status == "running"
+	})
+	localLibraryHandler := handler.NewLocalLibraryHandler(localLibrarySvc)
 	dashboardHandler.SetAccessService(service.NewDashboardAccessService(service.NewDashboardService(dataDir), configSvc, applyCoordinator))
 	configHandler.SetApplyCoordinator(applyCoordinator)
 	settingsHandler.SetApplyCoordinator(applyCoordinator)
@@ -478,6 +482,9 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 
 		r.Route("/api/libraries", func(r chi.Router) {
 			r.Get("/", libraryHandler.GetLibraries)
+			r.With(middleware.RequireAdmin).Get("/local", localLibraryHandler.List)
+			r.With(middleware.RateLimitIP(30, time.Hour), middleware.RequireAdmin).Put("/local/{alias}", localLibraryHandler.Register)
+			r.With(middleware.RequireAdmin).Delete("/local/{alias}", localLibraryHandler.Remove)
 			// npm install shells out and is slow — tightest cap on the router.
 			r.With(middleware.RateLimitIP(5, time.Hour), middleware.RequireAdmin).Post("/install", libraryHandler.PostInstall)
 			r.With(middleware.RateLimitIP(60, time.Hour)).Post("/search", libraryHandler.PostSearch)

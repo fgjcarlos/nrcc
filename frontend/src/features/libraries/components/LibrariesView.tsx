@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/shared/components/feedback';
 import { Button, Input, Table } from '@/shared/components/ui';
 import { useLibrariesData } from '@/features/libraries/hooks/useLibrariesData';
 import { useLibrariesActions } from '@/features/libraries/hooks/useLibrariesActions';
+import { LocalLibrariesSection } from '@/features/libraries/components/LocalLibrariesSection';
 import { useT } from '@/i18n';
 
 const INSTALLED_PAGE_SIZE = 5;
@@ -303,6 +304,8 @@ export function LibrariesView() {
             />
           )}
         </section>
+
+        <LocalLibrariesSection />
       </div>
 
       <ConfirmationDialog
