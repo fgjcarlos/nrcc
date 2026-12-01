@@ -22,7 +22,7 @@ async function ensureAdmin(): Promise<void> {
   await expect(status).toBeOK()
   const payload = await status.json() as { data?: { initialized?: boolean } }
   if (payload.data?.initialized === false) {
-    expect(/^[0-9a-f]{64}$/.test(setupToken), 'Set E2E_SETUP_TOKEN from the stack startup log before first-run e2e setup').toBe(true)
+    expect(/^[0-9a-f]{64}$/.test(setupToken), 'Set E2E_SETUP_TOKEN from the setup token file (docker compose exec -u node-red nrcc cat /data/.nrcc-setup-token) before first-run e2e setup').toBe(true)
     const setup = await nrcc.post('/api/auth/setup', {
       headers: { 'X-Setup-Reset-Token': setupToken },
       data: { username, password },

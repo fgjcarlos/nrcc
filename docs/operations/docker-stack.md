@@ -28,7 +28,9 @@ Once the stack is up:
 - Node-RED editor: <http://localhost:1880>
 
 On first boot, create the initial administrator with the one-time setup
-token from `docker compose logs nrcc`. The setup request requires
+token from the token file: run
+`docker compose exec -u node-red nrcc cat /data/.nrcc-setup-token` and copy the `token`
+value (the startup log shows only the file path). The setup request requires
 `X-Setup-Reset-Token`; successful setup consumes the token. Keep it private
 and follow [setup recovery](../setup-recovery.md) only for deliberate
 host-side recovery. If this is a pre-fix install that is already configured,

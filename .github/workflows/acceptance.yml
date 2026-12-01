@@ -90,9 +90,9 @@ jobs:
           E2E_NODE_RED_URL: http://127.0.0.1:1880
         run: |
           set -Eeuo pipefail
-          setup_token=$(docker compose -f ../docker-compose.yml logs --no-color nrcc | sed -nE 's/.*auth setup token: ([0-9a-f]{64}).*/\1/p' | tail -n 1)
+          setup_token=$(docker compose -f ../docker-compose.yml exec -T -u node-red nrcc cat /data/.nrcc-setup-token | sed -nE 's/.*"token":"([0-9a-f]{64})".*/\1/p' | tail -n 1)
           if [[ ! "$setup_token" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "Could not read the first-run setup token from the default stack logs" >&2
+            echo "Could not read the first-run setup token file in the default stack container" >&2
             exit 1
           fi
           echo "::add-mask::$setup_token"
@@ -135,9 +135,9 @@ jobs:
           E2E_NODE_RED_URL: http://127.0.0.1:31880
         run: |
           set -Eeuo pipefail
-          setup_token=$(docker compose -p nrcc-flowfuse-e2e -f ../docker-compose.e2e.yml logs --no-color nrcc | sed -nE 's/.*auth setup token: ([0-9a-f]{64}).*/\1/p' | tail -n 1)
+          setup_token=$(docker compose -p nrcc-flowfuse-e2e -f ../docker-compose.e2e.yml exec -T -u node-red nrcc cat /data/.nrcc-setup-token | sed -nE 's/.*"token":"([0-9a-f]{64})".*/\1/p' | tail -n 1)
           if [[ ! "$setup_token" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "Could not read the first-run setup token from the FlowFuse stack logs" >&2
+            echo "Could not read the first-run setup token file in the FlowFuse stack container" >&2
             exit 1
           fi
           echo "::add-mask::$setup_token"

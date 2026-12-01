@@ -62,7 +62,7 @@ func TestNewServerWithConfig_MiddlewareComposition(t *testing.T) {
 	}
 }
 
-func TestNewServerWithConfig_LogsSetupTokenOnlyOnFreshBoot(t *testing.T) {
+func TestNewServerWithConfig_LogsSetupTokenPathOnlyOnFreshBoot(t *testing.T) {
 	originalOutput := log.Writer()
 	var logs bytes.Buffer
 	log.SetOutput(&logs)
@@ -78,8 +78,15 @@ func TestNewServerWithConfig_LogsSetupTokenOnlyOnFreshBoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := logs.String(); strings.Count(got, "auth setup token: ") != 1 || !strings.Contains(got, "auth setup token: "+token.Raw) {
-		t.Fatalf("fresh startup log=%q", got)
+	tokenPath := filepath.Join(dir, setupstate.SetupTokenFileName)
+	if got := logs.String(); strings.Count(got, "auth setup token file: ") != 1 || !strings.Contains(got, tokenPath) {
+		t.Fatalf("fresh startup log must name the token file %q: %q", tokenPath, got)
+	}
+	if !strings.Contains(logs.String(), "docker compose exec -u node-red nrcc cat "+tokenPath) {
+		t.Fatalf("fresh startup log must show the read command: %q", logs.String())
+	}
+	if strings.Contains(logs.String(), token.Raw) {
+		t.Fatal("fresh startup log leaked the raw setup token")
 	}
 
 	logs.Reset()
@@ -89,7 +96,7 @@ func TestNewServerWithConfig_LogsSetupTokenOnlyOnFreshBoot(t *testing.T) {
 	}
 	srv = NewServerWithConfig(authSvc, Config{DataDir: dir, CORS: middleware.CORSConfig{}, HTTPLogger: discardHTTPLogger()})
 	srv.Shutdown()
-	if strings.Contains(logs.String(), "auth setup token: ") {
+	if strings.Contains(logs.String(), "auth setup token file: ") {
 		t.Fatalf("configured startup logged a setup token: %s", logs.String())
 	}
 
@@ -103,7 +110,7 @@ func TestNewServerWithConfig_LogsSetupTokenOnlyOnFreshBoot(t *testing.T) {
 		store.NewJSONStore[model.RefreshSessions](filepath.Join(brokenDir, "sessions.json")))
 	srv = NewServerWithConfig(brokenAuthSvc, Config{DataDir: brokenDir, CORS: middleware.CORSConfig{}, HTTPLogger: discardHTTPLogger()})
 	srv.Shutdown()
-	if strings.Contains(logs.String(), "auth setup token: ") {
+	if strings.Contains(logs.String(), "auth setup token file: ") {
 		t.Fatalf("unreadable user state logged a setup token: %s", logs.String())
 	}
 	if _, err := os.Stat(filepath.Join(brokenDir, setupstate.SetupTokenFileName)); !os.IsNotExist(err) {

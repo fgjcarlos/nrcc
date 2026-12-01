@@ -68,7 +68,7 @@ describe('SetupView', () => {
     await user.type(screen.getByLabelText(/confirm password/i), 'super-secret')
     await user.click(screen.getByRole('button', { name: /create account and continue/i }))
 
-    expect(await screen.findByText('Enter the setup token from the NRCC startup log.')).toBeInTheDocument()
+    expect(await screen.findByText('Enter the setup token from the NRCC setup token file.')).toBeInTheDocument()
     expect(mockAuthService.setup).not.toHaveBeenCalled()
   })
 
@@ -186,7 +186,7 @@ describe('SetupView copy, states and controls', () => {
   })
 
   it.each([
-    ['invalid setup token', { response: { status: 401, data: {} } }, 'The setup token is missing or invalid. Check the NRCC startup log and try again.'],
+    ['invalid setup token', { response: { status: 401, data: {} } }, 'The setup token is missing or invalid. Check the NRCC setup token file and try again.'],
     ['weak password', { response: { status: 400, data: { error: { code: 'WEAK_PASSWORD', message: 'password is too common' } } } }, 'The server refused this password: it is too common or longer than 72 characters. Choose another one.'],
     ['rate limit', { response: { status: 429, data: {} } }, 'Too many setup attempts. Wait a few minutes, then try again.'],
     ['network failure', new Error('Network Error'), 'Cannot reach the NRCC server. Check that it is running, then try again.'],
