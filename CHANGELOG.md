@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release workflow (#1137): the install smoke now runs after the image push and before
+  the GitHub release is published, and the `release` job needs it, so a failing smoke
+  leaves no release. The smoke fetches `docs/install.sh` at the released commit
+  instead of `main`. See `docs/release-packaging.md`.
 - Backups are now durable before retention runs (#1136): the rewritten archive is fsynced before the rename and the
   backup directory after it, and a failed sync fails the backup
   without pruning older archives. See `docs/operations/backups.md`.

@@ -320,11 +320,42 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ── Publish the GitHub release once binaries and image succeeded ────────
-  # Runs last so a failing image job leaves no GitHub release behind (#1007).
+  # ── Pre-release smoke test of the documented install command ──────────────
+  # Hard gate (#1008, #1137). Runs after the image is pushed and before the
+  # release is published, so a failure leaves no GitHub release. The installer
+  # comes from the commit being released, not `main`. Runs the README command
+  # on a runner with no registry login, so it also proves the image is
+  # anonymously pullable. Then exercises the documented upgrade commands.
+  smoke-install-url:
+    name: Install URL smoke
+    runs-on: ubuntu-latest
+    needs: [version, image]
+    if: needs.version.outputs.publish == 'true'
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      INSTALL_DIR: /tmp/nrcc-install-smoke
+    steps:
+      - name: Install the release with the documented command
+        run: |
+          set -Eeuo pipefail
+          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/docs/install.sh" |
+            NRCC_REPO="$GITHUB_REPOSITORY" sh -s -- "$RELEASE_TAG"
+
+      - name: Run the documented upgrade commands
+        run: |
+          set -Eeuo pipefail
+          cd "$INSTALL_DIR"
+          docker compose pull
+          docker compose up -d --no-build --wait --wait-timeout 180
+
+  # ── Publish the GitHub release once binaries, image and install smoke passed
+  # Runs last so a failing image or install smoke leaves no GitHub release
+  # behind (#1007, #1137).
   release:
     name: Publish GitHub release
-    needs: [version, package, image]
+    needs: [version, package, image, smoke-install-url]
     if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -345,31 +376,3 @@ jobs:
           # A prerelease is marked as such and never becomes `latest`.
           prerelease: ${{ needs.version.outputs.prerelease }}
           make_latest: ${{ needs.version.outputs.make_latest }}
-
-  # ── Post-release smoke test of the documented install command ─────────────
-  # Hard gate (#1008). Runs the public README command against the release just
-  # published, on a runner with no registry login, so it also proves the image
-  # is anonymously pullable. Then exercises the documented upgrade commands.
-  smoke-install-url:
-    name: Install URL smoke
-    runs-on: ubuntu-latest
-    needs: [version, release]
-    if: needs.version.outputs.publish == 'true'
-    permissions:
-      contents: read
-    env:
-      RELEASE_TAG: ${{ github.ref_name }}
-      INSTALL_DIR: /tmp/nrcc-install-smoke
-    steps:
-      - name: Install the release with the documented command
-        run: |
-          set -Eeuo pipefail
-          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/docs/install.sh" |
-            NRCC_REPO="$GITHUB_REPOSITORY" sh -s -- "$RELEASE_TAG"
-
-      - name: Run the documented upgrade commands
-        run: |
-          set -Eeuo pipefail
-          cd "$INSTALL_DIR"
-          docker compose pull
-          docker compose up -d --no-build --wait --wait-timeout 180
