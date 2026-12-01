@@ -90,6 +90,70 @@ func (f *applyCoordinatorFixture) liveRevision(t *testing.T) model.SourceRevisio
 	return doc.Revision
 }
 
+// TestApplyCoordinatorTransactionKeepsDataDirLockAcrossCallback verifies a
+// library lifecycle callback shares the coordinator's single lock and can
+// roll back after the standard apply reports restart/readiness failure.
+func TestApplyCoordinatorTransactionKeepsDataDirLockAcrossCallback(t *testing.T) {
+	f := newApplyCoordinatorFixture(t)
+	adapter := &fakeAdapter{name: "runtime", readyErr: ErrReadinessNotReady}
+	coordinator := NewRuntimeApplyCoordinator(f.apply, func(ApplyRequest) (ApplyAdapter, error) { return adapter, nil })
+	live := f.liveRevision(t)
+	candidate := strings.Replace(validSettingsJS(t), "uiPort: 1880", "uiPort: 7777", 1)
+	callbackCalled := false
+	rolledBack := false
+	_, err := coordinator.ApplyWithTransaction(context.Background(), ApplyRequest{
+		Path: f.settingsPath, Content: candidate, Expected: live,
+		BackupDir: filepath.Join(f.dir, "backups", "settings"),
+	}, func(apply func(ApplyRequest) (ApplyResult, error)) (ApplyResult, error) {
+		callbackCalled = true
+		if _, lockErr := acquireDataDirLock(f.dir); !errors.Is(lockErr, ErrDataDirBusy) {
+			t.Fatalf("callback did not hold data-dir lock: %v", lockErr)
+		}
+		result, applyErr := apply(ApplyRequest{Path: f.settingsPath, Content: candidate, Expected: live, BackupDir: filepath.Join(f.dir, "backups", "settings")})
+		if applyErr != nil {
+			rolledBack = true
+		}
+		return result, applyErr
+	})
+	if !callbackCalled || !rolledBack || !errors.Is(err, ErrReadinessNotReady) {
+		t.Fatalf("callback=%t rolledBack=%t err=%v, want callback, rollback, readiness error", callbackCalled, rolledBack, err)
+	}
+	if readFile(t, f.settingsPath) != validSettingsJS(t) {
+		t.Fatal("settings.js was not restored after readiness failure")
+	}
+	events := f.recorder.snapshot()
+	if len(events) == 0 || events[len(events)-1].Action != "apply.failure" || events[len(events)-1].MetaCopy["apply_stage"] != string(ApplyStageReady) {
+		t.Fatalf("failure audit = %+v, want apply.failure at ready", events)
+	}
+	release, lockErr := acquireDataDirLock(f.dir)
+	if lockErr != nil {
+		t.Fatalf("data-dir lock remained held after transaction: %v", lockErr)
+	}
+	release()
+}
+
+func TestApplyCoordinatorTransactionCannotChangeRevisionPrecondition(t *testing.T) {
+	f := newApplyCoordinatorFixture(t)
+	live := f.liveRevision(t)
+	request := ApplyRequest{Path: f.settingsPath, Content: strings.Replace(validSettingsJS(t), "uiPort: 1880", "uiPort: 9999", 1), Expected: live}
+	request.BackupDir = filepath.Join(f.dir, "backups", "settings")
+	candidate := request
+	candidate.Expected.Fingerprint = strings.Repeat("0", 64)
+	_, err := f.coordinator.ApplyWithTransaction(context.Background(), request, func(apply func(ApplyRequest) (ApplyResult, error)) (ApplyResult, error) {
+		return apply(candidate)
+	})
+	if err == nil || !strings.Contains(err.Error(), "cannot change settings path or revision precondition") {
+		t.Fatalf("transaction changed revision precondition: %v", err)
+	}
+	if readFile(t, f.settingsPath) != validSettingsJS(t) {
+		t.Fatal("rejected transaction changed settings.js")
+	}
+	events := f.recorder.snapshot()
+	if len(events) == 0 || events[len(events)-1].Action != "apply.failure" || events[len(events)-1].FailureStage != "validate" {
+		t.Fatalf("rejected transaction audit = %+v, want apply.failure at validate", events)
+	}
+}
+
 // TestApplyCoordinator_HappyPath runs an apply through the
 // coordinator and asserts the typed ApplyResult + audit
 // failure_stage=ok envelope.

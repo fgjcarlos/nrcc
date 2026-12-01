@@ -94,7 +94,12 @@ func (c *ApplyCoordinator) applyRuntime(ctx context.Context, req ApplyRequest) (
 				// runtime stages ran. The rollback restores the source, so
 				// the mirror has to go back with it (issue #880).
 				if result.Mirror != nil {
-					return c.apply.configSvc.RestoreMirror(*result.Mirror)
+					if err := c.apply.configSvc.RestoreMirror(*result.Mirror); err != nil {
+						return err
+					}
+				}
+				if req.rollbackStateHook != nil {
+					return req.rollbackStateHook(recoveryCtx)
 				}
 				return nil
 			},
