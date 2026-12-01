@@ -140,6 +140,13 @@ private or loopback `http` address only when `allowPrivateHTTP` is enabled in
 the same settings; hostnames such as `localhost` are rejected because they can
 resolve outside the private ranges.
 
+Before a flow or prompt is sent to an AI provider, NRCC redacts credentials in
+JSON keys and inside string values: URL userinfo (`scheme://user:pass@host`),
+secret query parameters (`?api_key=`, `&token=`), quoted assignments and
+properties in function code (`name = 'v'`, `name: "v"`), `Bearer` tokens,
+`Authorization: Basic` credentials and `APIKEY=`-style environment lines
+(#1133). Other text is left unchanged.
+
 ### Restic bootstrap and persisted configuration
 
 Configure supported repository types in **Backups > Off-host (Restic)**. NRCC

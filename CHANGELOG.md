@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Security:** AI request redaction now covers credentials inside string
+  values (#1133): URL userinfo (`mqtt://user:pw@host`), secret query parameters
+  (`?api_key=`), quoted secrets in function node code, `Basic` and `Bearer`
+  tokens in any string, and `APIKEY=` environment lines.
+  Ordinary text is sent unchanged.
 - Audit events from signed-in requests now record who acted (#1132): backup
   create, delete, restore and download, environment variable changes, file
   upload and delete, and the update apply were written with an empty `actor`.
