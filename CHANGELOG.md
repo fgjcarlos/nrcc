@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Audit events from signed-in requests now record who acted (#1132): backup
+  create, delete, restore and download, environment variable changes, file
+  upload and delete, and the update apply were written with an empty `actor`.
+  The audit log now fills it from the caller's session; unauthenticated events
+  (login failures, setup) are unchanged.
 - Fixed a lost update on the legacy `settings.js` save path (#1135): the revision
   check and the write now run under the data-dir lock, so a concurrent save or a
   library-install fallback gets a busy or revision-mismatch error instead of

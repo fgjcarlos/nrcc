@@ -159,6 +159,13 @@ func (s *Service) Log(r *http.Request, actor, action, target, result string, met
 	// NRCC_TRUSTED_PROXIES. Untrusted peers cannot spoof XFF.
 	ip := middleware.ExtractIP(r)
 
+	// Handlers that pass no actor still get the authenticated caller recorded.
+	if actor == "" {
+		if claims := middleware.ClaimsFromContext(r); claims != nil {
+			actor = claims.Username
+		}
+	}
+
 	event := Event{
 		Timestamp: s.deps.now().UTC().Format(time.RFC3339),
 		Actor:     actor,
