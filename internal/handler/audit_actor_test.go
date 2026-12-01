@@ -50,7 +50,7 @@ func TestDeleteBackup_AuditRecordsActor(t *testing.T) {
 	}
 	_ = auditSvc.Close()
 
-	data, err := os.ReadFile(filepath.Join(auditDir, "audit", "audit.jsonl"))
+	data, err := os.ReadFile(filepath.Join(auditDir, "audit", "audit.jsonl")) //nolint:gosec // G304: path is under a t.TempDir() created by this test.
 	if err != nil {
 		t.Fatalf("read audit log: %v", err)
 	}
