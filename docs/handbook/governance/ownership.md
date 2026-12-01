@@ -122,6 +122,9 @@ state transition. The audit log:
 - Is append-only (`/data/audit.jsonl`).
 - Is owned by the control-plane owner.
 - Is exported as JSON lines.
+- Records the authenticated username in `actor` for every event from a
+  signed-in request; events from unauthenticated requests (login
+  failures, setup) carry the attempted username or an empty `actor`.
 - Is the source of truth for incident response (every postmortem
   cites audit event IDs).
 - Is rotated by the periodic snapshot loop. The rotation policy

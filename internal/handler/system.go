@@ -24,6 +24,7 @@ type SystemHandler struct {
 	processManager *service.ProcessManager
 	startedAt      time.Time
 	edgeMode       bool
+	dataDir        string
 
 	// Optional dependencies for GetSecurityPosture (issue #676 item 2).
 	// Each may be nil during early bootstrap — the posture handler
@@ -52,6 +53,10 @@ func (h *SystemHandler) SetMetricsBuffer(buf *service.MetricsBuffer) {
 func (h *SystemHandler) SetProcessManager(pm *service.ProcessManager) {
 	h.processManager = pm
 }
+
+// SetDataDir lets the runtime start/restart routes refuse while a failed
+// restore rollback is pending in dir (#1128).
+func (h *SystemHandler) SetDataDir(dir string) { h.dataDir = dir }
 
 // SetEnvService wires the EnvService so GetSecurityPosture can report
 // whether NRCC_ENCRYPTION_KEY is configured.
@@ -448,6 +453,10 @@ func (h *SystemHandler) RestartNodeRed(w http.ResponseWriter, r *http.Request) {
 		model.RespondError(w, http.StatusServiceUnavailable, "PROCESS_MANAGER_UNAVAILABLE", "Node-RED management is not available in this deployment")
 		return
 	}
+	if err := service.RestorePending(h.dataDir); err != nil {
+		model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
+		return
+	}
 	if err := h.processManager.Restart(context.WithoutCancel(r.Context())); err != nil {
 		model.RespondError(w, http.StatusInternalServerError, "RESTART_FAILED", err.Error())
 		return
@@ -459,6 +468,10 @@ func (h *SystemHandler) RestartNodeRed(w http.ResponseWriter, r *http.Request) {
 func (h *SystemHandler) StartNodeRed(w http.ResponseWriter, r *http.Request) {
 	if h.processManager == nil {
 		model.RespondError(w, http.StatusServiceUnavailable, "PROCESS_MANAGER_UNAVAILABLE", "Node-RED management is not available in this deployment")
+		return
+	}
+	if err := service.RestorePending(h.dataDir); err != nil {
+		model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
 		return
 	}
 	if err := h.processManager.Start(); err != nil {

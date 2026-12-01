@@ -150,11 +150,14 @@ func (c *ApplyCoordinator) ApplyWithTransaction(ctx context.Context, req ApplyRe
 	// a scheduled backup and an apply can never overlap. A held lock
 	// surfaces as the existing ErrApplyInFlight 409 contract.
 	if c.apply.configSvc != nil {
-		release, lockErr := acquireDataDirLock(c.apply.configSvc.dataDir)
+		release, lockErr := acquireIdleDataDirLock(c.apply.configSvc.dataDir)
 		if lockErr != nil {
 			c.emitFailure(req, "start", lockErr)
 			if errors.Is(lockErr, ErrDataDirBusy) {
 				return ApplyResult{}, ErrApplyInFlight
+			}
+			if errors.Is(lockErr, ErrRestorePending) {
+				return ApplyResult{}, lockErr
 			}
 			return ApplyResult{}, &ApplyError{Stage: ApplyStageValidate, Cause: lockErr, Path: req.Path, Request: req}
 		}

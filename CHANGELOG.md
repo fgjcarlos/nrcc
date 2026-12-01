@@ -5,6 +5,38 @@
 - Backups are now durable before retention runs (#1136): the rewritten archive is fsynced before the rename and the
   backup directory after it, and a failed sync fails the backup
   without pruning older archives. See `docs/operations/backups.md`.
+- Apply readiness probe keeps retrying when Node-RED or a proxy answers 502, 503 or
+  504 until the readiness deadline, instead of failing on the first such answer and
+  rolling back a healthy settings change (#1134).
+- **Security:** AI request redaction now covers credentials inside string
+  values (#1133): URL userinfo (`mqtt://user:pw@host`), secret query parameters
+  (`?api_key=`), quoted secrets in function node code, `Basic` and `Bearer`
+  tokens in any string, and `APIKEY=` environment lines.
+  Ordinary text is sent unchanged.
+- Audit events from signed-in requests now record who acted (#1132): backup
+  create, delete, restore and download, environment variable changes, file
+  upload and delete, and the update apply were written with an empty `actor`.
+  The audit log now fills it from the caller's session; unauthenticated events
+  (login failures, setup) are unchanged.
+- Fixed a lost update on the legacy `settings.js` save path (#1135): the revision
+  check and the write now run under the data-dir lock, so a concurrent save or a
+  library-install fallback gets a busy or revision-mismatch error instead of
+  silently overwriting the other change.
+- **Behavior change:** boot now stops, before Node-RED starts, when an
+  interrupted backup restore cannot be rolled back (`Cannot start: interrupted
+  restore could not be rolled back: ...`), instead of logging and running on a
+  data directory that mixes the old and new backup set. Recovery now rolls back
+  every `restore-staging-*` directory (newest first), takes the data-dir lock
+  and treats a busy lock as an error; the journals stay for the next boot. See
+  `docs/handbook/operator/troubleshooting.md` (#1127).
+- **Security — breaking change for API clients (#1126):** the deprecated
+  `?password=` query parameter on `GET /api/backups/{id}/download` is now
+  rejected with 400 `PASSWORD_QUERY_UNSUPPORTED` (no archive is streamed);
+  send the passphrase in the `X-Backup-Password` header instead.
+- **Security:** role changes now take effect immediately. The access-token check
+  uses the role stored for the user instead of the role signed into the token, so
+  a demoted administrator loses admin rights on the next request instead of
+  keeping them for up to 15 minutes (a promotion applies the same way) (#1124).
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
@@ -55,6 +87,8 @@
 - **Security — frontend dependencies:** raised the `undici` and
   `brace-expansion` override floors to address four HIGH advisories.
   The separate HIGH advisory affecting `braces` remains unresolved.
+- **Security — frontend dependencies:** raised the `minimatch` override to
+  `>=11.0.7` for GHSA-cf2h-pxjq-68xw (dev tooling only, reached through eslint).
 - Derive update capability from the managed Node-RED runtime, fail closed for
   unknown versions and unsupported installations, and explain image redeploys
   without suggesting npm as a whole-product upgrade.
@@ -82,3 +116,11 @@
   browser history). Pass it in the `X-Backup-Password` request header
   instead. The query-parameter form is still accepted for one release
   cycle and emits a deprecation warning in the server log.
+- **Fix — failed restore rollback (#1128):** while a failed restore left its
+  `restore-staging-*` journal in the data directory, NRCC now refuses to create
+  backups (manual and scheduled), restore, or apply settings with
+  `409 RESTORE_PENDING`, and no longer restarts Node-RED on the mixed tree.
+  Provider-snapshot restore, environment apply, local library changes, flow
+  reverts and the runtime Start/Restart controls refuse the same way.
+  Restart NRCC to let boot recovery roll the restore back.
+  instead. The query-parameter form is rejected with 400 (#1126).

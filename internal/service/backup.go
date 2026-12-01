@@ -431,7 +431,7 @@ func (s *BackupService) ListPaginated(opts model.PaginationOpts) (model.Paginate
 
 // Create creates a new backup using the default manual type.
 func (s *BackupService) Create(name string) (model.Backup, error) {
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return model.Backup{}, err
 	}
@@ -443,7 +443,7 @@ func (s *BackupService) Create(name string) (model.Backup, error) {
 // data-dir lock, so a scheduled backup cannot run during a restore or apply
 // (issue #1024).
 func (s *BackupService) CreateTyped(backupType model.BackupType, name string) (model.Backup, error) {
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return model.Backup{}, err
 	}
@@ -640,7 +640,7 @@ func (s *BackupService) SaveConfig(cfg model.BackupConfig) (model.BackupConfig, 
 // not by the full archive size — closing HIGH-006 (memory DoS) and
 // HIGH-008 (fail-fast on checksum mismatch) at the same time.
 func (s *BackupService) Restore(id string) error {
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return err
 	}
@@ -690,7 +690,7 @@ func (s *BackupService) restore(id string) (backupMetadata, error) {
 		// Undo the partial swap now; if even that fails, the journal stays
 		// and RecoverInterruptedRestore finishes the rollback at next boot.
 		if rollbackErr := rollbackRestoreStaging(s.dataDir, stagingDir); rollbackErr != nil {
-			return manifest, fmt.Errorf("%w (rollback pending at next boot: %w)", err, rollbackErr)
+			return manifest, fmt.Errorf("%w: %w (rollback pending at next boot: %w)", ErrRestorePending, err, rollbackErr)
 		}
 		return manifest, err
 	}
@@ -711,6 +711,10 @@ func (s *BackupService) RestoreWithSafetyBackup(id string) (string, error) {
 
 func (s *BackupService) restoreWithSafetyBackup(id string) (preRestoreID string, restoreErr error) {
 	if err := ValidateBackupID(id); err != nil {
+		return "", err
+	}
+	// Also guards RestoreProviderSnapshot, which reaches here under its own lock.
+	if err := checkNoPendingRestore(s.dataDir); err != nil {
 		return "", err
 	}
 	backupPath := filepath.Join(s.backupDir, id+".zip")
@@ -750,7 +754,9 @@ func (s *BackupService) restoreWithSafetyBackup(id string) (preRestoreID string,
 	// reads it from this closure variable (issue #1024).
 	packageRestored := false
 	defer func() {
-		if restart == nil {
+		// A failed rollback leaves a mixed tree until the next boot recovers
+		// it: Node-RED stays stopped instead of starting on it (#1128).
+		if restart == nil || errors.Is(restoreErr, ErrRestorePending) {
 			return
 		}
 		ctx := context.Background()
