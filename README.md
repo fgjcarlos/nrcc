@@ -63,6 +63,15 @@ Every configuration change follows the same seven steps. None of them are option
 
 Each surface is independent. Compromising one does not automatically compromise the others.
 
+## Documentation by task
+
+- [Start](docs/sections/start.md) — prerequisites and canonical Compose bring-up.
+- [Operate](docs/sections/operate.md) — upgrades, backups, access, logs, and recovery.
+- [Configure](docs/sections/configure.md) — settings, defaults, and restart behavior.
+- [Security](docs/sections/security.md) — auth boundaries and exposure guidance.
+- [Reference](docs/sections/reference.md) — environment contract, API, compatibility, and limits.
+- [Contribute](docs/sections/contribute.md) — architecture, contribution, and release guidance.
+
 ## Quick start (Docker)
 
 One stack = one NRCC + one Node-RED + one persistent volume.

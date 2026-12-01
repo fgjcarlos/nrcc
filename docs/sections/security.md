@@ -3,8 +3,16 @@
   Inlined into docs/index.html as the "Security" panel.
 -->
 
+# Security
+
+## Quick path
+
+- Review the [authentication surfaces](../handbook/security/auth-surfaces.md) and their independent controls.
+- Before exposing NRCC or Node-RED, follow the [exposure and hardening guidance](../adr/0002-edge-mode-defaults-and-exposure-ux.md) and [SECURITY.md](../../SECURITY.md).
+- For access over a private tailnet, see the [Tailscale security model](../handbook/operator/tailscale-sidecar.md#security-model).
+
 NRCC separates every authentication surface and gives the operator
-explicit, auditable control over each one.
+explicit, auditable control over each one. The detailed procedures and defaults live in the canonical security references above.
 
 - **Auth and RBAC.** JWT login with bcrypt, admin and viewer roles,
   MFA support, and a last-admin guard so you can never lock yourself
