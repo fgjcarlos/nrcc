@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Security — breaking change for API clients (#1126):** the deprecated
+  `?password=` query parameter on `GET /api/backups/{id}/download` is now
+  rejected with 400 `PASSWORD_QUERY_UNSUPPORTED` (no archive is streamed);
+  send the passphrase in the `X-Backup-Password` header instead.
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
@@ -77,5 +81,4 @@
   to wrap a backup archive is no longer accepted as a `?password=…`
   query parameter (which would have landed in proxy access logs and
   browser history). Pass it in the `X-Backup-Password` request header
-  instead. The query-parameter form is still accepted for one release
-  cycle and emits a deprecation warning in the server log.
+  instead. The query-parameter form is rejected with 400 (#1126).
