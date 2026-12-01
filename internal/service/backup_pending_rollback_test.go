@@ -77,7 +77,7 @@ func snapshotTree(t *testing.T, root string) map[string]string {
 		if walkErr != nil || entry.IsDir() {
 			return walkErr
 		}
-		data, err := os.ReadFile(path)
+		data, err := os.ReadFile(path) //nolint:gosec // G304: path is under t.TempDir() / WalkDir of a test-owned root.
 		if err != nil {
 			return err
 		}
@@ -192,11 +192,11 @@ func TestPendingRestoreClearsAfterBootRecovery(t *testing.T) {
 	// it, then recover as the boot does.
 	staging, _ := filepath.Glob(filepath.Join(f.dataDir, restoreStagingPrefix+"*"))
 	journal := filepath.Join(staging[0], restoreJournalName)
-	data, err := os.ReadFile(journal)
+	data, err := os.ReadFile(journal) //nolint:gosec // G304: journal path is inside a t.TempDir() data dir.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(journal, []byte(strings.ReplaceAll(string(data), "keep\t../escape\n", "")), 0o600); err != nil {
+	if err := os.WriteFile(journal, []byte(strings.ReplaceAll(string(data), "keep\t../escape\n", "")), 0o600); err != nil { //nolint:gosec // G703: journal path is inside a t.TempDir() data dir.
 		t.Fatal(err)
 	}
 	if _, err := RecoverInterruptedRestore(f.dataDir); err != nil {
