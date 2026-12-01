@@ -120,8 +120,23 @@ func TestMfaReplay_WrongCodeDoesNotAdvanceStep(t *testing.T) {
 	svc, _ := newMfaTestSetup(t)
 	uid, secret, _ := enrollAt(t, svc, 0)
 
-	if svc.VerifyTotp(uid, "000000") && svc.VerifyTotp(uid, "000000") {
-		t.Skip("000000 is the valid code")
+	// Pick a well-formed code that matches no step near now.
+	valid := map[string]bool{}
+	for off := -2; off <= 3; off++ {
+		valid[codeAtStep(t, secret, off)] = true
+	}
+	wrong := ""
+	for _, c := range []string{"000000", "111111", "222222"} {
+		if !valid[c] {
+			wrong = c
+			break
+		}
+	}
+	if wrong == "" {
+		t.Skip("every candidate wrong code is currently valid")
+	}
+	if svc.VerifyTotp(uid, wrong) {
+		t.Fatal("wrong code accepted")
 	}
 	if !svc.VerifyTotp(uid, codeAtStep(t, secret, 1)) {
 		t.Fatal("valid code rejected after a failed attempt")
