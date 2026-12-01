@@ -735,6 +735,38 @@ func TestRemoveCandidateGenerationRequiresContainedRelativePath(t *testing.T) {
 	}
 }
 
+func TestRemoveCandidateGenerationRefusesSymlinkedParentEscape(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "lib")
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(base, "outside")
+	if err := os.MkdirAll(filepath.Join(outside, "gen-1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	outsideFile := filepath.Join(outside, "gen-1", "keep.js")
+	if err := os.WriteFile(outsideFile, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "alias")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	if err := removeCandidateGeneration(root, "alias/gen-1"); err == nil {
+		t.Fatal("removal followed a symlinked parent out of the library root")
+	}
+	if _, err := os.Stat(outsideFile); err != nil {
+		t.Fatalf("removal escaped the library root: %v", err)
+	}
+}
+
+func TestRemoveCandidateGenerationMissingRootIsNoop(t *testing.T) {
+	if err := removeCandidateGeneration(filepath.Join(t.TempDir(), "lib"), "alias/gen-1"); err != nil {
+		t.Fatalf("missing library root: %v", err)
+	}
+}
+
 func TestLocalLibraryServiceRejectsEscapingManifestEntriesWithoutSideEffects(t *testing.T) {
 	for _, tc := range []struct{ name, directory, entry string }{
 		{"root-self directory", ".", "index.js"},

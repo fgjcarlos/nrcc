@@ -246,7 +246,17 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 			if !existed {
 				return nil
 			}
-			return os.RemoveAll(filepath.Join(s.libraryRoot(), filepath.FromSlash(old.Directory)))
+			// The generation directory comes from the manifest, so removal goes
+			// through an os.Root instead of an absolute joined path.
+			root, err := os.OpenRoot(s.libraryRoot())
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			defer func() { _ = root.Close() }()
+			return root.RemoveAll(filepath.FromSlash(old.Directory))
 		}
 		return updated, rollback, cleanup, nil
 	}
@@ -387,7 +397,15 @@ func (s *LocalLibraryService) restoreManifest(original []byte) error {
 		return errLocalLibraryEscape
 	}
 	if original == nil {
-		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		root, err := os.OpenRoot(s.libraryRoot())
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer func() { _ = root.Close() }()
+		if err := root.Remove(relative); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		return nil
@@ -396,12 +414,32 @@ func (s *LocalLibraryService) restoreManifest(original []byte) error {
 }
 
 func (s *LocalLibraryService) copyGeneration(source, destination string) error {
-	if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
+	rootPath := s.libraryRoot()
+	destinationRelative, err := filepath.Rel(rootPath, destination)
+	if err != nil || !filepath.IsLocal(destinationRelative) || filepath.Clean(destinationRelative) == "." {
+		return errLocalLibraryEscape
+	}
+	if err := os.MkdirAll(rootPath, 0o700); err != nil {
 		return err
 	}
-	if err := os.Mkdir(destination, 0o700); err != nil {
+	// Both directories are opened as os.Root handles so the runtime itself
+	// rejects every copy target outside them.
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
 		return err
 	}
+	defer func() { _ = root.Close() }()
+	if err := root.MkdirAll(filepath.Dir(destinationRelative), 0o700); err != nil {
+		return err
+	}
+	if err := root.Mkdir(destinationRelative, 0o700); err != nil {
+		return err
+	}
+	sourceRoot, err := os.OpenRoot(source)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = sourceRoot.Close() }()
 	return filepath.WalkDir(source, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -416,24 +454,22 @@ func (s *LocalLibraryService) copyGeneration(source, destination string) error {
 		if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." {
 			return errLocalLibraryEscape
 		}
-		sourcePath := filepath.Join(source, relative)
 		target := filepath.Join(destination, relative)
 		if contained, err := filepath.Rel(destination, target); err != nil || !filepath.IsLocal(contained) || contained == "." {
 			return errLocalLibraryEscape
 		}
+		targetRelative := filepath.Join(destinationRelative, relative)
 		if entry.IsDir() {
-			return os.MkdirAll(target, 0o700)
+			return root.MkdirAll(targetRelative, 0o700)
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
 			return errors.New("staged library unexpectedly contains symlink")
 		}
-		// #nosec G304,G122 -- sourcePath is the walk root StageLocalLibrary created joined with a path proven local by filepath.IsLocal; symlinks are rejected in this same callback.
-		in, err := os.Open(sourcePath)
+		in, err := sourceRoot.Open(relative)
 		if err != nil {
 			return err
 		}
-		// #nosec G304 -- target is an NRCC-owned library generation directory joined with a path proven local by filepath.IsLocal and re-checked against destination with filepath.Rel.
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		out, err := root.OpenFile(targetRelative, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			_ = in.Close()
 			return err
@@ -452,10 +488,20 @@ func removeCandidateGeneration(root, relative string) error {
 	if contained, err := filepath.Rel(root, path); err != nil || !filepath.IsLocal(contained) || contained == "." {
 		return errLocalLibraryEscape
 	}
-	if err := os.RemoveAll(path); err != nil {
+	handle, err := os.OpenRoot(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	_ = os.Remove(filepath.Dir(path))
+	defer func() { _ = handle.Close() }()
+	if err := handle.RemoveAll(relative); err != nil {
+		return err
+	}
+	if parent := filepath.Dir(relative); parent != "." {
+		_ = handle.Remove(parent)
+	}
 	return nil
 }
 

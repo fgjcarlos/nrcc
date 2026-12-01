@@ -40,7 +40,12 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 	if contained, err := filepath.Rel(generationDir, entry); err != nil || !filepath.IsLocal(contained) || contained == "." {
 		return localLibraryPackageAdapter{}, fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
 	}
-	info, err := os.Lstat(entry)
+	root, err := os.OpenRoot(generationDir)
+	if err != nil {
+		return localLibraryPackageAdapter{}, fmt.Errorf("inspect local library package entry: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+	info, err := root.Lstat(entryPointRelative)
 	if err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("inspect local library package entry: %w", err)
 	}
@@ -78,21 +83,25 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 	if err != nil {
 		return localLibraryPackageAdapter{}, err
 	}
-	if err := os.Mkdir(adapterDir, 0o700); err != nil {
+	if err := root.Mkdir(adapterRelative, 0o700); err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("create local library package adapter: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(generationDir, adapterRelative, "package.json"), manifest, 0o600); err != nil {
+	if err := root.WriteFile(filepath.Join(adapterRelative, "package.json"), manifest, 0o600); err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("write local library package manifest: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(generationDir, adapterRelative, "index.js"), bridge, 0o600); err != nil {
+	if err := root.WriteFile(filepath.Join(adapterRelative, "index.js"), bridge, 0o600); err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("write local library package bridge: %w", err)
 	}
 	return localLibraryPackageAdapter{DependencySpec: "file:" + filepath.ToSlash(filepath.Join(generationRelative, ".nrcc-package"))}, nil
 }
 
 func readLocalLibraryPackageMetadata(generation string) (string, string, error) {
-	// #nosec G304 -- generation is the NRCC-owned candidate generation directory, not request input.
-	data, err := os.ReadFile(filepath.Join(generation, "package.json"))
+	root, err := os.OpenRoot(generation)
+	if err != nil {
+		return "", "", fmt.Errorf("read local library package.json: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+	data, err := root.ReadFile("package.json")
 	if err != nil {
 		return "", "", fmt.Errorf("read local library package.json: %w", err)
 	}
@@ -157,8 +166,7 @@ func switchLocalLibraryPackage(root, alias string, old localLibraryRecord, oldEx
 	}
 	state := &localLibraryPackageState{root: root, oldName: old.PackageName, newName: next.PackageName}
 	manifestPath := filepath.Join(root, "package.json")
-	// #nosec G304 -- manifestPath is userDir/package.json under the operator-supplied dataDir, not request input.
-	original, err := os.ReadFile(manifestPath)
+	original, err := readUserDirPackageJSON(root)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("read userDir package.json: %w", err)
 	}
@@ -245,6 +253,17 @@ func switchLocalLibraryPackage(root, alias string, old localLibraryRecord, oldEx
 	return func(context.Context) error { return restoreLocalLibraryPackageState(state) }, nil
 }
 
+// readUserDirPackageJSON reads userDir/package.json through an os.Root so the
+// runtime enforces that the read stays inside the operator-supplied dataDir.
+func readUserDirPackageJSON(root string) ([]byte, error) {
+	handle, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = handle.Close() }()
+	return handle.ReadFile("package.json")
+}
+
 func localLibraryDependency(record localLibraryRecord) string {
 	return "file:" + filepath.ToSlash(filepath.Join("lib", filepath.FromSlash(record.Directory), ".nrcc-package"))
 }
@@ -272,8 +291,7 @@ func restoreLocalLibraryPackageState(state *localLibraryPackageState) error {
 		return nil
 	}
 	manifestPath := filepath.Join(state.root, "package.json")
-	// #nosec G304 -- manifestPath is userDir/package.json under the operator-supplied dataDir, not request input.
-	current, err := os.ReadFile(manifestPath)
+	current, err := readUserDirPackageJSON(state.root)
 	if state.originalExists && err == nil && string(current) == string(state.original) {
 		state.restored = true
 		return nil
