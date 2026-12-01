@@ -3,9 +3,10 @@
 //
 // Asserts:
 //   1. The stamp shape is `data-freshness-stamp="<token>"` and tokens
-//      are lowercase alphanumeric + dash (matches the slice-h plan).
-//   2. The current docs/index.html uses only allowlisted tokens.
-//   3. No stale TBD/WIP/empty stamp appears anywhere in docs/.
+//      are lowercase alphanumeric + dash.
+//   2. The current docs/index.html uses only allowlisted capture provenance.
+//   3. Both real theme captures are rendered and tracked.
+//   4. No stale TBD/WIP/empty stamp appears anywhere in docs/.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +17,7 @@ const repoRoot = path.resolve(here, '..', '..');
 const indexHtml = path.join(repoRoot, 'docs', 'index.html');
 const docsRoot = path.join(repoRoot, 'docs');
 
-const allowedStamps = new Set(['slice-h']);
+const allowedStamps = new Set(['issue-1084']);
 
 const stampRegex = /data-freshness-stamp="([^"]*)"/g;
 
@@ -51,7 +52,18 @@ for (const stamp of usedStamps) {
   );
 }
 
-// 3. No stale TBD / WIP / empty stamps anywhere in docs/.
+// 3. Every public theme capture is linked and present in the repository.
+const sectionStart = indexText.indexOf('<section id="screenshots"');
+const sectionEnd = indexText.indexOf('</section>', sectionStart);
+const screenshotSection = indexText.slice(sectionStart, sectionEnd);
+const screenshotAssets = ['assets/screenshots/overview-light.webp', 'assets/screenshots/overview-dark.webp'];
+for (const asset of screenshotAssets) {
+  assert(screenshotSection.includes(asset), `screenshot section renders ${asset}`);
+  assert(fs.existsSync(path.join(docsRoot, asset)), `tracked capture exists: docs/${asset}`);
+}
+assert(!screenshotSection.toLowerCase().includes('placeholder'), 'screenshot section contains no placeholder copy');
+
+// 4. No stale TBD / WIP / empty stamps anywhere in docs/.
 function walk(dir) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   const files = [];

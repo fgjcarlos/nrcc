@@ -302,44 +302,26 @@
         </article>
       </section>
 
-      <!-- Screenshot placeholders — fresh stamps, see docs/sections/screenshots.md -->
+      <!-- Captured app screenshots; stamp records the capture task. -->
       <section id="screenshots" class="mt-20">
         <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">
-          Verified captures
+          Current interface
         </p>
         <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ds-text-primary">
-          What the control plane looks like.
+          The Overview in both themes.
         </h2>
         <p class="mt-3 max-w-2xl text-ds-text-secondary">
-          Real screenshots replace these placeholders once the redesigned UI
-          (issue #766) stabilises. See the placeholder policy in
-          <code class="font-mono text-ds-accent-hover">docs/sections/screenshots.md</code>
-          for the capture process.
+          Captured from the current NRCC app with synthetic Playwright fixture data.
+          See <a href="sections/screenshots.md">the capture and freshness policy</a>.
         </p>
-        <div class="mt-6 grid gap-4 lg:grid-cols-3">
-          <figure data-freshness-stamp="slice-h" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
-            <div class="flex aspect-video items-center justify-center rounded-xl border border-ds-border-subtle bg-ds-bg-void/80">
-              <span class="font-mono text-xs uppercase tracking-[0.22em] text-ds-text-muted">Overview placeholder</span>
-            </div>
-            <figcaption class="mt-3 text-sm text-ds-text-secondary">
-              Overview — single command: docker compose up -d.
-            </figcaption>
+        <div class="mt-6 grid gap-4 lg:grid-cols-2">
+          <figure data-freshness-stamp="issue-1084" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
+            <img src="assets/screenshots/overview-light.webp" alt="NRCC Overview showing a running Node-RED host in the light theme." width="1440" height="1000" loading="lazy" class="h-auto w-full rounded-xl border border-ds-border-subtle" />
+            <figcaption class="mt-3 text-sm text-ds-text-secondary">Overview — light theme.</figcaption>
           </figure>
-          <figure data-freshness-stamp="slice-h" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
-            <div class="flex aspect-video items-center justify-center rounded-xl border border-ds-border-subtle bg-ds-bg-void/80">
-              <span class="font-mono text-xs uppercase tracking-[0.22em] text-ds-text-muted">Configuration placeholder</span>
-            </div>
-            <figcaption class="mt-3 text-sm text-ds-text-secondary">
-              Configuration — settings.js editor with restart prompt.
-            </figcaption>
-          </figure>
-          <figure data-freshness-stamp="slice-h" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
-            <div class="flex aspect-video items-center justify-center rounded-xl border border-ds-border-subtle bg-ds-bg-void/80">
-              <span class="font-mono text-xs uppercase tracking-[0.22em] text-ds-text-muted">Security placeholder</span>
-            </div>
-            <figcaption class="mt-3 text-sm text-ds-text-secondary">
-              Security — named control surfaces per authentication domain.
-            </figcaption>
+          <figure data-freshness-stamp="issue-1084" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
+            <img src="assets/screenshots/overview-dark.webp" alt="NRCC Overview showing a running Node-RED host in the dark theme." width="1440" height="1000" loading="lazy" class="h-auto w-full rounded-xl border border-ds-border-subtle" />
+            <figcaption class="mt-3 text-sm text-ds-text-secondary">Overview — dark theme.</figcaption>
           </figure>
         </div>
       </section>
