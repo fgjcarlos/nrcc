@@ -269,6 +269,8 @@ func uploadErrorStatus(err error) int {
 
 func localLibraryServiceError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, service.ErrRestorePending):
+		model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
 	case errors.Is(err, service.ErrInvalidLibraryAlias):
 		model.RespondError(w, http.StatusBadRequest, "INVALID_LIBRARY_ALIAS", "Alias must be a valid JavaScript identifier")
 	case errors.Is(err, service.ErrSourceRevisionMismatch), errors.Is(err, service.ErrApplyInFlight), errors.Is(err, service.ErrDataDirBusy):

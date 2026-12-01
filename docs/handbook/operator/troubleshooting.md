@@ -135,6 +135,32 @@ docker logs <nrcc> --tail 100 | grep -iE "panic|fatal|migration"
   status` and consult the error.
 - Panic: capture the stack trace and open an issue.
 
+### NRCC exits at boot with "interrupted restore could not be rolled back"
+
+A backup restore died while publishing its files, and the next boot could
+not undo it. NRCC refuses to start (and does not start Node-RED) because the
+data directory may mix files from the old and the new backup set.
+
+**Diagnosis.** The fatal line names the `restore-staging-*` directory and the
+cause (a read-only or full volume, an unreadable file, or "another restore,
+backup or apply is in progress" when a second NRCC process holds the data
+directory lock).
+
+```
+docker logs <nrcc> --tail 100 | grep "interrupted restore"
+ls <data-dir> | grep restore-staging-
+```
+
+A lock failure names the lock file (`nrcc-data-op.lock`) instead of a staging
+directory. With a container restart policy (`restart: unless-stopped` and
+similar), NRCC keeps restarting and failing the same way until the cause is
+fixed.
+
+**Fix.** Remove the cause (free space, fix permissions, stop the other
+process) and start NRCC again: every `restore-staging-*` directory is rolled
+back on boot, newest first. Do not delete the directories by hand; their
+journals are what puts the previous files back.
+
 ## Node-RED-layer symptoms
 
 ### The editor returns `401 Unauthorized` for everyone
@@ -218,6 +244,29 @@ logs for operator intervention.
 then probe the selected Node-RED admin endpoint and confirm the
 matching runtime is ready. The failed apply remains a failure even
 if manual recovery succeeds.
+
+### Backups, restores and applies return `409 RESTORE_PENDING`
+
+**Diagnosis.** A restore failed while publishing files and its
+immediate rollback failed too (for example the volume was full or
+failing), so the data directory may hold a mix of the old and the new
+set. The `restore-staging-*` directory in the data directory is the
+journal that lets NRCC finish the rollback. Until it is recovered, NRCC
+refuses to create backups (manual and scheduled), restore, and apply
+settings, and it leaves Node-RED stopped instead of restarting it on the
+mixed tree. The same `409 RESTORE_PENDING` answers these operations: remote
+(provider) snapshot restore, environment apply, local library register and
+remove, flow version revert, and **Start** / **Restart** of Node-RED from the
+runtime controls. The scheduler shows "automatic backup skipped" and does not
+write an archive, so older good backups are not pruned.
+
+**Fix.** Fix the underlying cause (free disk space, check the volume),
+then restart NRCC. Boot recovery rolls the interrupted restore back to
+the previous set. Do not delete the `restore-staging-*` directory by
+hand: it holds the previous version of every file the restore replaced.
+
+**Verification.** After the restart the `restore-staging-*` directory is
+gone and a new backup or apply succeeds.
 
 ## Cross-layer symptoms
 
