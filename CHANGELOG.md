@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed a lost update on the legacy `settings.js` save path (#1135): the revision
+  check and the write now run under the data-dir lock, so a concurrent save or a
+  library-install fallback gets a busy or revision-mismatch error instead of
+  silently overwriting the other change.
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
