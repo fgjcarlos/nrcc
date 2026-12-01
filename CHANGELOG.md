@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Behavior change:** boot now stops, before Node-RED starts, when an
+  interrupted backup restore cannot be rolled back (`Cannot start: interrupted
+  restore could not be rolled back: ...`), instead of logging and running on a
+  data directory that mixes the old and new backup set. Recovery now rolls back
+  every `restore-staging-*` directory (newest first), takes the data-dir lock
+  and treats a busy lock as an error; the journals stay for the next boot. See
+  `docs/handbook/operator/troubleshooting.md` (#1127).
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
