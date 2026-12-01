@@ -72,7 +72,6 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 	if err != nil {
 		return nil, err
 	}
-	defer inspection.close()
 	if err := os.MkdirAll(stagingRoot, 0o700); err != nil {
 		return nil, fmt.Errorf("create staging directory: %w", err)
 	}
@@ -82,6 +81,12 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 	}
 	committed := false
 	defer func() {
+		if closeErr := inspection.close(); closeErr != nil {
+			if err == nil {
+				err = fmt.Errorf("close library source: %w", closeErr)
+			}
+			committed = false
+		}
 		if !committed {
 			_ = os.RemoveAll(dir)
 		}
@@ -97,6 +102,7 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 		if err != nil {
 			return nil, fmt.Errorf("read %q: %w", source.name, err)
 		}
+		// #nosec G304 -- target is inside the fresh staging directory; source.name passed validateLibraryPath.
 		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			_ = in.Close()
@@ -110,6 +116,7 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 		total += n
 		name := source.name
 		staged = append(staged, librarySourceFile{name, n, func() (io.ReadCloser, error) {
+			// #nosec G304 -- reads back a file this function just staged inside dir.
 			return os.Open(filepath.Join(dir, filepath.FromSlash(name)))
 		}})
 	}
@@ -183,6 +190,7 @@ func inspectLocalLibrary(source string) (*libraryInspection, error) {
 		if err := validateLibraryPath(name); err != nil {
 			return nil, err
 		}
+		// #nosec G304 -- caller-supplied library path; Lstat above rejected symlinks and non-regular files.
 		file, err := os.Open(source)
 		if err != nil {
 			return nil, err
@@ -219,6 +227,7 @@ func inspectLocalLibrary(source string) (*libraryInspection, error) {
 }
 
 func inspectLibraryZIP(source string) (*libraryInspection, error) {
+	// #nosec G304 -- caller-supplied archive path; inspectLocalLibrary already Lstat-validated it as a regular non-symlink .zip file.
 	f, err := os.Open(source)
 	if err != nil {
 		return nil, err
@@ -391,6 +400,7 @@ func validateLibrarySyntax(file string) error {
 	if node, err := exec.LookPath("node"); err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		// #nosec G204 -- node comes from exec.LookPath and the only variable argument is the already validated staged entry path.
 		cmd := exec.CommandContext(ctx, node, "--check", file)
 		out, err := cmd.CombinedOutput()
 		if err == nil {
@@ -411,6 +421,7 @@ func validateLibrarySyntax(file string) error {
 	if strings.EqualFold(filepath.Ext(file), ".mjs") {
 		return errors.New("cannot validate ESM entry point: node is unavailable")
 	}
+	// #nosec G304 -- file is the staged entry point inside the fresh staging directory.
 	source, err := os.ReadFile(file)
 	if err != nil {
 		return err

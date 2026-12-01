@@ -13,7 +13,7 @@ import (
 func makeLibraryZIP(t *testing.T, files map[string]string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "upload.zip")
-	f, err := os.Create(path)
+	f, err := os.Create(path) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestStageLocalLibraryRejectsUnsafeOrInvalidInputWithoutResidue(t *testing.T
 				t.Fatalf("syntax error mapped incorrectly: %v", err)
 			}
 			entries, err := os.ReadDir(root)
-			got, readErr := os.ReadFile(live)
+			got, readErr := os.ReadFile(live) // #nosec G304 -- t.TempDir() path
 			if err != nil || len(entries) != 1 || entries[0].Name() != "live.js" || readErr != nil || string(got) != "unchanged" {
 				t.Fatalf("failed ingestion changed staging/live data: entries=%v data=%q err=%v readErr=%v", entries, got, err, readErr)
 			}
@@ -155,7 +155,7 @@ func TestStageLocalLibrarySingleFileAndEntryPriority(t *testing.T) {
 
 func TestStageLocalLibraryEnforcesSizeAndFileCountLimits(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "large.js")
-	file, err := os.Create(source)
+	file, err := os.Create(source) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,14 +286,14 @@ func TestStageLocalLibraryRequiresJSExplicitEntry(t *testing.T) {
 func TestStageLocalLibraryRejectsOversizedCompressedArchive(t *testing.T) {
 	valid := makeLibraryZIP(t, map[string]string{"index.js": "module.exports = 1;"})
 	archive := filepath.Join(t.TempDir(), "large.zip")
-	out, err := os.Create(archive)
+	out, err := os.Create(archive) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := out.Seek(33<<20, 0); err != nil {
 		t.Fatal(err)
 	}
-	in, err := os.Open(valid)
+	in, err := os.Open(valid) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatal(err)
 	}
