@@ -1,5 +1,14 @@
 # NRCC Handbook
 
+## Reader-task entry pages
+
+- [Start](../sections/start.md) — prerequisites and canonical Compose bring-up.
+- [Operate](../sections/operate.md) — deployment, backups, logs, remote access, and recovery.
+- [Configure](../sections/configure.md) — settings and environment by lifecycle.
+- [Security](../sections/security.md) — authentication surfaces and exposure.
+- [Reference](../sections/reference.md) — environment contract, API, compatibility, and limits.
+- [Contribute](../sections/contribute.md) — architecture, contribution, and release process.
+
 > **Status.** The handbook accompanies the Node-RED 5 control-plane
 > roadmap (#765). It is the documentation backbone that #771 asked
 > for: a single maintained structure explaining how visual controls

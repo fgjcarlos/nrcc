@@ -1,5 +1,7 @@
 # Support matrix
 
+> **Quick path:** Check the runtime and deployment rows before adopting NRCC; Node-RED 5.x is the full-editing target, while 4.x and future majors are read-only. For installation steps, see [Start](../../sections/start.md).
+
 > **What NRCC supports today. What it does not.** This page is
 > the contract between NRCC and its operators. Every cell is
 > either backed by a passing test or by an explicit non-goal.

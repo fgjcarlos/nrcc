@@ -1,9 +1,8 @@
 # Operator playbook
 
-> **Eight recurring scenarios.** Most NRCC operators see the same
-> eight scenarios week after week. This playbook walks each one
-> from symptom to fix in five steps or fewer, and links to the
-> canonical explanation in the rest of the handbook.
+> **Quick path:** Match the symptom to a scenario below, run its diagnosis, apply the linked fix, and verify recovery. For unmatched symptoms, use [troubleshooting](troubleshooting.md); for settings defaults and restart requirements, use the [setting catalog](../configuration/setting-catalog.md).
+
+> **Recurring scenarios.** This playbook walks common incidents from symptom to fix and links to the canonical explanation in the rest of the handbook.
 
 ## Conventions used in this playbook
 

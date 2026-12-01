@@ -69,12 +69,9 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::freshness stamp scan"
-          # Every <figure data-freshness-stamp="..."> must be assigned a
-          # named release marker, not "TBD" or "WIP". The list is the
-          # canonical roadmap of upcoming slices. To unblock a release
-          # add a new slice name here AND a matching placeholder policy
-          # in docs/sections/screenshots.md.
-          allowed_stamps="slice-h"
+          # Every <figure data-freshness-stamp="..."> must be assigned
+          # named capture provenance, not "TBD" or "WIP".
+          allowed_stamps="issue-1084"
           if grep -RIn 'data-freshness-stamp="' docs/index.html | grep -vE "data-freshness-stamp=\"(${allowed_stamps})\"" ; then
             echo "::error::unknown data-freshness-stamp marker found in docs/index.html"
             exit 1

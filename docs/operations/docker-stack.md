@@ -27,8 +27,13 @@ Once the stack is up:
 - nrcc UI: <http://localhost:3001>
 - Node-RED editor: <http://localhost:1880>
 
-The first login prompts you to create the admin user. After that,
-the JWT cookie keeps you signed in across restarts.
+On first boot, create the initial administrator with the one-time setup
+token from `docker compose logs nrcc`. The setup request requires
+`X-Setup-Reset-Token`; successful setup consumes the token. Keep it private
+and follow [setup recovery](../setup-recovery.md) only for deliberate
+host-side recovery. If this is a pre-fix install that is already configured,
+stop NRCC and remove any stale setup token from its data volume unless you
+intentionally authorize recovery.
 
 ## Configure operational settings
 

@@ -1,5 +1,7 @@
 # Environment variables for Node-RED
 
+> **Quick path:** Add or edit flow variables on NRCC's Environment page, then use Apply to restart Node-RED once. Values are staged until apply; when Node-RED is stopped, the next start receives them. For NRCC bootstrap variables, use the [environment contract](../../configuration/env-contract.md).
+
 > **One model, managed from NRCC.** You add, edit and delete the
 > variables your flows read with `env.get` on the **Environment** page.
 > There is no compose edit and no host `.env` change. Changes are

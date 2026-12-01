@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
+    <link rel="stylesheet" href="assets/pages.css" />
     <title>NRCC — Node-RED Control Center</title>
     <meta
       name="description"
@@ -26,47 +27,39 @@
       content="NRCC is the trustworthy Node-RED 5.x control plane: one Docker stack, one Go binary, validated settings.js edits, persistent backups, and explicit security boundaries."
     />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-    />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-      // Design tokens — mirror frontend/tailwind.config.js §"Brand
-      // (Signal Prime Red/Cyan)". Re-prefixed `sp-*` → `ds-*` so the
-      // public site and the application share one visual identity.
+      // Public-page utility tokens mirror the current NRCC drawing-sheet palette.
       tailwind.config = {
         theme: {
           extend: {
             colors: {
-              "ds-brand-primary": "#d4472b",
-              "ds-brand-hover": "#f05a3d",
-              "ds-brand-dim": "#8f2f1f",
-              "ds-accent-primary": "#0089b4",
-              "ds-accent-hover": "#22b4df",
-              "ds-accent-dim": "#075a73",
-              "ds-bg-void": "#07090d",
-              "ds-bg-base": "#0f1419",
-              "ds-bg-surface": "#141b23",
-              "ds-bg-elevated": "#1a2332",
-              "ds-bg-overlay": "#223044",
-              "ds-border-subtle": "#263241",
-              "ds-border-default": "#39485c",
-              "ds-border-strong": "#4a5f7c",
-              "ds-text-primary": "#f5f7fa",
-              "ds-text-secondary": "#d8dee8",
-              "ds-text-tertiary": "#9aa7b8",
-              "ds-text-muted": "#6f7d90",
-              "ds-success": "#16a36a",
-              "ds-warning": "#e8a811",
-              "ds-danger": "#e54233",
-              "ds-info": "#2c9edb",
+              "ds-brand-primary": "#2b5fb4",
+              "ds-brand-hover": "#234e94",
+              "ds-brand-dim": "#dbe4f3",
+              "ds-accent-primary": "#2b5fb4",
+              "ds-accent-hover": "#2959a8",
+              "ds-accent-dim": "#dbe4f3",
+              "ds-bg-void": "#f6f5f0",
+              "ds-bg-base": "#fbfaf7",
+              "ds-bg-surface": "#ffffff",
+              "ds-bg-elevated": "#ffffff",
+              "ds-bg-overlay": "#eeede6",
+              "ds-border-subtle": "#d6d4cb",
+              "ds-border-default": "#838891",
+              "ds-border-strong": "#838891",
+              "ds-text-primary": "#15171c",
+              "ds-text-secondary": "#3d424b",
+              "ds-text-tertiary": "#5c626c",
+              "ds-text-muted": "#5c626c",
+              "ds-success": "#2d6a22",
+              "ds-warning": "#8a5a00",
+              "ds-danger": "#a8251e",
+              "ds-info": "#7a4a2a",
             },
             fontFamily: {
-              sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-              mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
+              sans: ["Overpass", "ui-sans-serif", "system-ui", "sans-serif"],
+              mono: ["Overpass Mono", "ui-monospace", "SFMono-Regular", "monospace"],
             },
           },
         },
@@ -74,24 +67,10 @@
     </script>
 
     <style>
-      /* Signal Prime Dark body gradient — red flare top-left + cyan
-         flare top-right over the near-black void. Mirrors the app
-         shell recipe. */
       body {
-        background-color: #07090d;
-        background-image:
-          radial-gradient(
-            circle at top left,
-            color-mix(in srgb, #d4472b 22%, transparent),
-            transparent 34rem
-          ),
-          radial-gradient(
-            circle at top right,
-            color-mix(in srgb, #0089b4 24%, transparent),
-            transparent 32rem
-          ),
-          linear-gradient(180deg, #07090d 0%, #07090d 100%);
-        font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+        background: #f6f5f0;
+        color: #15171c;
+        font-family: "Overpass", ui-sans-serif, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
       code,
@@ -114,7 +93,7 @@
     </style>
   </head>
   <body class="min-h-screen antialiased">
-    <a href="#main" class="skip-link rounded-md bg-ds-accent-primary px-4 py-2 text-sm font-semibold text-ds-text-primary">
+    <a href="#main" class="skip-link rounded-md bg-ds-accent-primary px-4 py-2 text-sm font-semibold text-ds-bg-void">
       Skip to main content
     </a>
 
@@ -188,8 +167,63 @@
         </div>
       </header>
 
+      <nav aria-label="Primary documentation sections" class="primary-nav">
+        <a href="#start">Start</a>
+        <a href="#operate">Operate</a>
+        <a href="#configure">Configure</a>
+        <a href="#security">Security</a>
+        <a href="#reference">Reference</a>
+        <a href="#contribute">Contribute</a>
+      </nav>
+
+      <section id="start" class="task-section">
+        <h2>Start</h2>
+        <p>Install NRCC and verify the first deployment using the single canonical Compose procedure.</p>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/operations/docker-stack.md#bring-up">Canonical Compose bring-up</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/production-install-launch-guide.md">Production install guide</a>
+      </section>
+      <section id="operate" class="task-section">
+        <h2>Operate</h2>
+        <p>Find runbooks for upgrades, backups, restore, recovery, private access, and logs.</p>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/operations/docker-stack.md#upgrade">Upgrade runbook</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/operations/docker-stack.md#logs">Docker logs</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/operations/backups.md">Backup and restore</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/setup-recovery.md">Access recovery</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/handbook/operator/tailscale-sidecar.md">Private access</a>
+      </section>
+      <section id="configure" class="task-section">
+        <h2>Configure</h2>
+        <p>Use the canonical settings catalog and environment contract for defaults and restart behavior.</p>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/handbook/configuration/setting-catalog.md">Node-RED setting catalog</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/configuration/env-contract.md">Environment contract</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/handbook/operator/environment-variables.md">Node-RED environment</a>
+      </section>
+      <section id="security" class="task-section">
+        <h2>Security</h2>
+        <p>Review authentication boundaries, exposure, and hardening guidance before making the stack reachable.</p>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/handbook/security/auth-surfaces.md">Authentication surfaces</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/adr/0002-edge-mode-defaults-and-exposure-ux.md">Exposure model</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/SECURITY.md">Security policy</a>
+      </section>
+      <section id="reference" class="task-section">
+        <h2>Reference</h2>
+        <p>Look up the environment contract, OpenAPI specification, compatibility, and documented limitations.</p>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/configuration/env-contract.md">Environment contract</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/openapi.yaml">OpenAPI specification</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/handbook/operator/support-matrix.md">Runtime support matrix</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/sections/limitations.md">Product limitations</a>
+      </section>
+      <section id="contribute" class="task-section">
+        <h2>Contribute</h2>
+        <p>Find architecture, ADRs, contribution rules, and release guidance outside the operator path.</p>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/CONTRIBUTING.md">Contribution guide</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/handbook/architecture/system.md">System architecture</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/adr/README.md">Architecture decisions</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/release-packaging.md">Release packaging</a>
+      </section>
+
       <!-- Compatibility matrix -->
-      <section class="mt-20">
+      <section id="compatibility" class="mt-20">
         <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">Compatibility</p>
         <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ds-text-primary">Node-RED 5.x is the supported target.</h2>
         <p class="mt-3 max-w-2xl text-ds-text-secondary">Earlier and future majors are detected and inspected read-only. Destructive edit flows are blocked outside the supported range.</p>
@@ -201,7 +235,7 @@
       </section>
 
       <!-- Overview -->
-      <section class="mt-20 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <section id="overview" class="mt-20 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <article class="rounded-2xl border border-ds-border-default bg-gradient-to-b from-ds-bg-elevated to-ds-bg-surface p-8 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]">
           <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">Overview</p>
           <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ds-text-primary">Configure Node-RED without SSH.</h2>
@@ -234,7 +268,7 @@
       </section>
 
       <!-- Configuration / Security / Recovery — three columns -->
-      <section class="mt-20 grid gap-6 lg:grid-cols-3">
+      <section id="configuration" class="mt-20 grid gap-6 lg:grid-cols-3">
         <article class="rounded-2xl border border-ds-border-default bg-ds-bg-surface/70 p-6">
           <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">Configuration</p>
           <h3 class="mt-3 text-xl font-semibold text-ds-text-primary">Edit settings.js safely.</h3>
@@ -268,50 +302,32 @@
         </article>
       </section>
 
-      <!-- Screenshot placeholders — fresh stamps, see docs/sections/screenshots.md -->
-      <section class="mt-20">
+      <!-- Captured app screenshots; stamp records the capture task. -->
+      <section id="screenshots" class="mt-20">
         <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">
-          Verified captures
+          Current interface
         </p>
         <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ds-text-primary">
-          What the control plane looks like.
+          The Overview in both themes.
         </h2>
         <p class="mt-3 max-w-2xl text-ds-text-secondary">
-          Real screenshots replace these placeholders once the redesigned UI
-          (issue #766) stabilises. See the placeholder policy in
-          <code class="font-mono text-ds-accent-hover">docs/sections/screenshots.md</code>
-          for the capture process.
+          Captured from the current NRCC app with synthetic Playwright fixture data.
+          See <a href="sections/screenshots.md">the capture and freshness policy</a>.
         </p>
-        <div class="mt-6 grid gap-4 lg:grid-cols-3">
-          <figure data-freshness-stamp="slice-h" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
-            <div class="flex aspect-video items-center justify-center rounded-xl border border-ds-border-subtle bg-ds-bg-void/80">
-              <span class="font-mono text-xs uppercase tracking-[0.22em] text-ds-text-muted">Overview placeholder</span>
-            </div>
-            <figcaption class="mt-3 text-sm text-ds-text-secondary">
-              Overview — single command: docker compose up -d.
-            </figcaption>
+        <div class="mt-6 grid gap-4 lg:grid-cols-2">
+          <figure data-freshness-stamp="issue-1084" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
+            <img src="assets/screenshots/overview-light.webp" alt="NRCC Overview showing a running Node-RED host in the light theme." width="1440" height="1000" loading="lazy" class="h-auto w-full rounded-xl border border-ds-border-subtle" />
+            <figcaption class="mt-3 text-sm text-ds-text-secondary">Overview — light theme.</figcaption>
           </figure>
-          <figure data-freshness-stamp="slice-h" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
-            <div class="flex aspect-video items-center justify-center rounded-xl border border-ds-border-subtle bg-ds-bg-void/80">
-              <span class="font-mono text-xs uppercase tracking-[0.22em] text-ds-text-muted">Configuration placeholder</span>
-            </div>
-            <figcaption class="mt-3 text-sm text-ds-text-secondary">
-              Configuration — settings.js editor with restart prompt.
-            </figcaption>
-          </figure>
-          <figure data-freshness-stamp="slice-h" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
-            <div class="flex aspect-video items-center justify-center rounded-xl border border-ds-border-subtle bg-ds-bg-void/80">
-              <span class="font-mono text-xs uppercase tracking-[0.22em] text-ds-text-muted">Security placeholder</span>
-            </div>
-            <figcaption class="mt-3 text-sm text-ds-text-secondary">
-              Security — named control surfaces per authentication domain.
-            </figcaption>
+          <figure data-freshness-stamp="issue-1084" class="rounded-2xl border border-ds-border-default bg-ds-bg-base/60 p-4">
+            <img src="assets/screenshots/overview-dark.webp" alt="NRCC Overview showing a running Node-RED host in the dark theme." width="1440" height="1000" loading="lazy" class="h-auto w-full rounded-xl border border-ds-border-subtle" />
+            <figcaption class="mt-3 text-sm text-ds-text-secondary">Overview — dark theme.</figcaption>
           </figure>
         </div>
       </section>
 
       <!-- Roadmap -->
-      <section class="mt-20">
+      <section id="roadmap" class="mt-20">
         <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">Roadmap status</p>
         <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ds-text-primary">Six of nine clusters green.</h2>
         <p class="mt-3 max-w-2xl text-ds-text-secondary">
@@ -334,7 +350,7 @@
       </section>
 
       <!-- Limitations -->
-      <section class="mt-20 rounded-2xl border border-ds-border-default/40 bg-ds-bg-base/60 p-8 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]">
+      <section id="limitations" class="mt-20 rounded-2xl border border-ds-border-default/40 bg-ds-bg-base/60 p-8 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]">
         <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">
           Limitations
         </p>
@@ -375,7 +391,7 @@
       </section>
 
       <!-- Quick start -->
-      <section class="mt-20 rounded-2xl border border-ds-border-default bg-gradient-to-b from-ds-bg-elevated to-ds-bg-surface p-8 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]">
+      <section id="quick-start" class="mt-20 rounded-2xl border border-ds-border-default bg-gradient-to-b from-ds-bg-elevated to-ds-bg-surface p-8 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]">
         <p class="text-xs font-semibold uppercase tracking-[0.3em] text-ds-accent-hover">
           Quick start
         </p>
@@ -387,42 +403,9 @@
           <code class="rounded bg-ds-bg-void/80 px-1.5 py-0.5 text-sm text-ds-accent-hover">docker-compose.yml</code>,
           one command, one stack.
         </p>
-        <ol class="mt-8 space-y-6">
-          <li class="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
-            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-ds-brand-primary/40 bg-ds-brand-primary/15 font-mono text-sm font-semibold text-ds-brand-hover">01</span>
-            <div class="flex w-full flex-col gap-1">
-              <span class="text-xs uppercase tracking-[0.22em] text-ds-text-tertiary">Drop the compose file</span>
-              <code class="block w-full overflow-x-auto rounded-xl border border-ds-border-default bg-ds-bg-void/80 px-4 py-3 font-mono text-sm text-ds-accent-hover">curl -fsSL https://raw.githubusercontent.com/fgjcarlos/nrcc/main/docker-compose.yml -o docker-compose.yml</code>
-            </div>
-          </li>
-          <li class="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
-            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-ds-brand-primary/40 bg-ds-brand-primary/15 font-mono text-sm font-semibold text-ds-brand-hover">02</span>
-            <div class="flex w-full flex-col gap-1">
-              <span class="text-xs uppercase tracking-[0.22em] text-ds-text-tertiary">Create the encryption key</span>
-              <code class="block w-full overflow-x-auto rounded-xl border border-ds-border-default bg-ds-bg-void/80 px-4 py-3 font-mono text-sm text-ds-accent-hover">printf &#39;NRCC_ENCRYPTION_KEY=%s\n&#39; &quot;$(openssl rand -hex 32)&quot; &gt; .env</code>
-            </div>
-          </li>
-          <li class="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
-            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-ds-brand-primary/40 bg-ds-brand-primary/15 font-mono text-sm font-semibold text-ds-brand-hover">03</span>
-            <div class="flex w-full flex-col gap-1">
-              <span class="text-xs uppercase tracking-[0.22em] text-ds-text-tertiary">Bring it up</span>
-              <code class="block w-full overflow-x-auto rounded-xl border border-ds-border-default bg-ds-bg-void/80 px-4 py-3 font-mono text-sm text-ds-accent-hover">docker compose up -d</code>
-            </div>
-          </li>
-          <li class="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
-            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-ds-brand-primary/40 bg-ds-brand-primary/15 font-mono text-sm font-semibold text-ds-brand-hover">04</span>
-            <div class="flex w-full flex-col gap-1">
-              <span class="text-xs uppercase tracking-[0.22em] text-ds-text-tertiary">Open NRCC and create the admin</span>
-              <code class="block w-full overflow-x-auto rounded-xl border border-ds-border-default bg-ds-bg-void/80 px-4 py-3 font-mono text-sm text-ds-accent-hover">http://localhost:3001</code>
-            </div>
-          </li>
-        </ol>
-        <p class="mt-8 text-sm text-ds-text-tertiary">
-          The image is published as
-          <a class="text-ds-accent-hover underline-offset-4 hover:underline" href="https://github.com/fgjcarlos/nrcc/pkgs/container/nrcc">ghcr.io/fgjcarlos/nrcc</a>
-          for <code class="font-mono text-ds-accent-hover">linux/amd64</code>,
-          <code class="font-mono text-ds-accent-hover">linux/arm64</code>, and
-          <code class="font-mono text-ds-accent-hover">linux/armv7</code>.
+        <p class="mt-4 max-w-2xl text-ds-text-secondary">
+          Follow the single canonical <a class="text-ds-accent-hover underline" href="https://github.com/fgjcarlos/nrcc/blob/main/docs/operations/docker-stack.md#bring-up">Docker Compose bring-up procedure</a> for commands, secrets, first login, and health verification.
+          The image is published as <a class="text-ds-accent-hover underline" href="https://github.com/fgjcarlos/nrcc/pkgs/container/nrcc">ghcr.io/fgjcarlos/nrcc</a> for <code>linux/amd64</code>, <code>linux/arm64</code>, and <code>linux/armv7</code>.
         </p>
       </section>
 

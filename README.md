@@ -63,54 +63,30 @@ Every configuration change follows the same seven steps. None of them are option
 
 Each surface is independent. Compromising one does not automatically compromise the others.
 
+## Documentation by task
+
+- [Start](docs/sections/start.md) — prerequisites and canonical Compose bring-up.
+- [Operate](docs/sections/operate.md) — upgrades, backups, access, logs, and recovery.
+- [Configure](docs/sections/configure.md) — settings, defaults, and restart behavior.
+- [Security](docs/sections/security.md) — auth boundaries and exposure guidance.
+- [Reference](docs/sections/reference.md) — environment contract, API, compatibility, and limits.
+- [Contribute](docs/sections/contribute.md) — architecture, contribution, and release guidance.
+
 ## Quick start (Docker)
 
-One stack = one NRCC + one Node-RED + one persistent volume. Distinct host ports per stack.
+One stack = one NRCC + one Node-RED + one persistent volume.
 
 ### 1. Bring up the stack
 
-For a ready-to-use install from the latest published release, run:
+Follow the canonical [Compose bring-up guide](docs/operations/docker-stack.md#bring-up) for manual installs, first-login safety, ports, and verification. For a ready-to-use host install, use the [bootstrap installer](docs/production-install-launch-guide.md#bootstrap-installer); release candidates must be selected explicitly.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/fgjcarlos/nrcc/main/docs/install.sh | sh
-```
-
-The installer prepares the encryption key, pulls the released image (`ghcr.io/fgjcarlos/nrcc`), starts the stack and waits until it is ready. Nothing is compiled on the host. Release candidates are never the latest release, so install them explicitly (`… | sh -s -- v1.0.0-rc.1`); see the [production install guide](docs/production-install-launch-guide.md).
-
-To configure the stack manually from a checkout (`--build` compiles this checkout; drop it to run the released image):
-
-```bash
-git clone https://github.com/fgjcarlos/nrcc.git
-cd nrcc
-cp .env.example .env
-# Generate real secrets:
-echo "JWT_SECRET=$(openssl rand -base64 48)" >> .env
-echo "NRCC_ENCRYPTION_KEY=$(openssl rand -base64 48)" >> .env
-docker compose up -d --build
-```
-
-Open <http://localhost:3001> for the NRCC UI and <http://localhost:1880> for the Node-RED editor. The compose binds to `127.0.0.1`; reach those ports over Tailscale Serve (`sudo tailscale serve --bg --https=3001 http://localhost:3001`) or change the binding to `0.0.0.0` for LAN access.
-
-On first boot, create the initial administrator with the one-time setup token from `docker compose logs nrcc`. The setup request requires `X-Setup-Reset-Token`; the token is consumed by successful setup and cannot be reused. Keep the setup token private and follow [setup recovery](docs/setup-recovery.md) for deliberate host-side recovery. If this is a pre-fix install that is already configured, stop NRCC and remove any stale setup token from its data volume unless you intentionally authorize recovery.
-
-The full env contract (every variable, defaults, restart requirements, per-stack guarantees) lives in [docs/configuration/env-contract.md](docs/configuration/env-contract.md). For day-to-day operations, see [docs/operations/docker-stack.md](docs/operations/docker-stack.md).
+The full env contract (every variable, defaults, restart requirements, per-stack guarantees) lives in [docs/configuration/env-contract.md](docs/configuration/env-contract.md).
 
 ### 2. Add a second instance
 
-Each stack is one container with one NRCC and one Node-RED. Run a second stack from the same compose file under its own project name, with its own settings file:
+Use the [multi-instance procedure](docs/operations/docker-stack.md#multi-instance), which covers project names, separate secrets, host ports, and volumes.
 
-```bash
-umask 077
-cat > stack-b.conf <<EOF
-NRCC_ENCRYPTION_KEY=$(openssl rand -base64 48)
-JWT_SECRET=$(openssl rand -base64 48)
-NRCC_HOST_PORT=3002
-NODE_RED_HOST_PORT=1881
-EOF
-docker compose -p nrcc-b --env-file stack-b.conf up -d --build
-```
-
-Two stacks on the same host MUST differ on the Compose project name (it namespaces the volumes), `NRCC_HOST_PORT`, `NODE_RED_HOST_PORT`, `NRCC_ENCRYPTION_KEY`, and `JWT_SECRET`. The in-container `PORT`, `NODE_RED_PORT` and `DATA_DIR` are pinned and identical. The acceptance suite checks this for its own stacks; on an operator's host nothing enforces it yet. See [Per-stack guarantees](docs/configuration/env-contract.md#per-stack-guarantees).
+For backups, upgrades, rollback, and other day-to-day operations, see the [Docker stack guide](docs/operations/docker-stack.md).
 
 ## Configuration
 
