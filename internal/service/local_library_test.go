@@ -36,7 +36,7 @@ func TestLocalLibraryServiceRegisterReplaceListAndRemove(t *testing.T) {
 	}
 	oldDirectory := manifest.Libraries["sample"].Directory
 	oldPath := filepath.Join(dir, "lib", oldDirectory, filepath.FromSlash(listed[0].EntryPoint))
-	oldData, err := os.ReadFile(oldPath)
+	oldData, err := os.ReadFile(oldPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(oldData) != "module.exports = 'first';\n" {
 		t.Fatalf("registered entry = %q, err=%v", oldData, err)
 	}
@@ -53,7 +53,7 @@ func TestLocalLibraryServiceRegisterReplaceListAndRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	newDirectory := manifest.Libraries["sample"].Directory
-	settings, err := os.ReadFile(settingsPath)
+	settings, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || strings.Contains(string(settings), oldPath) || !strings.Contains(string(settings), newDirectory) {
 		t.Fatalf("settings after replacement = %s, err=%v", settings, err)
 	}
@@ -70,7 +70,7 @@ func TestLocalLibraryServiceRegisterReplaceListAndRemove(t *testing.T) {
 	if err != nil || len(listed) != 0 {
 		t.Fatalf("List after remove = %+v, %v", listed, err)
 	}
-	settings, err = os.ReadFile(settingsPath)
+	settings, err = os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || strings.Contains(string(settings), "nrcc:local-library") || strings.Contains(string(settings), "require(\""+filepath.Join(dir, "lib")) {
 		t.Fatalf("remove left managed require: %s, err=%v", settings, err)
 	}
@@ -123,10 +123,10 @@ func TestLocalLibraryServiceKeepsOtherOwnedAliasesAcrossLifecycle(t *testing.T) 
 		t.Fatalf("replaced first generation was not removed: %v", err)
 	}
 	newFirstEntry := filepath.Join(dir, "lib", afterReplace.Libraries["first"].Directory, filepath.FromSlash(afterReplace.Libraries["first"].EntryPoint))
-	if data, err := os.ReadFile(newFirstEntry); err != nil || string(data) != "module.exports = 'first-v2';\n" {
+	if data, err := os.ReadFile(newFirstEntry); err != nil || string(data) != "module.exports = 'first-v2';\n" { // #nosec G304 -- t.TempDir() path
 		t.Fatalf("new first generation = %q, err=%v", data, err)
 	}
-	settingsAfterReplace, err := os.ReadFile(settingsPath)
+	settingsAfterReplace, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || !strings.Contains(string(settingsAfterReplace), afterReplace.Libraries["first"].Directory) || !strings.Contains(string(settingsAfterReplace), before.Libraries["second"].Directory) {
 		t.Fatalf("replacement settings lost one alias: %s, err=%v", settingsAfterReplace, err)
 	}
@@ -143,7 +143,7 @@ func TestLocalLibraryServiceKeepsOtherOwnedAliasesAcrossLifecycle(t *testing.T) 
 	if _, err := os.Stat(newFirstEntry); !os.IsNotExist(err) {
 		t.Fatalf("removed first generation remains: %v", err)
 	}
-	settingsAfterRemove, err := os.ReadFile(settingsPath)
+	settingsAfterRemove, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || strings.Contains(string(settingsAfterRemove), `"first":`) || !strings.Contains(string(settingsAfterRemove), `"second": require(`) || !strings.Contains(string(settingsAfterRemove), "operator: true") {
 		t.Fatalf("remove first changed unrelated settings: %s, err=%v", settingsAfterRemove, err)
 	}
@@ -151,7 +151,7 @@ func TestLocalLibraryServiceKeepsOtherOwnedAliasesAcrossLifecycle(t *testing.T) 
 	if err := register("operator", "module.exports = 'collision';\n"); err == nil {
 		t.Fatal("operator alias collision accepted")
 	}
-	collisionAfter, err := os.ReadFile(settingsPath)
+	collisionAfter, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(collisionAfter) != collisionBefore {
 		t.Fatalf("rejected collision changed settings: %s, err=%v", collisionAfter, err)
 	}
@@ -178,7 +178,7 @@ func TestLocalLibraryServiceFallsBackWhenRuntimeAdapterIsUnsupported(t *testing.
 	if err := service.Register(context.Background(), "sample", source, ""); err != nil {
 		t.Fatalf("Register without runtime adapter: %v", err)
 	}
-	settings, err := os.ReadFile(settingsPath)
+	settings, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || !strings.Contains(string(settings), "nrcc:local-library") {
 		t.Fatalf("settings fallback failed: %s, err=%v", settings, err)
 	}
@@ -206,7 +206,7 @@ func TestLocalLibraryServiceRejectsCollisionWithoutWriting(t *testing.T) {
 	if err := service.Register(context.Background(), "os", source, ""); err == nil {
 		t.Fatal("colliding alias was accepted")
 	}
-	got, err := os.ReadFile(settingsPath)
+	got, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(got) != settings {
 		t.Fatalf("collision changed settings.js: %q, err=%v", got, err)
 	}
@@ -259,7 +259,7 @@ func TestLocalLibraryServiceReadinessFailurePreservesPreviousGeneration(t *testi
 	if err := service.Register(context.Background(), "sample", first, ""); err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.ReadFile(settingsPath)
+	before, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +278,7 @@ func TestLocalLibraryServiceReadinessFailurePreservesPreviousGeneration(t *testi
 	if err := service.Register(context.Background(), "sample", second, ""); !errors.Is(err, ErrReadinessNotReady) {
 		t.Fatalf("replacement error = %v, want readiness failure", err)
 	}
-	after, err := os.ReadFile(settingsPath)
+	after, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(after) != string(before) {
 		t.Fatalf("settings changed on readiness failure: %q, err=%v", after, err)
 	}
@@ -311,7 +311,7 @@ func TestLocalLibraryServiceFailedRestartPreservesPreviousGenerationAndSettings(
 	if err := service.Register(context.Background(), "sample", first, ""); err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.ReadFile(settingsPath)
+	before, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +326,7 @@ func TestLocalLibraryServiceFailedRestartPreservesPreviousGenerationAndSettings(
 	if err := service.Register(context.Background(), "sample", second, ""); err == nil {
 		t.Fatal("replacement succeeded despite restart failure")
 	}
-	after, err := os.ReadFile(settingsPath)
+	after, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(after) != string(before) {
 		t.Fatalf("settings changed on failed restart: %q, err=%v", after, err)
 	}
@@ -405,7 +405,7 @@ func TestLocalLibraryServicePackageExposureRestoresBeforeRuntimeRollbackRestart(
 			t.Errorf("recovery restart link: %v", err)
 			return
 		}
-		data, err := os.ReadFile(filepath.Join(dir, "node_modules", link, "package.json"))
+		data, err := os.ReadFile(filepath.Join(dir, "node_modules", link, "package.json")) // #nosec G304 -- t.TempDir() path
 		if err != nil || !strings.Contains(string(data), `"version":"1.0.0"`) {
 			t.Errorf("recovery restart observed package %s, err=%v", data, err)
 		}
@@ -443,7 +443,7 @@ func TestLocalLibraryServicePackageExposureRestoresWhenRuntimeApplyRejectsBefore
 	if err := service.RegisterWithOptions(context.Background(), "sample", source, "", LocalLibraryOptions{ExposePackage: true}); err == nil {
 		t.Fatal("runtime rejection was ignored")
 	}
-	gotSettings, err := os.ReadFile(settingsPath)
+	gotSettings, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(gotSettings) != settings {
 		t.Fatalf("settings after rejected apply = %q, %v", gotSettings, err)
 	}
@@ -483,7 +483,7 @@ func TestLocalLibraryServicePackageExposurePreservesCandidateOnPendingMarkerClea
 	if err != nil || manifest.Libraries["sample"].PackageVersion != "2.0.0" {
 		t.Fatalf("candidate ownership after marker failure = %+v, %v", manifest, err)
 	}
-	settings, err := os.ReadFile(settingsPath)
+	settings, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || !strings.Contains(string(settings), manifest.Libraries["sample"].Directory) {
 		t.Fatalf("candidate settings after marker failure = %s, %v", settings, err)
 	}
@@ -532,7 +532,7 @@ func TestLocalLibraryServicePackageExposurePreservesOtherDependencies(t *testing
 		t.Fatal(err)
 	}
 	var got map[string]json.RawMessage
-	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	data, err := os.ReadFile(filepath.Join(dir, "package.json")) // #nosec G304 -- t.TempDir() path
 	if err != nil || json.Unmarshal(data, &got) != nil {
 		t.Fatalf("read updated package.json: %v", err)
 	}
@@ -546,7 +546,7 @@ func TestLocalLibraryServicePackageExposurePreservesOtherDependencies(t *testing
 	if err := service.Remove(context.Background(), "sample"); err != nil {
 		t.Fatal(err)
 	}
-	data, err = os.ReadFile(filepath.Join(dir, "package.json"))
+	data, err = os.ReadFile(filepath.Join(dir, "package.json")) // #nosec G304 -- t.TempDir() path
 	if err != nil || json.Unmarshal(data, &got) != nil {
 		t.Fatalf("read package.json after remove: %v", err)
 	}
@@ -572,7 +572,7 @@ func TestLocalLibraryServicePackageExposureRejectsConflictingModuleWithoutWrites
 	if err := service.RegisterWithOptions(context.Background(), "sample", source, "", LocalLibraryOptions{ExposePackage: true}); err == nil {
 		t.Fatal("existing unowned module accepted")
 	}
-	gotSettings, err := os.ReadFile(settingsPath)
+	gotSettings, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(gotSettings) != settings {
 		t.Fatalf("rejected registration changed settings: %q, %v", gotSettings, err)
 	}
@@ -619,7 +619,7 @@ func TestLocalLibraryServicePackageExposureRejectsBuiltinAndPackageDependencyCol
 			if err := service.RegisterWithOptions(context.Background(), "sample", source, "", LocalLibraryOptions{ExposePackage: true}); err == nil {
 				t.Fatal("reserved or conflicting package name accepted")
 			}
-			gotSettings, err := os.ReadFile(settingsPath)
+			gotSettings, err := os.ReadFile(settingsPath) // #nosec G304 -- t.TempDir() path
 			if err != nil || string(gotSettings) != settings {
 				t.Fatalf("rejected registration changed settings: %q, %v", gotSettings, err)
 			}
@@ -654,7 +654,7 @@ func assertLocalLibraryPackageState(t *testing.T, root, packageName, version str
 	var manifest struct {
 		Dependencies map[string]string `json:"dependencies"`
 	}
-	data, err := os.ReadFile(filepath.Join(root, "package.json"))
+	data, err := os.ReadFile(filepath.Join(root, "package.json")) // #nosec G304 -- t.TempDir() path
 	if exists {
 		if err != nil || json.Unmarshal(data, &manifest) != nil || !strings.HasPrefix(manifest.Dependencies[packageName], "file:lib/") {
 			t.Fatalf("root package dependencies = %s, err=%v", data, err)
@@ -664,7 +664,7 @@ func assertLocalLibraryPackageState(t *testing.T, root, packageName, version str
 		if err != nil || !strings.Contains(filepath.ToSlash(target), ".nrcc-package") {
 			t.Fatalf("module link = %q, err=%v", target, err)
 		}
-		adapterManifest, err := os.ReadFile(filepath.Join(filepath.Dir(modulePath), target, "package.json"))
+		adapterManifest, err := os.ReadFile(filepath.Join(filepath.Dir(modulePath), target, "package.json")) // #nosec G304 -- t.TempDir() path
 		if err != nil || !strings.Contains(string(adapterManifest), `"version":"`+version+`"`) {
 			t.Fatalf("adapter manifest = %s, err=%v", adapterManifest, err)
 		}
