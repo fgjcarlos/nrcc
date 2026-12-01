@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Backups are now durable before retention runs (#1136): the rewritten archive is fsynced before the rename and the
+  backup directory after it, and a failed sync fails the backup
+  without pruning older archives. See `docs/operations/backups.md`.
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
