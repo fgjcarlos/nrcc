@@ -2040,6 +2040,111 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/libraries/local:
+    get:
+      tags: [Libraries]
+      operationId: listLocalLibraries
+      summary: List managed local libraries
+      description: Returns local libraries registered under functionGlobalContext. This endpoint is admin-only.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Local library list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_LocalLibraryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/libraries/local/{alias}:
+    put:
+      tags: [Libraries]
+      operationId: registerLocalLibrary
+      summary: Register or replace a local library
+      description: >-
+        Admin-only multipart upload. `kind` is `single`, `directory`, or `zip`;
+        `entryPoint` is optional and is a slash-separated path within the upload.
+        Optional `exposePackage` accepts exactly `true` or `false` (default `false`);
+        when true, a valid package.json is exposed through the Function node Modules tab.
+        For `single` and `zip`, send exactly one binary part named `file`; its
+        filename extension identifies the file type, and its sanitized basename
+        is the file path. For `directory`, send each file as a binary part whose
+        field name is `file:<relative path>` (for example, `file:src/index.js`).
+        The relative path is authoritative; the multipart filename is ignored.
+        Paths must be relative slash-separated paths and files must use supported
+        JavaScript/JSON extensions. Uploads are limited to 32 MiB of file data and
+        256 files; request bodies are capped at 33 MiB. Symlinks and unsafe paths
+        are rejected. `single` accepts JavaScript files; `zip` requires a `.zip` file.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: alias
+          in: path
+          required: true
+          schema:
+            type: string
+          description: JavaScript identifier used as the functionGlobalContext key.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/LocalLibraryUpload"
+      responses:
+        "200":
+          description: Local library registered or replaced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_LocalLibraryInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          description: Upload exceeds the size or part-count limit
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      tags: [Libraries]
+      operationId: removeLocalLibrary
+      summary: Remove a local library
+      description: Admin-only. Unregisters the alias and removes its managed files.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: alias
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Registered JavaScript identifier.
+      responses:
+        "204":
+          description: Local library removed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /api/libraries/install:
     post:
       tags: [Libraries]
@@ -4618,6 +4723,47 @@ components:
         repository:
           type: string
 
+    LocalLibraryUpload:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [single, directory, zip]
+        entryPoint:
+          type: string
+          description: Optional slash-separated JavaScript entry point within the uploaded files.
+        exposePackage:
+          type: string
+          enum: ["true", "false"]
+          description: Optional package exposure flag; defaults to false. Duplicate fields are rejected.
+        file:
+          type: string
+          format: binary
+          description: Required once for single and zip uploads; ignored for directory uploads.
+      additionalProperties:
+        type: string
+        format: binary
+        description: Directory file part named file:<relative path>; field path, not filename, determines its destination.
+
+    LocalLibraryInfo:
+      type: object
+      required: [alias, entryPoint, size, updatedAt]
+      properties:
+        alias:
+          type: string
+        entryPoint:
+          type: string
+        size:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+        packageName:
+          type: string
+          description: Present when this library is exposed as a local package.
+
     InstallLibraryRequest:
       type: object
       required: [name]
@@ -5631,6 +5777,40 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/LibraryInfo"
+
+    SuccessEnvelope_LocalLibraryList:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              example: true
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/LocalLibraryInfo"
+
+    SuccessEnvelope_LocalLibraryInfo:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              example: true
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/LocalLibraryInfo"
 
     SuccessEnvelope_LibraryInstallResult:
       allOf:
