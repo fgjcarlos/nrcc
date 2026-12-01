@@ -100,6 +100,43 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
   })
 
+  test('admin registers a local JavaScript library with fixture API mocks', async ({ page }) => {
+    await login(page)
+    let registered: { alias: string; entryPoint: string; size: number; updatedAt: string } | null = null
+    let uploadBody = ''
+    let initialListStatus: number | undefined
+    page.on('response', (response) => {
+      if (response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/libraries/local' && initialListStatus === undefined) {
+        initialListStatus = response.status()
+      }
+    })
+    await page.route('**/api/libraries/local**', async (route) => {
+      const request = route.request()
+      if (request.method() === 'GET' && registered) {
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(envelope([registered])) })
+      } else if (request.method() === 'PUT') {
+        uploadBody = request.postData() ?? ''
+        registered = { alias: 'smokeHelper', entryPoint: 'index.js', size: 23, updatedAt: '2026-01-01T00:00:00.000Z' }
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(envelope(registered)) })
+      } else {
+        await route.fallback()
+      }
+    })
+    await page.goto('/maintenance/libraries')
+    await page.getByLabel('Alias', { exact: true }).fill('smokeHelper')
+    await page.getByLabel('Upload JavaScript file').setInputFiles({
+      name: 'index.js',
+      mimeType: 'text/javascript',
+      buffer: Buffer.from('module.exports = true;'),
+    })
+    await page.getByRole('button', { name: 'Register local library' }).click()
+    await expect(page.getByRole('cell', { name: 'smokeHelper', exact: true })).toBeVisible()
+    expect(initialListStatus).toBe(200)
+    expect(uploadBody).toContain('name="kind"\r\n\r\nsingle')
+    expect(uploadBody).toContain('name="file"; filename="index.js"')
+    expect(uploadBody).toContain('module.exports = true;')
+  })
+
   test('admin configures SFTP credentials and initializes/tests with browser API mocks', async ({ page }) => {
     await login(page)
     const restic = await installResticMocks(page)
