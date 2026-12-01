@@ -72,7 +72,8 @@ func (s *LocalLibraryService) RegisterWithOptions(ctx context.Context, alias, so
 	if err != nil {
 		return fmt.Errorf("create local library staging directory: %w", err)
 	}
-	defer os.RemoveAll(tmp)
+	// Staging cleanup is best-effort; the operation's own error is the reported cause.
+	defer func() { _ = os.RemoveAll(tmp) }()
 	stage, err := StageLocalLibrary(LocalLibraryInput{Alias: alias, SourcePath: sourcePath, EntryPoint: entryPoint}, tmp)
 	if err != nil {
 		return err
@@ -154,24 +155,24 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 		if stage != nil {
 			generationPath := filepath.Join(s.libraryRoot(), filepath.FromSlash(newDir))
 			if err := s.copyGeneration(stage.Directory, generationPath); err != nil {
-				removeCandidateGeneration(generationPath)
+				_ = removeCandidateGeneration(generationPath) // Best-effort: the copy failure above is the reported cause.
 				return "", nil, nil, err
 			}
 			newRecord := localLibraryRecord{Alias: alias, EntryPoint: stage.EntryPoint, Directory: newDir, Size: stage.TotalBytes, UpdatedAt: time.Now().UTC()}
 			if options.ExposePackage {
 				name, version, err := readLocalLibraryPackageMetadata(generationPath)
 				if err != nil {
-					removeCandidateGeneration(generationPath)
+					_ = removeCandidateGeneration(generationPath) // Best-effort: the metadata failure above is the reported cause.
 					return "", nil, nil, err
 				}
 				for otherAlias, item := range manifest.Libraries {
 					if otherAlias != alias && item.PackageName == name {
-						removeCandidateGeneration(generationPath)
+						_ = removeCandidateGeneration(generationPath) // Best-effort: the ownership conflict above is the reported cause.
 						return "", nil, nil, fmt.Errorf("local library package name %q is already owned by alias %q", name, otherAlias)
 					}
 				}
 				if _, err := writeLocalLibraryPackageAdapter(generationPath, filepath.ToSlash(filepath.Join("lib", newDir)), name, version, stage.EntryPoint); err != nil {
-					removeCandidateGeneration(generationPath)
+					_ = removeCandidateGeneration(generationPath) // Best-effort: the adapter failure above is the reported cause.
 					return "", nil, nil, err
 				}
 				newRecord.PackageName, newRecord.PackageVersion = name, version
@@ -183,7 +184,7 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 						return "", nil, nil, errors.Join(err, fmt.Errorf("restore partial package exposure: %w", restoreErr))
 					}
 				}
-				removeCandidateGeneration(generationPath)
+				_ = removeCandidateGeneration(generationPath) // Best-effort: the switch failure above is the reported cause.
 				return "", nil, nil, err
 			}
 			manifest.Libraries[alias] = newRecord
@@ -205,7 +206,7 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 				}
 			}
 			if newDir != "" && packageRestored {
-				removeCandidateGeneration(filepath.Join(s.libraryRoot(), filepath.FromSlash(newDir)))
+				_ = removeCandidateGeneration(filepath.Join(s.libraryRoot(), filepath.FromSlash(newDir))) // Best-effort: the manifest failure above is the reported cause.
 			}
 			return "", nil, nil, err
 		}
@@ -402,10 +403,12 @@ func (s *LocalLibraryService) copyGeneration(source, destination string) error {
 		if entry.Type()&os.ModeSymlink != 0 {
 			return errors.New("staged library unexpectedly contains symlink")
 		}
+		// #nosec G304,G122 -- path is enumerated from the staging directory StageLocalLibrary created; symlinks are rejected in this same callback and the source is not request input.
 		in, err := os.Open(path)
 		if err != nil {
 			return err
 		}
+		// #nosec G304 -- target is an NRCC-owned library generation directory plus a relative path from that walk, not request input.
 		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			_ = in.Close()
