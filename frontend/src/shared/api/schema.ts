@@ -96,7 +96,8 @@ export interface paths {
         /**
          * Initial admin setup
          * @description Creates the first admin using the one-time `X-Setup-Reset-Token` from
-         *     the NRCC startup log. On an already-configured instance, only a new
+         *     the token file (`$DATA_DIR/.nrcc-setup-token`; the NRCC startup log prints its
+         *     path). On an already-configured instance, only a new
          *     recovery token provisioned on the host authorizes this operation.
          *     NRCC consumes the token before creating the account and sets an
          *     httpOnly refresh cookie on success.
@@ -475,7 +476,7 @@ export interface paths {
         put?: never;
         /**
          * Save raw settings.js content
-         * @description **Admin only.** Overwrites the `settings.js` file with the supplied content.
+         * @description **Admin only.** Overwrites the `settings.js` file with the supplied content. `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
          */
         post: operations["postSettingsRaw"];
         delete?: never;
@@ -610,7 +611,7 @@ export interface paths {
         put?: never;
         /**
          * Create a backup
-         * @description Triggers an immediate manual backup.
+         * @description Triggers an immediate manual backup. `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
          */
         post: operations["postBackup"];
         delete?: never;
@@ -857,14 +858,11 @@ export interface paths {
          *     credentials and flow secrets do not leave the network in
          *     cleartext.
          *
-         *     **Passing the passphrase (#670):** send it in the
-         *     `X-Backup-Password` request header. The previous `?password=…`
-         *     query-parameter form is **deprecated** and will be removed in a
-         *     future release — the URL ends up in browser history and in any
-         *     reverse-proxy access log, both of which leak the bearer secret
-         *     that unlocks the export. The query form is still accepted for
-         *     one release cycle of backwards compatibility and emits a
-         *     deprecation warning in the server log.
+         *     **Passing the passphrase (#670, #1126):** send it in the
+         *     `X-Backup-Password` request header. The former `?password=…`
+         *     query-parameter form is no longer supported: a request that carries
+         *     a `password` query parameter is rejected with 400
+         *     `PASSWORD_QUERY_UNSUPPORTED` and no archive is streamed.
          */
         get: operations["downloadBackup"];
         put?: never;
@@ -888,6 +886,7 @@ export interface paths {
          * Restore a backup
          * @description Restores Node-RED data from the specified backup. A pre-restore backup is
          *     created automatically before restoring. Returns the ID of that pre-restore backup.
+         *     `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
          */
         post: operations["restoreBackup"];
         delete?: never;
@@ -962,6 +961,7 @@ export interface paths {
          *     single NRCC ZIP archive is integrity-validated, and the existing
          *     safety-backed atomic restore path publishes the validated files. The
          *     current state is saved as a pre-restore backup before publication.
+         *     `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
          */
         post: operations["restoreProviderSnapshot"];
         delete?: never;
@@ -1098,7 +1098,8 @@ export interface paths {
          *     environment (the launch reconciles the global-config mirror). When
          *     Node-RED is not running the mirror is reconciled immediately and no
          *     restart happens. `409 APPLY_IN_FLIGHT` when another apply holds the
-         *     data-dir lock; `503 NODE_RED_SYNC_UNAVAILABLE` when management is disabled.
+         *     data-dir lock; `409 RESTORE_PENDING` while a failed restore rollback
+         *     awaits boot recovery; `503 NODE_RED_SYNC_UNAVAILABLE` when management is disabled.
          */
         post: operations["postEnvApply"];
         delete?: never;
@@ -1305,6 +1306,7 @@ export interface paths {
          * Revert to a flow version
          * @description Reverts all flows to the specified snapshot. A pre-revert snapshot is
          *     captured automatically before overwriting.
+         *     `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
          */
         post: operations["revertFlowVersion"];
         delete?: never;
@@ -1365,6 +1367,50 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/local": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List managed local libraries
+         * @description Returns local libraries registered under functionGlobalContext. This endpoint is admin-only.
+         */
+        get: operations["listLocalLibraries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/local/{alias}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register or replace a local library
+         * @description Admin-only multipart upload. `kind` is `single`, `directory`, or `zip`; `entryPoint` is optional and is a slash-separated path within the upload. Optional `exposePackage` accepts exactly `true` or `false` (default `false`); when true, a valid package.json is exposed through the Function node Modules tab. For `single` and `zip`, send exactly one binary part named `file`; its filename extension identifies the file type, and its sanitized basename is the file path. For `directory`, send each file as a binary part whose field name is `file:<relative path>` (for example, `file:src/index.js`). The relative path is authoritative; the multipart filename is ignored. Paths must be relative slash-separated paths and files must use supported JavaScript/JSON extensions. Uploads are limited to 32 MiB of file data and 256 files; request bodies are capped at 33 MiB. Symlinks and unsafe paths are rejected. `single` accepts JavaScript files; `zip` requires a `.zip` file. `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
+         */
+        put: operations["registerLocalLibrary"];
+        post?: never;
+        /**
+         * Remove a local library
+         * @description Admin-only. Unregisters the alias and removes its managed files. `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
+         */
+        delete: operations["removeLocalLibrary"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2915,6 +2961,34 @@ export interface components {
             homepage?: string;
             repository?: string;
         };
+        LocalLibraryUpload: {
+            /** @enum {string} */
+            kind: "single" | "directory" | "zip";
+            /** @description Optional slash-separated JavaScript entry point within the uploaded files. */
+            entryPoint?: string;
+            /**
+             * @description Optional package exposure flag; defaults to false. Duplicate fields are rejected.
+             * @enum {string}
+             */
+            exposePackage?: "true" | "false";
+            /**
+             * Format: binary
+             * @description Required once for single and zip uploads; ignored for directory uploads.
+             */
+            file?: string;
+        } & {
+            [key: string]: string;
+        };
+        LocalLibraryInfo: {
+            alias: string;
+            entryPoint: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Present when this library is exposed as a local package. */
+            packageName?: string;
+        };
         InstallLibraryRequest: {
             /** @description npm registry package name to install, optionally with a tag or version selector. URLs, aliases, and file paths are not accepted. */
             name: string;
@@ -3444,6 +3518,22 @@ export interface components {
         } & {
             data?: components["schemas"]["LibraryInfo"][];
         };
+        SuccessEnvelope_LocalLibraryList: {
+            /** @example true */
+            success: boolean;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["LocalLibraryInfo"][];
+        };
+        SuccessEnvelope_LocalLibraryInfo: {
+            /** @example true */
+            success: boolean;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["LocalLibraryInfo"];
+        };
         SuccessEnvelope_LibraryInstallResult: {
             /** @enum {boolean} */
             success: true;
@@ -3884,7 +3974,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description One-time token from the startup log or provisioned on the host for recovery. */
+                /** @description One-time token from the setup token file or provisioned on the host for recovery. */
                 "X-Setup-Reset-Token": string;
             };
             path?: never;
@@ -4466,6 +4556,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     getPresets: {
@@ -4671,6 +4762,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5046,6 +5138,7 @@ export interface operations {
                     "application/octet-stream": string;
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -5074,6 +5167,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5183,6 +5277,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             /** @description Provider snapshot unavailable or invalid */
             502: {
                 headers: {
@@ -5635,6 +5730,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
@@ -5708,6 +5804,95 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listLocalLibraries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local library list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_LocalLibraryList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerLocalLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description JavaScript identifier used as the functionGlobalContext key. */
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["LocalLibraryUpload"];
+            };
+        };
+        responses: {
+            /** @description Local library registered or replaced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_LocalLibraryInfo"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            /** @description Upload exceeds the size or part-count limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    removeLocalLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registered JavaScript identifier. */
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local library removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     installLibrary: {

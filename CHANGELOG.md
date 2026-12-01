@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix — stale API types (#1138):** regenerated
+  `frontend/src/shared/api/schema.ts` from `docs/openapi.yaml` (adds
+  `/api/libraries/local*`) and added a CI drift check to the frontend job that
+  fails when the generated file differs from a fresh `pnpm gen:api`.
 - **Security — operator-facing behavior change:** the first-run setup token is
   no longer written to the startup log (#1125). The log now prints only the
   token file path; read the token with
