@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -71,6 +73,10 @@ var (
 	ErrMfaRecoveryExhausted = errors.New("mfa: no unused recovery codes")
 	ErrMfaRecoveryCodeUsed  = errors.New("mfa: recovery code already used")
 	errMfaRecoveryNotFound  = errors.New("mfa: recovery code not found")
+
+	// ErrMfaEncryptionKeyRequired is returned when a TOTP seed must be
+	// encrypted or decrypted but NRCC_ENCRYPTION_KEY is not configured.
+	ErrMfaEncryptionKeyRequired = errors.New("NRCC_ENCRYPTION_KEY is not configured; cannot store or read an MFA seed")
 )
 
 // MfaService owns the on-disk MFA state plus the in-memory mfaToken
@@ -79,6 +85,8 @@ var (
 type MfaService struct {
 	authSvc *AuthService
 	store   *store.JSONStore[model.MfaStore]
+	// encryptionKey seals TOTP seeds at rest (#1131). Empty means unset.
+	encryptionKey string
 
 	mu            sync.Mutex
 	pendingTokens map[string]pendingMfa
@@ -93,16 +101,61 @@ type pendingMfa struct {
 	used      bool
 }
 
-// NewMfaService wires the JSON store at dataDir/mfa.json.
-func NewMfaService(dataDir string, authSvc *AuthService) *MfaService {
+// MfaServiceOption customizes NewMfaService.
+type MfaServiceOption func(*MfaService)
+
+// WithMfaEncryptionKey overrides the NRCC_ENCRYPTION_KEY default.
+func WithMfaEncryptionKey(key string) MfaServiceOption {
+	return func(s *MfaService) { s.encryptionKey = key }
+}
+
+// NewMfaService wires the JSON store at dataDir/mfa.json. TOTP seeds are
+// encrypted with NRCC_ENCRYPTION_KEY unless WithMfaEncryptionKey overrides it.
+func NewMfaService(dataDir string, authSvc *AuthService, opts ...MfaServiceOption) *MfaService {
 	path := dataDir + string('/') + "mfa.json"
 	mfaStore := store.NewJSONStore[model.MfaStore](path)
 	authSvc.mfaStore = mfaStore
-	return &MfaService{
+	svc := &MfaService{
 		authSvc:       authSvc,
 		store:         mfaStore,
+		encryptionKey: os.Getenv("NRCC_ENCRYPTION_KEY"),
 		pendingTokens: make(map[string]pendingMfa),
 	}
+	for _, opt := range opts {
+		opt(svc)
+	}
+	return svc
+}
+
+// openSecret returns the plaintext seed of row. Legacy plaintext seeds
+// (written before #1131) are returned as is; encrypted ones need the key.
+func (s *MfaService) openSecret(row *model.MfaEnrollment) (string, error) {
+	if !IsEncrypted(row.Secret) {
+		return row.Secret, nil
+	}
+	if s.encryptionKey == "" {
+		return "", ErrMfaEncryptionKeyRequired
+	}
+	secret, err := Decrypt(row.Secret, s.encryptionKey)
+	if err != nil {
+		return "", fmt.Errorf("decrypt MFA seed (wrong NRCC_ENCRYPTION_KEY?): %w", err)
+	}
+	return secret, nil
+}
+
+// sealSecret encrypts a legacy plaintext seed in place. It is called from
+// every enrollment write so old records migrate lazily; without a key the
+// record stays as it is (still readable) rather than failing.
+func (s *MfaService) sealSecret(row *model.MfaEnrollment) error {
+	if row.Secret == "" || IsEncrypted(row.Secret) || s.encryptionKey == "" {
+		return nil
+	}
+	sealed, err := Encrypt(row.Secret, s.encryptionKey)
+	if err != nil {
+		return fmt.Errorf("encrypt MFA seed: %w", err)
+	}
+	row.Secret = sealed
+	return nil
 }
 
 // BeginEnrollment generates a candidate TOTP secret for the user and
@@ -117,6 +170,9 @@ func (s *MfaService) BeginEnrollment(userID string) (secret, otpauthURL string, 
 	if s.authSvc.GetUserByID(userID) == nil {
 		return "", "", ErrMfaUserNotFound
 	}
+	if s.encryptionKey == "" {
+		return "", "", ErrMfaEncryptionKeyRequired
+	}
 
 	key, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      MfaIssuer,
@@ -129,9 +185,13 @@ func (s *MfaService) BeginEnrollment(userID string) (secret, otpauthURL string, 
 		return "", "", fmt.Errorf("generate totp key: %w", err)
 	}
 
+	sealed, err := Encrypt(key.Secret(), s.encryptionKey)
+	if err != nil {
+		return "", "", fmt.Errorf("encrypt MFA seed: %w", err)
+	}
 	candidate := model.MfaEnrollment{
 		UserID:    userID,
-		Secret:    key.Secret(),
+		Secret:    sealed,
 		Pending:   true,
 		UpdatedAt: model.NowISO8601(),
 	}
@@ -181,9 +241,16 @@ func (s *MfaService) ConfirmEnrollment(userID, code string) ([]string, error) {
 		if !row.Pending {
 			return ErrMfaAlreadyEnrolled
 		}
-		step, ok := matchTotpStep(code, row.Secret, time.Now(), row.LastUsedStep)
+		seed, err := s.openSecret(row)
+		if err != nil {
+			return err
+		}
+		step, ok := matchTotpStep(code, seed, time.Now(), row.LastUsedStep)
 		if !ok {
 			return ErrMfaInvalidCode
+		}
+		if err := s.sealSecret(row); err != nil {
+			return err
 		}
 
 		row.LastUsedStep = step // the confirmation code cannot be replayed for login
@@ -421,13 +488,25 @@ func (s *MfaService) VerifyTotp(userID, code string) bool {
 		if row == nil || row.Pending {
 			return ErrMfaInvalidCode
 		}
-		step, ok := matchTotpStep(code, row.Secret, time.Now(), row.LastUsedStep)
+		seed, err := s.openSecret(row)
+		if err != nil {
+			return err
+		}
+		step, ok := matchTotpStep(code, seed, time.Now(), row.LastUsedStep)
 		if !ok {
 			return ErrMfaInvalidCode
+		}
+		if err := s.sealSecret(row); err != nil {
+			return err
 		}
 		row.LastUsedStep = step
 		return nil
 	})
+	if err != nil && !errors.Is(err, ErrMfaInvalidCode) {
+		// Fail closed without touching the store: the enrollment is kept so
+		// restoring the right key makes it work again.
+		log.Printf("WARN: MFA verification failed for user %s: %v", userID, err)
+	}
 	return err == nil
 }
 
@@ -475,7 +554,7 @@ func (s *MfaService) ConsumeRecoveryCode(userID, code string) (bool, error) {
 
 			recoveryCode.UsedAt = now
 			consumed = true
-			return nil
+			return s.sealSecret(row)
 		}
 		return errMfaRecoveryNotFound
 	})

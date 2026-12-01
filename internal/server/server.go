@@ -152,6 +152,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	// fail-closed write path means new writes will be rejected, but
 	// the pre-existing plaintext stays in config.json until removed.
 	if encKey == "" {
+		log.Printf("WARN: NRCC_ENCRYPTION_KEY is empty: MFA enrollment is refused (TOTP seeds are encrypted with it, #1131), and existing encrypted MFA seeds cannot be read until it is set")
 		if cfg, cfgErr := configSvc.Get(); cfgErr == nil {
 			count := countEncryptedEntries(cfg.EnvVars)
 			if count > 0 {

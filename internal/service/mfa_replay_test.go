@@ -155,7 +155,7 @@ func TestMfaReplay_LegacyStoreWithoutStepField(t *testing.T) {
 	if err := os.WriteFile(dir+"/mfa.json", []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	svc := NewMfaService(dir, authSvc)
+	svc := NewMfaService(dir, authSvc, WithMfaEncryptionKey(mfaSealTestKey))
 
 	code := codeAtStep(t, secret, 0)
 	if !svc.VerifyTotp(uid, code) {

@@ -51,6 +51,20 @@ rewriting: `nrcc-access`, `adminauth-node-red-editor`,
   step per enrolment and rejects any code at or below it, including
   the code that confirmed enrolment. After enrolling, wait for the
   next 30-second code to sign in.
+- TOTP seeds are encrypted at rest in `mfa.json` with
+  `NRCC_ENCRYPTION_KEY` (#1131), so a copied volume or a backup
+  archive does not let anyone generate codes. Without the key, MFA
+  enrolment is refused (the same rule as the AI provider key). Seeds
+  written by `v1.0.0-rc.1` are plaintext; they keep working and are
+  encrypted the next time that enrolment is written (a sign-in, a
+  recovery-code use or a confirmation), with no boot-time rewrite.
+  **Losing or changing the key makes the stored seeds unreadable:**
+  those users cannot pass MFA (nothing is deleted, and restoring the
+  original key restores access). To recover without it, an
+  administrator stops NRCC, removes `mfa.json` from the data directory
+  (or the affected `enrollments` entries), starts NRCC, and each
+  affected user signs in with their password and enrols again. Back up
+  the key together with your backups.
 
 ### Roles
 
