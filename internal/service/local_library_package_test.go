@@ -133,3 +133,40 @@ func TestWriteLocalLibraryPackageAdapterRejectsUnsafeMetadataAndEntry(t *testing
 		})
 	}
 }
+
+func TestWriteLocalLibraryPackageAdapterKeepsNestedEntryAndRejectsEscapingEntryPoints(t *testing.T) {
+	base := t.TempDir()
+	generation := filepath.Join(base, "gen")
+	if err := os.MkdirAll(filepath.Join(generation, "lib", "deep"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(generation, "lib", "deep", "index.js"), []byte("module.exports = 1;\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeLocalLibraryPackageAdapter(generation, "lib/alias/gen-1", "sample", "1.0.0", "lib/deep/index.js"); err != nil {
+		t.Fatalf("nested entry point rejected: %v", err)
+	}
+	// #nosec G304 -- path is inside the test's t.TempDir() fixture.
+	if bridge, err := os.ReadFile(filepath.Join(generation, ".nrcc-package", "index.js")); err != nil || string(bridge) != "module.exports = require(\"../lib/deep/index.js\");\n" {
+		t.Fatalf("nested entry bridge = %q, err=%v", bridge, err)
+	}
+
+	for _, entry := range []string{"../outside.js", "/absolute/outside.js", `lib\..\..\outside.js`, "..", "lib/../../outside.js"} {
+		t.Run(entry, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "gen")
+			if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "lib", "index.js"), []byte("module.exports = 1;\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := writeLocalLibraryPackageAdapter(dir, "lib/alias/gen-1", "sample", "1.0.0", entry); err == nil {
+				t.Fatalf("entry point %q was accepted", entry)
+			}
+			if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 || entries[0].Name() != "lib" {
+				t.Fatalf("rejected entry point %q wrote into the generation: entries=%v err=%v", entry, entries, err)
+			}
+		})
+	}
+}

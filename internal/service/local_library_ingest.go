@@ -94,7 +94,14 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 	staged := make([]librarySourceFile, 0, len(inspection.files))
 	var total int64
 	for _, source := range inspection.files {
-		target := filepath.Join(dir, filepath.FromSlash(source.name))
+		relative := filepath.FromSlash(source.name)
+		if !filepath.IsLocal(relative) {
+			return nil, fmt.Errorf("%w: %q", errLocalLibraryEscape, source.name)
+		}
+		target := filepath.Join(dir, relative)
+		if contained, err := filepath.Rel(dir, target); err != nil || !filepath.IsLocal(contained) {
+			return nil, fmt.Errorf("%w: %q", errLocalLibraryEscape, source.name)
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			return nil, fmt.Errorf("create staged path: %w", err)
 		}
@@ -102,7 +109,7 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 		if err != nil {
 			return nil, fmt.Errorf("read %q: %w", source.name, err)
 		}
-		// #nosec G304 -- target is inside the fresh staging directory; source.name passed validateLibraryPath.
+		// #nosec G304 -- target is the fresh staging directory joined with a name proven local by filepath.IsLocal and re-checked against dir with filepath.Rel.
 		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			_ = in.Close()
@@ -124,7 +131,7 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 	if err != nil {
 		return nil, err
 	}
-	if err := validateLibrarySyntax(filepath.Join(dir, filepath.FromSlash(entry))); err != nil {
+	if err := validateLibrarySyntax(dir, entry); err != nil {
 		return nil, err
 	}
 	committed = true
@@ -264,6 +271,10 @@ func inspectLibraryZIP(source string) (*libraryInspection, error) {
 			_ = f.Close()
 			return nil, err
 		}
+		if !filepath.IsLocal(filepath.FromSlash(name)) {
+			_ = f.Close()
+			return nil, fmt.Errorf("%w: %q", errLocalLibraryEscape, name)
+		}
 		if !zf.Mode().IsRegular() {
 			_ = f.Close()
 			return nil, fmt.Errorf("non-regular ZIP member: %q", name)
@@ -396,7 +407,15 @@ func isJavaScriptLibraryEntry(name string) bool {
 	}
 }
 
-func validateLibrarySyntax(file string) error {
+func validateLibrarySyntax(stagingRoot, entryPoint string) error {
+	relative := filepath.FromSlash(entryPoint)
+	if !filepath.IsLocal(relative) {
+		return fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
+	}
+	file := filepath.Join(stagingRoot, relative)
+	if contained, err := filepath.Rel(stagingRoot, file); err != nil || !filepath.IsLocal(contained) {
+		return fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
+	}
 	if node, err := exec.LookPath("node"); err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -421,7 +440,7 @@ func validateLibrarySyntax(file string) error {
 	if strings.EqualFold(filepath.Ext(file), ".mjs") {
 		return errors.New("cannot validate ESM entry point: node is unavailable")
 	}
-	// #nosec G304 -- file is the staged entry point inside the fresh staging directory.
+	// #nosec G304 -- file is the staging root joined with an entry point proven local by filepath.IsLocal and re-checked with filepath.Rel.
 	source, err := os.ReadFile(file)
 	if err != nil {
 		return err

@@ -2,6 +2,7 @@ package service
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -323,5 +324,67 @@ func TestStageLocalLibraryRejectsNonAllowlistedFiles(t *testing.T) {
 	entries, _ := os.ReadDir(root)
 	if len(entries) != 0 {
 		t.Fatalf("failed ingestion left residue: %v", entries)
+	}
+}
+
+func TestStageLocalLibraryKeepsNestedPathsAndRejectsEscapingArchiveMembers(t *testing.T) {
+	nested := makeLibraryZIP(t, map[string]string{
+		"package.json":        `{"main":"lib/deep/nested.mjs"}`,
+		"lib/deep/nested.mjs": "export default 1;\n",
+	})
+	stage, err := StageLocalLibrary(LocalLibraryInput{Alias: "sample", SourcePath: nested}, t.TempDir())
+	if err != nil || stage.EntryPoint != "lib/deep/nested.mjs" {
+		t.Fatalf("nested stage = %+v, err=%v", stage, err)
+	}
+	if _, err := os.Stat(filepath.Join(stage.Directory, "lib", "deep", "nested.mjs")); err != nil {
+		t.Fatalf("nested staged file: %v", err)
+	}
+
+	for _, member := range []string{"../escape.js", "/absolute.js", "lib/../../escape.js", `dir\escape.js`, `..\escape.js`, "C:/escape.js"} {
+		t.Run(member, func(t *testing.T) {
+			root := t.TempDir()
+			stagingRoot := filepath.Join(root, "staging")
+			if _, err := StageLocalLibrary(LocalLibraryInput{Alias: "sample", SourcePath: makeLibraryZIP(t, map[string]string{member: "module.exports = 1;\n"})}, stagingRoot); err == nil {
+				t.Fatalf("archive member %q was staged", member)
+			}
+			if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+				t.Fatalf("rejected member %q left residue: entries=%v err=%v", member, entries, err)
+			}
+			if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+				if err != nil || entry.IsDir() {
+					return err
+				}
+				if filepath.Base(path) == "escape.js" || filepath.Base(path) == "absolute.js" {
+					t.Fatalf("rejected member %q wrote %s", member, path)
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestValidateLibrarySyntaxRequiresEntryInsideStagingRoot(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "staging")
+	if err := os.MkdirAll(filepath.Join(root, "lib"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "lib", "nested.js"), []byte("module.exports = 1;\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(base, "outside.js")
+	if err := os.WriteFile(outside, []byte("module.exports = 1;\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := validateLibrarySyntax(root, "lib/nested.js"); err != nil {
+		t.Fatalf("nested staged entry rejected: %v", err)
+	}
+	for _, entry := range []string{"../outside.js", outside} {
+		if err := validateLibrarySyntax(root, entry); !errors.Is(err, errLocalLibraryEscape) {
+			t.Fatalf("entry %q: err = %v, want local-library escape rejection", entry, err)
+		}
 	}
 }

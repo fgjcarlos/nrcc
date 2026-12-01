@@ -15,6 +15,12 @@ import (
 	"github.com/fgjcarlos/nrcc/internal/model"
 )
 
+// errLocalLibraryEscape rejects any path that resolves outside the directory
+// owning it, so each filesystem sink stays provably contained.
+var errLocalLibraryEscape = errors.New("local library path escapes its directory")
+
+const localLibraryManifestName = "libraries.json"
+
 // LocalLibraryInfo is the metadata returned to an HTTP layer for T3/T4.
 type LocalLibraryInfo struct {
 	Alias      string    `json:"alias"`
@@ -142,6 +148,9 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 		newDir, newPath := "", ""
 		if stage != nil {
 			newDir = filepath.ToSlash(filepath.Join(alias, fmt.Sprintf("gen-%d", time.Now().UTC().UnixNano())))
+			if !filepath.IsLocal(filepath.FromSlash(newDir)) {
+				return "", nil, nil, errLocalLibraryEscape
+			}
 			newPath = filepath.Join(s.libraryRoot(), filepath.FromSlash(newDir), filepath.FromSlash(stage.EntryPoint))
 		}
 		updated, err := updateLocalLibrarySettings(doc.Content, alias, newPath, owned)
@@ -155,24 +164,24 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 		if stage != nil {
 			generationPath := filepath.Join(s.libraryRoot(), filepath.FromSlash(newDir))
 			if err := s.copyGeneration(stage.Directory, generationPath); err != nil {
-				_ = removeCandidateGeneration(generationPath) // Best-effort: the copy failure above is the reported cause.
+				_ = removeCandidateGeneration(s.libraryRoot(), newDir) // Best-effort: the copy failure above is the reported cause.
 				return "", nil, nil, err
 			}
 			newRecord := localLibraryRecord{Alias: alias, EntryPoint: stage.EntryPoint, Directory: newDir, Size: stage.TotalBytes, UpdatedAt: time.Now().UTC()}
 			if options.ExposePackage {
 				name, version, err := readLocalLibraryPackageMetadata(generationPath)
 				if err != nil {
-					_ = removeCandidateGeneration(generationPath) // Best-effort: the metadata failure above is the reported cause.
+					_ = removeCandidateGeneration(s.libraryRoot(), newDir) // Best-effort: the metadata failure above is the reported cause.
 					return "", nil, nil, err
 				}
 				for otherAlias, item := range manifest.Libraries {
 					if otherAlias != alias && item.PackageName == name {
-						_ = removeCandidateGeneration(generationPath) // Best-effort: the ownership conflict above is the reported cause.
+						_ = removeCandidateGeneration(s.libraryRoot(), newDir) // Best-effort: the ownership conflict above is the reported cause.
 						return "", nil, nil, fmt.Errorf("local library package name %q is already owned by alias %q", name, otherAlias)
 					}
 				}
 				if _, err := writeLocalLibraryPackageAdapter(generationPath, filepath.ToSlash(filepath.Join("lib", newDir)), name, version, stage.EntryPoint); err != nil {
-					_ = removeCandidateGeneration(generationPath) // Best-effort: the adapter failure above is the reported cause.
+					_ = removeCandidateGeneration(s.libraryRoot(), newDir) // Best-effort: the adapter failure above is the reported cause.
 					return "", nil, nil, err
 				}
 				newRecord.PackageName, newRecord.PackageVersion = name, version
@@ -184,7 +193,7 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 						return "", nil, nil, errors.Join(err, fmt.Errorf("restore partial package exposure: %w", restoreErr))
 					}
 				}
-				_ = removeCandidateGeneration(generationPath) // Best-effort: the switch failure above is the reported cause.
+				_ = removeCandidateGeneration(s.libraryRoot(), newDir) // Best-effort: the switch failure above is the reported cause.
 				return "", nil, nil, err
 			}
 			manifest.Libraries[alias] = newRecord
@@ -206,7 +215,7 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 				}
 			}
 			if newDir != "" && packageRestored {
-				_ = removeCandidateGeneration(filepath.Join(s.libraryRoot(), filepath.FromSlash(newDir))) // Best-effort: the manifest failure above is the reported cause.
+				_ = removeCandidateGeneration(s.libraryRoot(), newDir) // Best-effort: the manifest failure above is the reported cause.
 			}
 			return "", nil, nil, err
 		}
@@ -227,7 +236,7 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 				cause = errors.Join(cause, fmt.Errorf("restore local library manifest: %w", err))
 			}
 			if newDir != "" {
-				if err := removeCandidateGeneration(filepath.Join(s.libraryRoot(), filepath.FromSlash(newDir))); err != nil {
+				if err := removeCandidateGeneration(s.libraryRoot(), newDir); err != nil {
 					cause = errors.Join(cause, fmt.Errorf("remove failed generation: %w", err))
 				}
 			}
@@ -333,7 +342,7 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 func (s *LocalLibraryService) libraryRoot() string { return filepath.Join(s.dataDir, "lib") }
 
 func (s *LocalLibraryService) manifestPath() string {
-	return filepath.Join(s.libraryRoot(), "libraries.json")
+	return filepath.Join(s.libraryRoot(), localLibraryManifestName)
 }
 
 func (s *LocalLibraryService) readManifest() (localLibraryManifest, []byte, error) {
@@ -369,13 +378,21 @@ func (s *LocalLibraryService) writeManifest(manifest localLibraryManifest) error
 }
 
 func (s *LocalLibraryService) restoreManifest(original []byte) error {
+	relative := localLibraryManifestName
+	if !filepath.IsLocal(relative) {
+		return errLocalLibraryEscape
+	}
+	path := filepath.Join(s.libraryRoot(), relative)
+	if contained, err := filepath.Rel(s.libraryRoot(), path); err != nil || !filepath.IsLocal(contained) {
+		return errLocalLibraryEscape
+	}
 	if original == nil {
-		if err := os.Remove(s.manifestPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		return nil
 	}
-	return atomicWriteFile(s.manifestPath(), original)
+	return atomicWriteFile(path, original)
 }
 
 func (s *LocalLibraryService) copyGeneration(source, destination string) error {
@@ -396,19 +413,26 @@ func (s *LocalLibraryService) copyGeneration(source, destination string) error {
 		if err != nil {
 			return err
 		}
+		if !filepath.IsLocal(relative) {
+			return errLocalLibraryEscape
+		}
+		sourcePath := filepath.Join(source, relative)
 		target := filepath.Join(destination, relative)
+		if contained, err := filepath.Rel(destination, target); err != nil || !filepath.IsLocal(contained) {
+			return errLocalLibraryEscape
+		}
 		if entry.IsDir() {
 			return os.MkdirAll(target, 0o700)
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
 			return errors.New("staged library unexpectedly contains symlink")
 		}
-		// #nosec G304,G122 -- path is enumerated from the staging directory StageLocalLibrary created; symlinks are rejected in this same callback and the source is not request input.
-		in, err := os.Open(path)
+		// #nosec G304,G122 -- sourcePath is the walk root StageLocalLibrary created joined with a path proven local by filepath.IsLocal; symlinks are rejected in this same callback.
+		in, err := os.Open(sourcePath)
 		if err != nil {
 			return err
 		}
-		// #nosec G304 -- target is an NRCC-owned library generation directory plus a relative path from that walk, not request input.
+		// #nosec G304 -- target is an NRCC-owned library generation directory joined with a path proven local by filepath.IsLocal and re-checked against destination with filepath.Rel.
 		out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			_ = in.Close()
@@ -419,7 +443,15 @@ func (s *LocalLibraryService) copyGeneration(source, destination string) error {
 	})
 }
 
-func removeCandidateGeneration(path string) error {
+func removeCandidateGeneration(root, relative string) error {
+	relative = filepath.FromSlash(filepath.ToSlash(relative))
+	if !filepath.IsLocal(relative) {
+		return errLocalLibraryEscape
+	}
+	path := filepath.Join(root, relative)
+	if contained, err := filepath.Rel(root, path); err != nil || !filepath.IsLocal(contained) {
+		return errLocalLibraryEscape
+	}
 	if err := os.RemoveAll(path); err != nil {
 		return err
 	}

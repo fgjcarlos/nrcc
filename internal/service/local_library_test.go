@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dop251/goja/parser"
 )
@@ -689,4 +690,110 @@ func writeLocalLibrarySource(t *testing.T, source string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestRemoveCandidateGenerationRequiresContainedRelativePath(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "lib")
+	if err := os.MkdirAll(filepath.Join(root, "alias", "gen-1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "alias", "gen-1", "index.js"), []byte("module.exports = 1;\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outsideFile := filepath.Join(base, "outside", "gen-1", "keep.js")
+	if err := os.MkdirAll(filepath.Dir(outsideFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outsideFile, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, relative := range []string{"../outside", "../outside/gen-1", "..", ".", ""} {
+		if err := removeCandidateGeneration(root, relative); !errors.Is(err, errLocalLibraryEscape) {
+			t.Fatalf("relative %q: err = %v, want local-library escape rejection", relative, err)
+		}
+	}
+	if _, err := os.Stat(outsideFile); err != nil {
+		t.Fatalf("rejected removal deleted data outside the root: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "alias", "gen-1", "index.js")); err != nil {
+		t.Fatalf("rejected removal deleted data inside the root: %v", err)
+	}
+
+	if err := removeCandidateGeneration(root, "alias/gen-1"); err != nil {
+		t.Fatalf("contained generation removal: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "alias")); !os.IsNotExist(err) {
+		t.Fatalf("empty alias directory survived: %v", err)
+	}
+	if _, err := os.Stat(root); err != nil {
+		t.Fatalf("contained removal deleted the library root: %v", err)
+	}
+}
+
+func TestLocalLibraryServiceRejectsEscapingManifestEntriesWithoutSideEffects(t *testing.T) {
+	for _, tc := range []struct{ name, directory, entry string }{
+		{"parent traversal directory", "../outside", "index.js"},
+		{"nested traversal directory", "sample/../../outside", "index.js"},
+		{"absolute directory", "/tmp/outside", "index.js"},
+		{"backslash directory", `sample\..\..\outside`, "index.js"},
+		{"traversal entry point", "sample/gen-1", "../outside.js"},
+		{"absolute entry point", "sample/gen-1", "/tmp/outside.js"},
+		{"backslash entry point", "sample/gen-1", `..\..\outside.js`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			libRoot := filepath.Join(dataDir, "lib")
+			if err := os.MkdirAll(libRoot, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			outsideFile := filepath.Join(dataDir, "outside", "keep.js")
+			if err := os.MkdirAll(filepath.Dir(outsideFile), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(outsideFile, []byte("keep"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			original, err := json.Marshal(localLibraryManifest{Libraries: map[string]localLibraryRecord{
+				"sample": {Alias: "sample", EntryPoint: tc.entry, Directory: tc.directory, Size: 1, UpdatedAt: time.Now().UTC()},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			manifestPath := filepath.Join(libRoot, "libraries.json")
+			if err := os.WriteFile(manifestPath, original, 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			service := NewLocalLibraryService(dataDir, nil, nil, nil)
+			if _, err := service.List(); err == nil || !strings.Contains(err.Error(), "unsafe entry") {
+				t.Fatalf("List = %v, want unsafe manifest entry rejection", err)
+			}
+			if got, err := os.ReadFile(manifestPath); err != nil || string(got) != string(original) { // #nosec G304 -- t.TempDir() path
+				t.Fatalf("rejected manifest was rewritten: %q, err=%v", got, err)
+			}
+			if got, err := os.ReadFile(outsideFile); err != nil || string(got) != "keep" { // #nosec G304 -- t.TempDir() path
+				t.Fatalf("rejected manifest touched data outside the library root: %q, err=%v", got, err)
+			}
+		})
+	}
+
+	dataDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dataDir, "lib"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	nested, err := json.Marshal(localLibraryManifest{Libraries: map[string]localLibraryRecord{
+		"sample": {Alias: "sample", EntryPoint: "lib/deep/nested.js", Directory: "sample/gen-1", Size: 1, UpdatedAt: time.Now().UTC()},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dataDir, "lib", "libraries.json"), nested, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := NewLocalLibraryService(dataDir, nil, nil, nil).List()
+	if err != nil || len(listed) != 1 || listed[0].EntryPoint != "lib/deep/nested.js" {
+		t.Fatalf("nested manifest entry = %+v, err=%v", listed, err)
+	}
 }

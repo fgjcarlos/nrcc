@@ -32,7 +32,14 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 	if err := validateLibraryPath(entryPoint); err != nil || !isJavaScriptLibraryEntry(entryPoint) {
 		return localLibraryPackageAdapter{}, errors.New("invalid local library package entry point")
 	}
-	entry := filepath.Join(generationDir, filepath.FromSlash(entryPoint))
+	entryPointRelative := filepath.FromSlash(entryPoint)
+	if !filepath.IsLocal(entryPointRelative) {
+		return localLibraryPackageAdapter{}, fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
+	}
+	entry := filepath.Join(generationDir, entryPointRelative)
+	if contained, err := filepath.Rel(generationDir, entry); err != nil || !filepath.IsLocal(contained) {
+		return localLibraryPackageAdapter{}, fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
+	}
 	info, err := os.Lstat(entry)
 	if err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("inspect local library package entry: %w", err)
@@ -41,7 +48,14 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 		return localLibraryPackageAdapter{}, errors.New("local library package entry is not a regular file")
 	}
 
-	adapterDir := filepath.Join(generationDir, ".nrcc-package")
+	adapterRelative := ".nrcc-package"
+	if !filepath.IsLocal(adapterRelative) {
+		return localLibraryPackageAdapter{}, errLocalLibraryEscape
+	}
+	adapterDir := filepath.Join(generationDir, adapterRelative)
+	if contained, err := filepath.Rel(generationDir, adapterDir); err != nil || !filepath.IsLocal(contained) {
+		return localLibraryPackageAdapter{}, errLocalLibraryEscape
+	}
 	relativeEntry, err := filepath.Rel(adapterDir, entry)
 	if err != nil || filepath.IsAbs(relativeEntry) || strings.HasPrefix(relativeEntry, ".."+string(filepath.Separator)+"..") {
 		return localLibraryPackageAdapter{}, errors.New("local library package entry escapes generation")
@@ -67,10 +81,10 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 	if err := os.Mkdir(adapterDir, 0o700); err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("create local library package adapter: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(adapterDir, "package.json"), manifest, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(generationDir, adapterRelative, "package.json"), manifest, 0o600); err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("write local library package manifest: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(adapterDir, "index.js"), bridge, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(generationDir, adapterRelative, "index.js"), bridge, 0o600); err != nil {
 		return localLibraryPackageAdapter{}, fmt.Errorf("write local library package bridge: %w", err)
 	}
 	return localLibraryPackageAdapter{DependencySpec: "file:" + filepath.ToSlash(filepath.Join(generationRelative, ".nrcc-package"))}, nil
