@@ -16,30 +16,10 @@ CLI installer and Darwin/Windows binaries that the project does not ship.
 
 ## Quick path — container image (recommended)
 
-```bash
-mkdir nrcc && cd nrcc
-curl -fsSLO https://raw.githubusercontent.com/fgjcarlos/nrcc/main/docker-compose.yml
-printf 'NRCC_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)" > .env
-docker compose up -d
-```
-
-This pulls the latest stable `ghcr.io/fgjcarlos/nrcc` image. For a release
-candidate, add `NRCC_IMAGE_TAG=1.0.0-rc.1` to `.env` before `up`.
-
-Then open:
-
-- nrcc UI and API — <http://localhost:3001>
-- Node-RED editor — <http://localhost:1880>
-- Health probe — <http://localhost:3001/healthz> (returns `200`)
-
-Ports are bound to `127.0.0.1` by default. Change `NRCC_HOST_PORT` /
-`NODE_RED_HOST_PORT` (or the port bindings in `docker-compose.yml`) to expose
-them elsewhere.
-
-`NRCC_ENCRYPTION_KEY` is mandatory — Compose refuses to start without it, so
-encrypted environment variables are never stored in plaintext. `JWT_SECRET` is
-optional; when it is absent the container generates and persists one under
-`/data`.
+Use the canonical [Compose bring-up procedure](operations/docker-stack.md#bring-up)
+for the released image, required encryption key, default loopback binding,
+first login, and health check. That guide also holds the only Compose upgrade
+procedure and its pinning, safety, and rollback advice.
 
 ### Bootstrap installer
 
@@ -74,8 +54,9 @@ overridden.
 The installer pins the installed version as `NRCC_IMAGE_TAG` (without the
 `v`) in `.env`, replacing any earlier pin, then runs `docker compose pull` and
 `docker compose up -d --no-build`: the stack runs the released
-`ghcr.io/fgjcarlos/nrcc` image and nothing is compiled on the host. To
-upgrade, re-run the installer with the new version.
+`ghcr.io/fgjcarlos/nrcc` image and nothing is compiled on the host. For upgrade
+steps and downgrade safety, follow the canonical
+[Docker stack upgrade procedure](operations/docker-stack.md#upgrade).
 
 An exported `NRCC_ENCRYPTION_KEY` is used as-is. Otherwise an existing
 `$INSTALL_DIR/.env` key and all other lines are preserved; if no key exists,
