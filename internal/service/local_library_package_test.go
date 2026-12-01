@@ -151,7 +151,7 @@ func TestWriteLocalLibraryPackageAdapterKeepsNestedEntryAndRejectsEscapingEntryP
 		t.Fatalf("nested entry bridge = %q, err=%v", bridge, err)
 	}
 
-	for _, entry := range []string{"../outside.js", "/absolute/outside.js", `lib\..\..\outside.js`, "..", "lib/../../outside.js"} {
+	for _, entry := range []string{"../outside.js", "/absolute/outside.js", `lib\..\..\outside.js`, "..", "lib/../../outside.js", ".", "./"} {
 		t.Run(entry, func(t *testing.T) {
 			root := t.TempDir()
 			dir := filepath.Join(root, "gen")

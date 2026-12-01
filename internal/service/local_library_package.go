@@ -33,11 +33,11 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 		return localLibraryPackageAdapter{}, errors.New("invalid local library package entry point")
 	}
 	entryPointRelative := filepath.FromSlash(entryPoint)
-	if !filepath.IsLocal(entryPointRelative) {
+	if !filepath.IsLocal(entryPointRelative) || filepath.Clean(entryPointRelative) == "." {
 		return localLibraryPackageAdapter{}, fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
 	}
 	entry := filepath.Join(generationDir, entryPointRelative)
-	if contained, err := filepath.Rel(generationDir, entry); err != nil || !filepath.IsLocal(contained) {
+	if contained, err := filepath.Rel(generationDir, entry); err != nil || !filepath.IsLocal(contained) || contained == "." {
 		return localLibraryPackageAdapter{}, fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
 	}
 	info, err := os.Lstat(entry)
@@ -49,11 +49,11 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 	}
 
 	adapterRelative := ".nrcc-package"
-	if !filepath.IsLocal(adapterRelative) {
+	if !filepath.IsLocal(adapterRelative) || filepath.Clean(adapterRelative) == "." {
 		return localLibraryPackageAdapter{}, errLocalLibraryEscape
 	}
 	adapterDir := filepath.Join(generationDir, adapterRelative)
-	if contained, err := filepath.Rel(generationDir, adapterDir); err != nil || !filepath.IsLocal(contained) {
+	if contained, err := filepath.Rel(generationDir, adapterDir); err != nil || !filepath.IsLocal(contained) || contained == "." {
 		return localLibraryPackageAdapter{}, errLocalLibraryEscape
 	}
 	relativeEntry, err := filepath.Rel(adapterDir, entry)

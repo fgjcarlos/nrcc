@@ -340,7 +340,7 @@ func TestStageLocalLibraryKeepsNestedPathsAndRejectsEscapingArchiveMembers(t *te
 		t.Fatalf("nested staged file: %v", err)
 	}
 
-	for _, member := range []string{"../escape.js", "/absolute.js", "lib/../../escape.js", `dir\escape.js`, `..\escape.js`, "C:/escape.js"} {
+	for _, member := range []string{"../escape.js", "/absolute.js", "lib/../../escape.js", `dir\escape.js`, `..\escape.js`, "C:/escape.js", "."} {
 		t.Run(member, func(t *testing.T) {
 			root := t.TempDir()
 			stagingRoot := filepath.Join(root, "staging")
@@ -382,9 +382,15 @@ func TestValidateLibrarySyntaxRequiresEntryInsideStagingRoot(t *testing.T) {
 	if err := validateLibrarySyntax(root, "lib/nested.js"); err != nil {
 		t.Fatalf("nested staged entry rejected: %v", err)
 	}
-	for _, entry := range []string{"../outside.js", outside} {
+	for _, entry := range []string{"../outside.js", outside, ".", "./", "", filepath.Join("lib", "..")} {
 		if err := validateLibrarySyntax(root, entry); !errors.Is(err, errLocalLibraryEscape) {
 			t.Fatalf("entry %q: err = %v, want local-library escape rejection", entry, err)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "lib", "nested.js")); err != nil {
+		t.Fatalf("rejected entry point changed the staging root: %v", err)
+	}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		t.Fatalf("rejected entry point removed the staging root: info=%v err=%v", info, err)
 	}
 }

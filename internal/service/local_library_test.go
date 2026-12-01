@@ -709,7 +709,7 @@ func TestRemoveCandidateGenerationRequiresContainedRelativePath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, relative := range []string{"../outside", "../outside/gen-1", "..", ".", ""} {
+	for _, relative := range []string{filepath.Join("..", "outside"), filepath.Join("..", "outside", "gen-1"), "..", ".", "./", "", filepath.Join("alias", "..")} {
 		if err := removeCandidateGeneration(root, relative); !errors.Is(err, errLocalLibraryEscape) {
 			t.Fatalf("relative %q: err = %v, want local-library escape rejection", relative, err)
 		}
@@ -719,6 +719,9 @@ func TestRemoveCandidateGenerationRequiresContainedRelativePath(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "alias", "gen-1", "index.js")); err != nil {
 		t.Fatalf("rejected removal deleted data inside the root: %v", err)
+	}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		t.Fatalf("rejected removal touched the library root: info=%v err=%v", info, err)
 	}
 
 	if err := removeCandidateGeneration(root, "alias/gen-1"); err != nil {
@@ -734,6 +737,8 @@ func TestRemoveCandidateGenerationRequiresContainedRelativePath(t *testing.T) {
 
 func TestLocalLibraryServiceRejectsEscapingManifestEntriesWithoutSideEffects(t *testing.T) {
 	for _, tc := range []struct{ name, directory, entry string }{
+		{"root-self directory", ".", "index.js"},
+		{"empty directory", "", "index.js"},
 		{"parent traversal directory", "../outside", "index.js"},
 		{"nested traversal directory", "sample/../../outside", "index.js"},
 		{"absolute directory", "/tmp/outside", "index.js"},

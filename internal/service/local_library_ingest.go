@@ -95,11 +95,11 @@ func StageLocalLibrary(input LocalLibraryInput, stagingRoot string) (_ *LocalLib
 	var total int64
 	for _, source := range inspection.files {
 		relative := filepath.FromSlash(source.name)
-		if !filepath.IsLocal(relative) {
+		if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." {
 			return nil, fmt.Errorf("%w: %q", errLocalLibraryEscape, source.name)
 		}
 		target := filepath.Join(dir, relative)
-		if contained, err := filepath.Rel(dir, target); err != nil || !filepath.IsLocal(contained) {
+		if contained, err := filepath.Rel(dir, target); err != nil || !filepath.IsLocal(contained) || contained == "." {
 			return nil, fmt.Errorf("%w: %q", errLocalLibraryEscape, source.name)
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
@@ -271,7 +271,7 @@ func inspectLibraryZIP(source string) (*libraryInspection, error) {
 			_ = f.Close()
 			return nil, err
 		}
-		if !filepath.IsLocal(filepath.FromSlash(name)) {
+		if !filepath.IsLocal(filepath.FromSlash(name)) || filepath.Clean(name) == "." {
 			_ = f.Close()
 			return nil, fmt.Errorf("%w: %q", errLocalLibraryEscape, name)
 		}
@@ -409,11 +409,11 @@ func isJavaScriptLibraryEntry(name string) bool {
 
 func validateLibrarySyntax(stagingRoot, entryPoint string) error {
 	relative := filepath.FromSlash(entryPoint)
-	if !filepath.IsLocal(relative) {
+	if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." {
 		return fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
 	}
 	file := filepath.Join(stagingRoot, relative)
-	if contained, err := filepath.Rel(stagingRoot, file); err != nil || !filepath.IsLocal(contained) {
+	if contained, err := filepath.Rel(stagingRoot, file); err != nil || !filepath.IsLocal(contained) || contained == "." {
 		return fmt.Errorf("%w: %q", errLocalLibraryEscape, entryPoint)
 	}
 	if node, err := exec.LookPath("node"); err == nil {

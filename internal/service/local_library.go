@@ -379,11 +379,11 @@ func (s *LocalLibraryService) writeManifest(manifest localLibraryManifest) error
 
 func (s *LocalLibraryService) restoreManifest(original []byte) error {
 	relative := localLibraryManifestName
-	if !filepath.IsLocal(relative) {
+	if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." {
 		return errLocalLibraryEscape
 	}
 	path := filepath.Join(s.libraryRoot(), relative)
-	if contained, err := filepath.Rel(s.libraryRoot(), path); err != nil || !filepath.IsLocal(contained) {
+	if contained, err := filepath.Rel(s.libraryRoot(), path); err != nil || !filepath.IsLocal(contained) || contained == "." {
 		return errLocalLibraryEscape
 	}
 	if original == nil {
@@ -413,12 +413,12 @@ func (s *LocalLibraryService) copyGeneration(source, destination string) error {
 		if err != nil {
 			return err
 		}
-		if !filepath.IsLocal(relative) {
+		if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." {
 			return errLocalLibraryEscape
 		}
 		sourcePath := filepath.Join(source, relative)
 		target := filepath.Join(destination, relative)
-		if contained, err := filepath.Rel(destination, target); err != nil || !filepath.IsLocal(contained) {
+		if contained, err := filepath.Rel(destination, target); err != nil || !filepath.IsLocal(contained) || contained == "." {
 			return errLocalLibraryEscape
 		}
 		if entry.IsDir() {
@@ -445,11 +445,11 @@ func (s *LocalLibraryService) copyGeneration(source, destination string) error {
 
 func removeCandidateGeneration(root, relative string) error {
 	relative = filepath.FromSlash(filepath.ToSlash(relative))
-	if !filepath.IsLocal(relative) {
+	if !filepath.IsLocal(relative) || filepath.Clean(relative) == "." {
 		return errLocalLibraryEscape
 	}
 	path := filepath.Join(root, relative)
-	if contained, err := filepath.Rel(root, path); err != nil || !filepath.IsLocal(contained) {
+	if contained, err := filepath.Rel(root, path); err != nil || !filepath.IsLocal(contained) || contained == "." {
 		return errLocalLibraryEscape
 	}
 	if err := os.RemoveAll(path); err != nil {
