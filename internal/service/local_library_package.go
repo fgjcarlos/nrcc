@@ -77,6 +77,7 @@ func writeLocalLibraryPackageAdapter(generationDir, generationRelative, packageN
 }
 
 func readLocalLibraryPackageMetadata(generation string) (string, string, error) {
+	// #nosec G304 -- generation is the NRCC-owned candidate generation directory, not request input.
 	data, err := os.ReadFile(filepath.Join(generation, "package.json"))
 	if err != nil {
 		return "", "", fmt.Errorf("read local library package.json: %w", err)
@@ -101,9 +102,7 @@ func readLocalLibraryPackageMetadata(generation string) (string, string, error) 
 }
 
 func isNodeBuiltinPackage(name string) bool {
-	if strings.HasPrefix(name, "node:") {
-		name = strings.TrimPrefix(name, "node:")
-	}
+	name = strings.TrimPrefix(name, "node:")
 	_, ok := nodeBuiltinPackages[name]
 	return ok
 }
@@ -144,6 +143,7 @@ func switchLocalLibraryPackage(root, alias string, old localLibraryRecord, oldEx
 	}
 	state := &localLibraryPackageState{root: root, oldName: old.PackageName, newName: next.PackageName}
 	manifestPath := filepath.Join(root, "package.json")
+	// #nosec G304 -- manifestPath is userDir/package.json under the operator-supplied dataDir, not request input.
 	original, err := os.ReadFile(manifestPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("read userDir package.json: %w", err)
@@ -258,6 +258,7 @@ func restoreLocalLibraryPackageState(state *localLibraryPackageState) error {
 		return nil
 	}
 	manifestPath := filepath.Join(state.root, "package.json")
+	// #nosec G304 -- manifestPath is userDir/package.json under the operator-supplied dataDir, not request input.
 	current, err := os.ReadFile(manifestPath)
 	if state.originalExists && err == nil && string(current) == string(state.original) {
 		state.restored = true
