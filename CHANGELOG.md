@@ -6,6 +6,10 @@
   `?password=` query parameter on `GET /api/backups/{id}/download` is now
   rejected with 400 `PASSWORD_QUERY_UNSUPPORTED` (no archive is streamed);
   send the passphrase in the `X-Backup-Password` header instead.
+- **Security:** role changes now take effect immediately. The access-token check
+  uses the role stored for the user instead of the role signed into the token, so
+  a demoted administrator loses admin rights on the next request instead of
+  keeping them for up to 15 minutes (a promotion applies the same way) (#1124).
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
