@@ -245,6 +245,10 @@ func (h *EnvHandler) ApplyEnv(w http.ResponseWriter, r *http.Request) {
 		model.RespondError(w, http.StatusConflict, "APPLY_IN_FLIGHT", err.Error())
 		return
 	}
+	if errors.Is(err, service.ErrRestorePending) {
+		model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
+		return
+	}
 	if err != nil {
 		model.RespondError(w, http.StatusInternalServerError, "ENV_ERROR", err.Error())
 		return

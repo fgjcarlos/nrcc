@@ -17,6 +17,7 @@ type FlowHandler struct {
 	versionSvc     *service.FlowVersionService
 	processManager *service.ProcessManager
 	audit          *audit.Service
+	dataDir        string
 }
 
 // NewFlowHandler creates a new flow handler
@@ -30,6 +31,10 @@ func (h *FlowHandler) SetVersionService(vs *service.FlowVersionService) { h.vers
 // SetProcessManager lets version reverts quiesce Node-RED before replacing
 // flows.json and start it again so the reverted flow is actually active.
 func (h *FlowHandler) SetProcessManager(pm *service.ProcessManager) { h.processManager = pm }
+
+// SetDataDir lets version reverts refuse while a failed restore rollback is
+// pending in dir (#1128).
+func (h *FlowHandler) SetDataDir(dir string) { h.dataDir = dir }
 
 // SetAuditService injects the audit logger.
 func (h *FlowHandler) SetAuditService(a *audit.Service) { h.audit = a }
@@ -132,6 +137,10 @@ func (h *FlowHandler) PostRevert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := service.RestorePending(h.dataDir); err != nil {
+		model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
+		return
+	}
 	versionID := chi.URLParam(r, "id")
 	wasRunning := h.processManager != nil && h.processManager.Status().Status == "running"
 	if wasRunning {
