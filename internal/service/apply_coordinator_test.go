@@ -118,7 +118,7 @@ func TestApplyCoordinatorTransactionKeepsDataDirLockAcrossCallback(t *testing.T)
 	if !callbackCalled || !rolledBack || !errors.Is(err, ErrReadinessNotReady) {
 		t.Fatalf("callback=%t rolledBack=%t err=%v, want callback, rollback, readiness error", callbackCalled, rolledBack, err)
 	}
-	if string(readFile(t, f.settingsPath)) != validSettingsJS(t) {
+	if readFile(t, f.settingsPath) != validSettingsJS(t) {
 		t.Fatal("settings.js was not restored after readiness failure")
 	}
 	events := f.recorder.snapshot()
@@ -145,7 +145,7 @@ func TestApplyCoordinatorTransactionCannotChangeRevisionPrecondition(t *testing.
 	if err == nil || !strings.Contains(err.Error(), "cannot change settings path or revision precondition") {
 		t.Fatalf("transaction changed revision precondition: %v", err)
 	}
-	if string(readFile(t, f.settingsPath)) != validSettingsJS(t) {
+	if readFile(t, f.settingsPath) != validSettingsJS(t) {
 		t.Fatal("rejected transaction changed settings.js")
 	}
 	events := f.recorder.snapshot()
