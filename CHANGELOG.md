@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Backups are now durable before retention runs (#1136): the rewritten archive is fsynced before the rename and the
+  backup directory after it, and a failed sync fails the backup
+  without pruning older archives. See `docs/operations/backups.md`.
 - Apply readiness probe keeps retrying when Node-RED or a proxy answers 502, 503 or
   504 until the readiness deadline, instead of failing on the first such answer and
   rolling back a healthy settings change (#1134).
