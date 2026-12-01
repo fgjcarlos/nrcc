@@ -334,6 +334,10 @@ func writeApplyError(w http.ResponseWriter, err error, fallback string) {
 		model.RespondError(w, http.StatusConflict, "APPLY_IN_FLIGHT", err.Error())
 		return
 	}
+	if errors.Is(err, service.ErrRestorePending) {
+		model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
+		return
+	}
 	if errors.Is(err, service.ErrSandboxTimeout) {
 		model.RespondError(w, http.StatusUnprocessableEntity, "SETTINGS_TIMEOUT", err.Error())
 		return
