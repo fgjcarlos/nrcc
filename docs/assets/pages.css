@@ -1,0 +1,137 @@
+:root {
+  color-scheme: light;
+  --page: #f6f5f0;
+  --sheet: #fbfaf7;
+  --raised: #ffffff;
+  --sunken: #eeede6;
+  --ink: #15171c;
+  --ink-secondary: #3d424b;
+  --ink-muted: #5c626c;
+  --rule: #d6d4cb;
+  --control: #838891;
+  --blue: #2959a8;
+  --blue-fill: #2b5fb4;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 1rem;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Overpass", ui-sans-serif, system-ui, sans-serif;
+}
+
+main {
+  max-width: 70rem;
+}
+
+p {
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--blue);
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--blue-fill);
+  outline-offset: 3px;
+}
+
+.primary-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 3rem 0 1.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.primary-nav a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  border-bottom: 2px solid transparent;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.primary-nav a:hover,
+.primary-nav a:focus-visible {
+  border-bottom-color: var(--blue-fill);
+  text-decoration: underline;
+}
+
+.task-section {
+  margin: 0;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.task-section h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.task-section p {
+  margin: 0 0 0.75rem;
+  color: var(--ink-secondary);
+}
+
+.task-section a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-right: 1rem;
+  font-weight: 600;
+}
+
+main > section:not(.task-section),
+main > section article {
+  border-radius: 0.25rem;
+  box-shadow: none;
+}
+
+main > section:not(.task-section) {
+  background: transparent;
+}
+
+main > section article {
+  border-color: var(--rule);
+  background: var(--sheet);
+}
+
+code,
+pre,
+.font-mono {
+  font-family: "Overpass Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+[data-freshness-stamp] > div {
+  background: var(--sunken);
+}
+
+@media (max-width: 40rem) {
+  .primary-nav {
+    gap: 0 0.5rem;
+  }
+
+  .task-section a {
+    display: flex;
+    width: fit-content;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

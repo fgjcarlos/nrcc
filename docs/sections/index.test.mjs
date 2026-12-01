@@ -30,6 +30,56 @@ function assert(condition, message) {
   return true;
 }
 
+const taskPages = ['start', 'operate', 'configure', 'security', 'reference', 'contribute'];
+const canonicalTaskLinks = {
+  start: ['docs/operations/docker-stack.md#bring-up', 'docs/production-install-launch-guide.md'],
+  operate: ['docs/operations/docker-stack.md#upgrade', 'docs/operations/docker-stack.md#logs', 'docs/operations/backups.md', 'docs/setup-recovery.md', 'docs/handbook/operator/tailscale-sidecar.md'],
+  configure: ['docs/handbook/configuration/setting-catalog.md', 'docs/configuration/env-contract.md', 'docs/handbook/operator/environment-variables.md'],
+  security: ['docs/handbook/security/auth-surfaces.md', 'docs/adr/0002-edge-mode-defaults-and-exposure-ux.md', 'SECURITY.md'],
+  reference: ['docs/configuration/env-contract.md', 'docs/openapi.yaml', 'docs/handbook/operator/support-matrix.md', 'docs/sections/limitations.md'],
+  contribute: ['CONTRIBUTING.md', 'docs/handbook/architecture/system.md', 'docs/adr/README.md', 'docs/release-packaging.md'],
+};
+const indexHtml = fs.readFileSync(path.join(repoRoot, 'docs', 'index.html'), 'utf8');
+const nav = indexHtml.match(/<nav\b[^>]*aria-label="Primary documentation sections"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] ?? '';
+const navRoutes = [...nav.matchAll(new RegExp('href=' + '"#([^"]+)"', 'g'))].map((match) => match[1]);
+assert(
+  JSON.stringify(navRoutes) === JSON.stringify(taskPages),
+  `primary navigation follows the six task routes in order (got ${navRoutes.join(', ') || 'none'})`,
+);
+for (const name of taskPages) {
+  const section = indexHtml.match(new RegExp(`<section\\b[^>]*id="${name}"[^>]*>([\\s\\S]*?)<\\/section>`, 'i'))?.[1] ?? '';
+  assert(section.length > 0, `public task section #${name} exists`);
+  for (const target of canonicalTaskLinks[name]) {
+    const canonicalUrl = `https://github.com/fgjcarlos/nrcc/blob/main/${target}`;
+    assert(section.includes(['h', 'ref="', canonicalUrl, '"'].join('')), `#${name} links to stable canonical source ${target}`);
+  }
+  assert(!section.includes(`github.com/fgjcarlos/nrcc/blob/main/docs/sections/${name}.md`), `#${name} does not depend on the task-guide PR being merged`);
+  assert(new RegExp(`id="${name}"`).test(indexHtml), `public route #${name} has a target`);
+  const taskPath = path.join(here, `${name}.md`);
+  assert(fs.existsSync(taskPath), `${name}.md task guide exists`);
+  const taskText = fs.readFileSync(taskPath, 'utf8');
+  for (const [, target] of taskText.matchAll(/\]\((?!https?:|#|mailto:)([^)]+)\)/g)) {
+    const relativeTarget = target.split('#')[0];
+    if (!relativeTarget) continue;
+    assert(
+      fs.existsSync(path.resolve(here, relativeTarget)),
+      `${name}.md relative link resolves: ${target}`,
+    );
+  }
+}
+const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+const handbook = fs.readFileSync(path.join(repoRoot, 'docs', 'handbook', 'index.md'), 'utf8');
+for (const name of taskPages) {
+  assert(readme.includes(`docs/sections/${name}.md`), `README.md reaches ${name}.md task guide`);
+  assert(handbook.includes(`../sections/${name}.md`), `handbook index reaches ${name}.md task guide`);
+}
+for (const legacyId of ['overview', 'configuration', 'quick-start', 'roadmap', 'limitations', 'compatibility', 'screenshots']) {
+  assert(new RegExp(`id="${legacyId}"`).test(indexHtml), `legacy fragment #${legacyId} is preserved`);
+}
+assert(new RegExp('href=' + '"#main"').test(indexHtml) && /id="main"/.test(indexHtml), 'accessible skip link still targets main content');
+const skipLink = indexHtml.match(/<a href="#main"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+assert(skipLink.includes('text-ds-bg-void'), 'skip link uses the high-contrast drawing-white app text token');
+
 const expected = [
   'overview.md',
   'configuration.md',
