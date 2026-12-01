@@ -2,6 +2,7 @@ package service
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base32"
 	"encoding/hex"
 	"errors"
@@ -180,10 +181,12 @@ func (s *MfaService) ConfirmEnrollment(userID, code string) ([]string, error) {
 		if !row.Pending {
 			return ErrMfaAlreadyEnrolled
 		}
-		if !totp.Validate(code, row.Secret) {
+		step, ok := matchTotpStep(code, row.Secret, time.Now(), row.LastUsedStep)
+		if !ok {
 			return ErrMfaInvalidCode
 		}
 
+		row.LastUsedStep = step // the confirmation code cannot be replayed for login
 		row.Pending = false
 		row.EnrolledAt = now
 		row.UpdatedAt = now
@@ -406,19 +409,47 @@ func (s *MfaService) verifyCodeForUser(userID, code string) (string, error) {
 	return "totp", nil
 }
 
-// VerifyTotp returns true if the 6-digit code is valid for the
-// user's enrolled TOTP secret. Uses the standard 30s step with
-// ±1 step window for clock drift tolerance.
+// VerifyTotp returns true if the 6-digit code is valid for the user's
+// enrolled TOTP secret and its time step is newer than the last accepted
+// one. Uses the standard 30s step with ±1 step window for clock drift
+// tolerance. A successful call consumes the code: the step check and its
+// persistence run in one store.Update, so concurrent submissions of the
+// same code cannot both succeed.
 func (s *MfaService) VerifyTotp(userID, code string) bool {
-	data, err := s.store.Read()
-	if err != nil {
-		return false
+	err := s.store.Update(func(data *model.MfaStore) error {
+		row := findEnrollment(*data, userID)
+		if row == nil || row.Pending {
+			return ErrMfaInvalidCode
+		}
+		step, ok := matchTotpStep(code, row.Secret, time.Now(), row.LastUsedStep)
+		if !ok {
+			return ErrMfaInvalidCode
+		}
+		row.LastUsedStep = step
+		return nil
+	})
+	return err == nil
+}
+
+// matchTotpStep returns the time step in the ±1 skew window around now
+// whose code equals the submitted one, ignoring steps at or below
+// lastUsed. Codes come from the totp library so the algorithm stays its.
+func matchTotpStep(code, secret string, now time.Time, lastUsed uint64) (uint64, bool) {
+	current := now.Unix() / MfaOtpPeriod
+	for step := current - 1; step <= current+1; step++ {
+		if step < 0 || uint64(step) <= lastUsed { //nolint:gosec // G115: step is non-negative here (guarded by step < 0)
+			continue
+		}
+		want, err := totp.GenerateCodeCustom(secret, time.Unix(step*MfaOtpPeriod, 0), totp.ValidateOpts{
+			Period:    MfaOtpPeriod,
+			Digits:    otp.DigitsSix,
+			Algorithm: otp.AlgorithmSHA1,
+		})
+		if err == nil && subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
+			return uint64(step), true //nolint:gosec // G115: step >= 0 per the guard above
+		}
 	}
-	row := findEnrollment(data, userID)
-	if row == nil || row.Pending {
-		return false
-	}
-	return totp.Validate(code, row.Secret)
+	return 0, false
 }
 
 // ConsumeRecoveryCode marks a recovery code as used. Returns true if

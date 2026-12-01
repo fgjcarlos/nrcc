@@ -215,13 +215,15 @@ func TestMfaService_VerifyTotpAcceptsValidCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BeginEnrollment: %v", err)
 	}
+	// Confirm with the previous step's code: the confirmation code itself
+	// is consumed and cannot be reused for verification.
 	code, _ := totp.GenerateCode(secret, time.Now())
 	if _, err := svc.ConfirmEnrollment(uid, code); err != nil {
 		t.Fatalf("ConfirmEnrollment: %v", err)
 	}
 
-	// Generate a fresh code (TOTP step moves on).
-	fresh, _ := totp.GenerateCode(secret, time.Now())
+	// Next step's code: valid whether or not a step boundary passed since confirming.
+	fresh, _ := totp.GenerateCode(secret, time.Now().Add(MfaOtpPeriod*time.Second))
 	if !svc.VerifyTotp(uid, fresh) {
 		t.Errorf("VerifyTotp rejected a freshly-generated code")
 	}
@@ -372,13 +374,13 @@ func TestMfaService_VerifyAndIssueSessionTotpBranch(t *testing.T) {
 	svc, _ := newMfaTestSetup(t)
 	uid := svc.authSvc.GetUserByUsername("admin").ID
 	secret, _, _ := svc.BeginEnrollment(uid)
-	totpCode, _ := totp.GenerateCode(secret, time.Now())
+	totpCode, _ := totp.GenerateCode(secret, time.Now()) // confirmation code is consumed
 	if _, err := svc.ConfirmEnrollment(uid, totpCode); err != nil {
 		t.Fatalf("ConfirmEnrollment: %v", err)
 	}
 
 	tok, _ := svc.IssueMfaToken(uid)
-	fresh, _ := totp.GenerateCode(secret, time.Now())
+	fresh, _ := totp.GenerateCode(secret, time.Now().Add(MfaOtpPeriod*time.Second))
 	user, method, err := svc.VerifyAndIssueSession(tok, fresh)
 	if err != nil {
 		t.Fatalf("VerifyAndIssueSession (totp): %v", err)

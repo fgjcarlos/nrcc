@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Security — TOTP replay (#1130):** an accepted TOTP code can no longer be
+  reused within its validity window. NRCC records the last accepted time step per
+  enrolment (`lastUsedStep` in `mfa.json`, optional so existing files load
+  unchanged) and rejects codes at or below it, including the code that confirmed
+  enrolment; the check and its write are atomic, so concurrent logins with the
+  same code cannot both succeed. Wait for the next code after enrolling.
 - Release workflow (#1137): the install smoke now runs after the image push and before
   the GitHub release is published, and the `release` job needs it, so a failing smoke
   leaves no release. The smoke fetches `docs/install.sh` at the released commit
