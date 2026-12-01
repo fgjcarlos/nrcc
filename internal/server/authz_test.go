@@ -128,6 +128,31 @@ func TestAuthz_AdminPassesAdminGate(t *testing.T) {
 	}
 }
 
+// TestAuthz_DemotedAdminTokenForbidden is the #1124 regression: an access token
+// issued while the user was an admin must lose admin rights as soon as the
+// stored role changes, without waiting for the token to expire.
+func TestAuthz_DemotedAdminTokenForbidden(t *testing.T) {
+	srv, authSvc := newAuthzGateTestServer(t)
+	tokenForRole(t, authSvc, "root", model.RoleAdmin) // keeps the last-admin guard out of the way
+	adminToken := tokenForRole(t, authSvc, "demoted", model.RoleAdmin)
+	if _, err := authSvc.UpdateUserRole("demoted", model.RoleViewer, time.Now().Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, route := range mutatingRoutes {
+		req := httptest.NewRequest(route.method, route.path, nil)
+		req.Header.Set("Authorization", "Bearer "+adminToken)
+		rec := httptest.NewRecorder()
+
+		srv.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusForbidden || rec.Header().Get("X-Authz-Gate") != "" {
+			t.Errorf("demoted admin %s %s: expected 403 without gate sentinel, got %d marker=%q",
+				route.method, route.path, rec.Code, rec.Header().Get("X-Authz-Gate"))
+		}
+	}
+}
+
 // TestAuthz_ViewerCanReadGetEndpoints ensures the admin gate did not regress
 // read access — viewers must still reach GET endpoints.
 func TestAuthz_ViewerCanReadGetEndpoints(t *testing.T) {

@@ -112,10 +112,10 @@ func runServer() {
 	// Roll back a restore that died while publishing its staged tree
 	// (issue #1024), for the same reason: dataDir must never be read as a
 	// mix of the old and the new set.
-	if rolledBack, err := service.RecoverInterruptedRestore(dataDir); rolledBack != "" {
-		ui.Warn("Interrupted backup restore rolled back: " + rolledBack)
-	} else if err != nil {
-		ui.Error(fmt.Sprintf("Interrupted restore recovery: %v", err))
+	// A failed rollback leaves a mixed tree, so boot stops here; the journal
+	// stays on disk for the next attempt (issue #1127).
+	if err := recoverRestoreAtBoot(dataDir); err != nil {
+		log.Fatalf("Cannot start: interrupted restore could not be rolled back: %v", err)
 	}
 
 	// Recovery can replace live files with a previous snapshot.
@@ -278,4 +278,15 @@ func corsConfigFromEnv() middleware.CORSConfig {
 		}
 	}
 	return cfg
+}
+
+// recoverRestoreAtBoot rolls back every interrupted restore before Node-RED
+// starts. A non-nil error means dataDir may hold a mix of the old and new
+// backup set and the caller must not continue booting.
+func recoverRestoreAtBoot(dataDir string) error {
+	rolledBack, err := service.RecoverInterruptedRestore(dataDir)
+	if rolledBack != "" {
+		ui.Warn("Interrupted backup restore rolled back: " + rolledBack)
+	}
+	return err
 }

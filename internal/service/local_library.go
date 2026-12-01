@@ -314,7 +314,7 @@ func (s *LocalLibraryService) change(ctx context.Context, alias string, stage *L
 		return err
 	}
 
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return err
 	}

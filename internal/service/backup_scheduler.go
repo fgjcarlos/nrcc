@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -177,15 +178,21 @@ func (s *backupScheduler) runAutomaticBackup() {
 
 	backup, err := s.svc.CreateTyped(model.BackupTypeAuto, "")
 	if err != nil {
+		message := "Automatic backup run failed"
+		lastError := fmt.Sprintf("automatic backup failed: %v", err)
+		if errors.Is(err, ErrRestorePending) {
+			message = "Automatic backup skipped: a failed restore is pending recovery"
+			lastError = fmt.Sprintf("automatic backup skipped: %v", err)
+		}
 		s.mu.Lock()
-		s.status.LastError = fmt.Sprintf("automatic backup failed: %v", err)
+		s.status.LastError = lastError
 		s.status.NextRunAt = s.nextRunAtLocked()
 		s.mu.Unlock()
 		s.svc.recordEvent(model.BackupEvent{
 			Type:       model.BackupEventTypeSchedulerRun,
 			Status:     "error",
 			OccurredAt: now,
-			Message:    "Automatic backup run failed",
+			Message:    message,
 			Schedule:   s.Status().Schedule,
 			ActiveSpec: s.Status().ActiveSpec,
 			Trigger:    "scheduler",
