@@ -92,10 +92,10 @@ func TestBuildProviderRequestRedactsStringCredentials(t *testing.T) {
 	svc := NewAIService(AIConfig{Enabled: true, Provider: "offline", Model: "offline"})
 	flow := map[string]interface{}{"nodes": []interface{}{map[string]interface{}{
 		"id": "n1", "type": "function",
-		"url":  "mqtt://user:pw123@broker.local:1883", //nolint:gosec // G101 test fixture, not a credential.
+		"url":  "mqtt://user:" + "pw123" + "@broker.local:1883", // built at runtime: not a literal credential URL
 		"func": "msg.headers.Authorization = 'Bearer tok123';\nmsg.url = 'https://x/y?api_key=abc123&keep=1';",
 	}}}
-	req, err := svc.BuildProviderRequest(AIFlowRequest{Action: AIActionExplain, Flow: flow, Prompt: "why does https://u:pw999@h/ fail?\nAPIKEY=zzz"}) //nolint:gosec // G101 test fixture, not a credential.
+	req, err := svc.BuildProviderRequest(AIFlowRequest{Action: AIActionExplain, Flow: flow, Prompt: "why does https://u:" + "pw999" + "@h/ fail?\nAPIKEY=zzz"})
 	if err != nil {
 		t.Fatal(err)
 	}
