@@ -131,9 +131,10 @@ type ApplyRequest struct {
 	// authentication surface does not drop the other settings. When it is
 	// set, StructuredConfig holds the merged preview until the commit
 	// replaces it with the committed configuration.
-	StructuredPatch *model.ConfigPatch
-	RecoveryTimeout  time.Duration
-	runtimeAdapter   ApplyAdapter
+	StructuredPatch   *model.ConfigPatch
+	RecoveryTimeout   time.Duration
+	runtimeAdapter    ApplyAdapter
+	rollbackStateHook func(context.Context) error
 }
 
 // ApplyResult captures the outcome of a successful Apply. Revision is

@@ -125,6 +125,14 @@ func NewApplyCoordinator(apply *ApplyService) *ApplyCoordinator {
 // deferred release so a cancelled apply does not lock out the
 // next caller.
 func (c *ApplyCoordinator) Apply(ctx context.Context, req ApplyRequest) (ApplyResult, error) {
+	return c.ApplyWithTransaction(ctx, req, nil)
+}
+
+// ApplyWithTransaction runs transaction while the coordinator owns the data-dir
+// lock and per-settings-path flight. The callback receives the normal apply
+// operation and may wrap it with a tightly scoped resource transaction. It
+// must call apply at most once; ordinary callers should use Apply.
+func (c *ApplyCoordinator) ApplyWithTransaction(ctx context.Context, req ApplyRequest, transaction func(apply func(ApplyRequest) (ApplyResult, error)) (ApplyResult, error)) (ApplyResult, error) {
 	if c.apply == nil {
 		return ApplyResult{}, errors.New("apply coordinator: underlying apply service is nil")
 	}
@@ -194,32 +202,56 @@ func (c *ApplyCoordinator) Apply(ctx context.Context, req ApplyRequest) (ApplyRe
 		req.StructuredConfig = &preview
 	}
 
-	if c.resolve != nil {
-		return c.applyRuntime(ctx, req)
-	}
-	state, err := c.stageStructured(ctx, &req)
-	if err != nil {
-		return ApplyResult{}, err
-	}
-	result, err := c.apply.Apply(ctx, req)
-	if err != nil && state != nil {
-		if restoreErr := c.apply.configSvc.RestoreStructured(*state); restoreErr != nil {
-			return ApplyResult{}, &ApplyError{Stage: ApplyStageRollback, Cause: errors.Join(err, fmt.Errorf("restore structured config: %w", restoreErr)), Path: req.Path, Request: req}
+	apply := func(candidate ApplyRequest) (ApplyResult, error) {
+		if candidate.Path != req.Path || candidate.Expected.Fingerprint != req.Expected.Fingerprint || candidate.Expected.Algorithm != req.Expected.Algorithm {
+			return ApplyResult{}, errors.New("apply transaction cannot change settings path or revision precondition")
 		}
+		req = candidate
+		if c.resolve != nil {
+			return c.applyRuntime(ctx, req)
+		}
+		state, err := c.stageStructured(ctx, &req)
+		if err != nil {
+			return ApplyResult{}, err
+		}
+		result, err := c.apply.Apply(ctx, req)
+		if err != nil && state != nil {
+			if restoreErr := c.apply.configSvc.RestoreStructured(*state); restoreErr != nil {
+				return ApplyResult{}, &ApplyError{Stage: ApplyStageRollback, Cause: errors.Join(err, fmt.Errorf("restore structured config: %w", restoreErr)), Path: req.Path, Request: req}
+			}
+		}
+		if err == nil && state != nil {
+			result.Configuration = state.Committed
+		}
+		if err != nil {
+			// ApplyService.Apply already emitted the apply.failure
+			// audit event with its own meta (apply_stage). We do NOT
+			// double-emit; the slice A discipline remains the source
+			// of truth. The slice C failure_stage meta is added by
+			// re-emitting only for the *RevisionConflictError branch
+			// above (where ApplyService never ran).
+			return ApplyResult{}, err
+		}
+		return result, nil
 	}
-	if err == nil && state != nil {
-		result.Configuration = state.Committed
+	if transaction == nil {
+		return apply(req)
 	}
-	if err != nil {
-		// ApplyService.Apply already emitted the apply.failure
-		// audit event with its own meta (apply_stage). We do NOT
-		// double-emit; the slice A discipline remains the source
-		// of truth. The slice C failure_stage meta is added by
-		// re-emitting only for the *RevisionConflictError branch
-		// above (where ApplyService never ran).
-		return ApplyResult{}, err
+	calls := 0
+	result, transactionErr := transaction(func(candidate ApplyRequest) (ApplyResult, error) {
+		if calls != 0 {
+			return ApplyResult{}, errors.New("apply transaction invoked more than once")
+		}
+		if candidate.Path != req.Path || candidate.Expected.Fingerprint != req.Expected.Fingerprint || candidate.Expected.Algorithm != req.Expected.Algorithm {
+			return ApplyResult{}, errors.New("apply transaction cannot change settings path or revision precondition")
+		}
+		calls++
+		return apply(candidate)
+	})
+	if transactionErr != nil && calls == 0 {
+		c.emitFailure(req, "validate", transactionErr)
 	}
-	return result, nil
+	return result, transactionErr
 }
 
 func (c *ApplyCoordinator) stageStructured(ctx context.Context, req *ApplyRequest) (*StructuredApplyInput, error) {
