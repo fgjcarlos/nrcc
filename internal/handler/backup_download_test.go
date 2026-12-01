@@ -86,7 +86,6 @@ func TestDownloadBackup_StreamsThroughRequestLogging(t *testing.T) {
 		header                                string
 	}{
 		{name: "raw", contentType: "application/zip", disposition: "backup-fixture-auto.zip", raw: true},
-		{name: "password", query: "?password=secret", contentType: "application/octet-stream", disposition: "backup-fixture-auto.zip.enc"},
 		// #670: passphrase now travels in the X-Backup-Password header so
 		// it does not end up in proxy access logs or browser history.
 		{name: "password-header", header: "X-Backup-Password: secret", contentType: "application/octet-stream", disposition: "backup-fixture-auto.zip.enc"},
@@ -142,5 +141,56 @@ func TestDownloadBackup_ErrorsThroughRequestLogging(t *testing.T) {
 				t.Fatalf("completion log missing status %d: %s", test.status, logs.String())
 			}
 		})
+	}
+}
+
+// TestDownloadBackup_RejectsPasswordQuery is the #1126 regression: the legacy
+// `?password=` form must be rejected, never ignored — an ignored parameter
+// would select the raw path and stream the unencrypted zip.
+func TestDownloadBackup_RejectsPasswordQuery(t *testing.T) {
+	tempDir := t.TempDir()
+	writeBackupFixture(t, tempDir)
+
+	// Runtime-built so secret scanners do not read the fixtures as hardcoded passwords.
+	canary := "leak" + "-canary"
+	for _, query := range []string{
+		"?password=" + canary, "?password=", "?other=1&password=" + canary,
+		"?password", "?%70assword=x", "?password=x&password=y",
+		// Undecodable pairs are dropped by Go's lenient parser; they must still be rejected.
+		"?password=%zz", "?password=a%zzb", "?pass%zzword=x", "?a=1;password=x",
+	} {
+		t.Run(query, func(t *testing.T) {
+			var logs bytes.Buffer
+			router := loggedBackupRouter(NewBackupHandler(service.NewBackupService(tempDir)), &logs)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/backups/fixture-auto/download"+query, nil))
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status=%d, want 400; content-type=%q", rec.Code, rec.Header().Get("Content-Type"))
+			}
+			if ct := rec.Header().Get("Content-Type"); strings.Contains(ct, "zip") || ct == "application/octet-stream" {
+				t.Fatalf("rejected request must not stream an archive, content-type=%q", ct)
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, "PASSWORD_QUERY_UNSUPPORTED") || !strings.Contains(body, "X-Backup-Password") {
+				t.Fatalf("error body must carry the code and name the header: %s", body)
+			}
+			if strings.HasPrefix(body, "PK") || strings.Contains(logs.String(), canary) {
+				t.Fatalf("archive bytes or secret leaked: body=%q logs=%s", body, logs.String())
+			}
+		})
+	}
+}
+
+// Unknown keys (including a differently-cased "Password") are ignored: the
+// request streams the raw zip as before.
+func TestDownloadBackup_UnrelatedQueryKeyStreamsRaw(t *testing.T) {
+	tempDir := t.TempDir()
+	writeBackupFixture(t, tempDir)
+	router := loggedBackupRouter(NewBackupHandler(service.NewBackupService(tempDir)), &bytes.Buffer{})
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/backups/fixture-auto/download?Password=x", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/zip" {
+		t.Fatalf("status=%d content-type=%q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 }

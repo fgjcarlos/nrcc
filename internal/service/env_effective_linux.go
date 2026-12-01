@@ -319,9 +319,10 @@ func (s *EnvService) Fingerprint() (string, error) {
 }
 
 // WithDataDirLock runs fn while holding the data-dir operation lock shared by
-// restore, backup and apply. A held lock returns ErrDataDirBusy.
+// restore, backup and apply. A held lock returns ErrDataDirBusy, and a failed
+// restore awaiting boot recovery returns ErrRestorePending.
 func (s *EnvService) WithDataDirLock(fn func() error) error {
-	release, err := acquireDataDirLock(s.configSvc.dataDir)
+	release, err := acquireIdleDataDirLock(s.configSvc.dataDir)
 	if err != nil {
 		return err
 	}

@@ -204,11 +204,6 @@ func probeAdminReady(ctx context.Context, adminURL string, opts ...readinessOpti
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
-		if errors.Is(err, ErrReadinessNotReady) {
-			// The server answered with a non-alive status. Bail out
-			// immediately; only connection-level errors are retried.
-			return err
-		}
 		if probeCtx.Err() != nil {
 			// The deadline cut this attempt short; keep the previous
 			// attempt's error, which says more than "deadline exceeded".
@@ -255,8 +250,8 @@ func probeAdminReady(ctx context.Context, adminURL string, opts ...readinessOpti
 //	503, 502, 504 → ErrReadinessNotReady (transient server error)
 //	any other     → ErrReadinessNotReady (treated as transient)
 //
-// Connection refused / DNS failure / timeout → the raw error (the
-// outer loop decides whether to keep retrying).
+// Connection refused / DNS failure / timeout → the raw error. The
+// outer loop retries every non-nil result until the deadline.
 func probeAttempt(ctx context.Context, client ReadinessProbe, userAgent, adminURL string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, adminURL, nil)
 	if err != nil {
@@ -331,6 +326,7 @@ func readAndDiscard(r interface {
 	}
 	return total, nil
 }
+
 // ProbeNodeRedReady is the readiness probe apply uses (issue #1011), exported
 // for the backup restore path (issue #1024): a restore only reports success
 // once the restarted Node-RED answers on its admin endpoint. It waits until

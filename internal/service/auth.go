@@ -114,8 +114,8 @@ func (s *AuthService) VerifyToken(tokenStr string) (*model.Claims, error) {
 	if !ok {
 		return nil, fmt.Errorf("invalid token claims: username")
 	}
-	role, ok := claims["role"].(string)
-	if !ok {
+	// The claim is only checked for shape; authorization uses the stored role (#1124).
+	if _, ok := claims["role"].(string); !ok {
 		return nil, fmt.Errorf("invalid token claims: role")
 	}
 	// JSON numbers decode to float64 through jwt.MapClaims.
@@ -140,7 +140,7 @@ func (s *AuthService) VerifyToken(tokenStr string) (*model.Claims, error) {
 	return &model.Claims{
 		UserID:    userID,
 		Username:  username,
-		Role:      model.UserRole(role),
+		Role:      user.Role,
 		ExpiresAt: int64(exp),
 		IssuedAt:  int64(iat),
 	}, nil

@@ -772,3 +772,28 @@ func TestSaveConfig_WiredButStopped_DoesNotCallRestart(t *testing.T) {
 		t.Fatalf("status = %d, want 200; body = %s", w.Code, w.Body.String())
 	}
 }
+
+// TestApplyStructuredAnswers409WhileRestorePending proves the settings apply
+// refuses with a stable code while a failed restore rollback is pending (#1128).
+func TestApplyStructuredAnswers409WhileRestorePending(t *testing.T) {
+	f := newApplyHandlerFixture(t)
+	if err := os.MkdirAll(filepath.Join(f.dir, "restore-staging-pending", ".replaced"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(f.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]interface{}{"uiPort": 7777, "httpAdminRoot": "/", "httpNodeRoot": "/", "logging": map[string]interface{}{}})
+	req, w := adminRequest(t, http.MethodPost, "/api/config/apply", body)
+
+	f.handler.ApplyStructured(w, req)
+
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"RESTORE_PENDING"`) {
+		t.Fatalf("status = %d body = %s, want 409 RESTORE_PENDING", w.Code, w.Body.String())
+	}
+	after, _ := os.ReadFile(f.settingsPath)
+	if string(after) != string(before) {
+		t.Fatal("settings.js changed while a restore was pending")
+	}
+}

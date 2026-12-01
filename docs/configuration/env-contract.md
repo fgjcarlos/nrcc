@@ -115,7 +115,7 @@ does not apply the change.
 | `NRCC_BACKUP_ROOT` | `$DATA_DIR` | Restore destination containment root for the restic provider restore endpoint | yes |
 | `NRCC_BULK_MAX_ENTRIES` | `1000` | Maximum non-comment records accepted by a bulk environment import | yes |
 | `NRCC_BULK_MAX_ENTRY_BYTES` | `8192` | Maximum UTF-8 bytes in one parsed bulk key plus value | yes |
-| `NRCC_APPLY_READINESS_TIMEOUT` | `30s` | How long an apply waits for Node-RED to answer after a restart, as a Go duration (`45s`, `2m`). Raise it on slow hardware. An invalid or non-positive value stops the server at startup | yes |
+| `NRCC_APPLY_READINESS_TIMEOUT` | `30s` | How long an apply waits for Node-RED to answer after a restart (connection errors and 502/503/504 answers are retried until then), as a Go duration (`45s`, `2m`). Raise it on slow hardware. An invalid or non-positive value stops the server at startup | yes |
 | `NRCC_RESTIC_REPO` | empty | Legacy bootstrap repository string. Used only when no persisted Restic configuration exists and a password input is also configured. | yes |
 | `NRCC_RESTIC_BINARY` | `restic` (on `PATH`) | Legacy bootstrap path/name for the Restic executable. | yes |
 | `NRCC_RESTIC_PASSWORD` | empty | Legacy bootstrap Restic repository password; prefer configuring credentials in Backups > Off-host (Restic). | yes |
@@ -139,6 +139,13 @@ AI endpoints must use `https`. A native `ollama` provider may use a literal
 private or loopback `http` address only when `allowPrivateHTTP` is enabled in
 the same settings; hostnames such as `localhost` are rejected because they can
 resolve outside the private ranges.
+
+Before a flow or prompt is sent to an AI provider, NRCC redacts credentials in
+JSON keys and inside string values: URL userinfo (`scheme://user:pass@host`),
+secret query parameters (`?api_key=`, `&token=`), quoted assignments and
+properties in function code (`name = 'v'`, `name: "v"`), `Bearer` tokens,
+`Authorization: Basic` credentials and `APIKEY=`-style environment lines
+(#1133). Other text is left unchanged.
 
 ### Restic bootstrap and persisted configuration
 

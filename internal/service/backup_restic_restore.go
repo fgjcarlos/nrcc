@@ -18,7 +18,7 @@ import (
 // restore used for local backups. Restic snapshots preserve the original
 // absolute archive path below the requested restore target.
 func (s *BackupService) RestoreProviderSnapshot(ctx context.Context, remoteID string) (string, error) {
-	release, err := acquireDataDirLock(s.dataDir)
+	release, err := acquireIdleDataDirLock(s.dataDir)
 	if err != nil {
 		return "", err
 	}
