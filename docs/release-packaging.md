@@ -22,8 +22,11 @@ and every decision is unit tested in `scripts/release/test_workflow.py`.
 2. The workflow validates the tag, re-runs the required checks at the
    tagged commit, packages the artifacts, pushes the image and creates
    the GitHub release. The release is created last, only after the
-   binaries and the image both succeeded: a failed image job leaves no
-   GitHub release behind.
+   binaries, the image and the install smoke all succeeded: a failed
+   image job or install smoke leaves no GitHub release behind. The smoke
+   runs the README install command with the `install.sh` from the tagged
+   commit (not `main`) against the pushed image, with no registry login,
+   then the documented upgrade commands (#1137).
 
 There is no publish switch: a manual run is always a dry run.
 

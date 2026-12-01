@@ -838,3 +838,54 @@ func TestRetentionUpdateAndPersistence(t *testing.T) {
 		t.Fatalf("expected retentionAuto=60, got %d", cfg.RetentionAuto)
 	}
 }
+
+// pendingRestoreBackupRouter returns a router over a data dir that holds the
+// journal a failed restore rollback leaves behind (#1128).
+func pendingRestoreBackupRouter(t *testing.T) (*chi.Mux, string) {
+	t.Helper()
+	dataDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dataDir, "restore-staging-pending", ".replaced"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	h := NewBackupHandler(service.NewBackupService(dataDir))
+	router := chi.NewRouter()
+	router.Post("/api/backups", h.PostBackup)
+	router.Post("/api/backups/{id}/restore", h.RestoreBackup)
+	return router, dataDir
+}
+
+func TestBackupHandlersAnswer409WhileRestorePending(t *testing.T) {
+	router, dataDir := pendingRestoreBackupRouter(t)
+	for _, target := range []string{"/api/backups", "/api/backups/any-id/restore"} {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, target, nil))
+		if w.Code != http.StatusConflict {
+			t.Fatalf("POST %s status = %d, want 409: %s", target, w.Code, w.Body.String())
+		}
+		var env struct {
+			Error struct{ Code, Message string } `json:"error"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+			t.Fatal(err)
+		}
+		if env.Error.Code != "RESTORE_PENDING" || env.Error.Message == "" {
+			t.Fatalf("POST %s error = %+v, want RESTORE_PENDING with a message", target, env.Error)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "backups")); !os.IsNotExist(err) {
+		t.Fatalf("a refused backup created the backups dir: %v", err)
+	}
+}
+
+func TestPostBackupStillCreatesWithoutPendingRestore(t *testing.T) {
+	dataDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dataDir, "flows.json"), []byte("[]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := NewBackupHandler(service.NewBackupService(dataDir))
+	w := httptest.NewRecorder()
+	h.PostBackup(w, httptest.NewRequest(http.MethodPost, "/api/backups", nil))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201: %s", w.Code, w.Body.String())
+	}
+}

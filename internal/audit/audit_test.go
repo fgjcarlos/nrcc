@@ -2,6 +2,7 @@ package audit
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fgjcarlos/nrcc/internal/middleware"
+	"github.com/fgjcarlos/nrcc/internal/model"
 )
 
 type failingWriteFile struct {
@@ -743,5 +747,49 @@ func TestLog_DocumentsTrustedProxyBoundary(t *testing.T) {
 	}
 	if strings.Contains(src, "func extractIP(") {
 		t.Error("audit.go should not contain a local extractIP function (regression of #576)")
+	}
+}
+
+// TestLog_ActorFallsBackToClaims covers #1132: an empty actor is filled from
+// the request claims, an explicit actor wins, and unauthenticated requests
+// keep an empty actor.
+func TestLog_ActorFallsBackToClaims(t *testing.T) {
+	claims := &model.Claims{Username: "alice", Role: model.RoleAdmin}
+	cases := []struct {
+		name   string
+		claims *model.Claims
+		actor  string
+		want   string
+	}{
+		{"empty actor uses claims", claims, "", "alice"},
+		{"explicit actor wins", claims, "attempted", "attempted"},
+		{"no claims keeps empty actor", nil, "", ""},
+		{"no claims keeps explicit actor", nil, "attempted", "attempted"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, err := NewService(t.TempDir())
+			if err != nil {
+				t.Fatalf("NewService: %v", err)
+			}
+			req := httptest.NewRequest(http.MethodDelete, "/api/backups/x", nil)
+			if tc.claims != nil {
+				req = req.WithContext(context.WithValue(req.Context(), middleware.CtxKeyUser, tc.claims))
+			}
+			svc.Log(req, tc.actor, "BACKUP_DELETE", "x", "ok", nil)
+			_ = svc.Close()
+
+			data, err := os.ReadFile(filepath.Join(svc.dir, fileName))
+			if err != nil {
+				t.Fatalf("read log: %v", err)
+			}
+			var event Event
+			if err := json.Unmarshal(data, &event); err != nil {
+				t.Fatalf("unmarshal: %v\nraw: %s", err, data)
+			}
+			if event.Actor != tc.want {
+				t.Errorf("Actor = %q, want %q", event.Actor, tc.want)
+			}
+		})
 	}
 }

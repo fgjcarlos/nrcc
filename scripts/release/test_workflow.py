@@ -580,8 +580,17 @@ class TestReleaseWorkflowDryRun(unittest.TestCase):
         publish = steps_using(self.jobs["release"], "softprops/action-gh-release")
         self.assertRegex(publish[0], r"(?m)^\s+files: dist/\*\s*$")
 
-    def test_install_url_smoke_runs_after_the_release(self):
-        self.assertIn("release", job_needs(self.jobs["smoke-install-url"]))
+    def test_install_url_smoke_gates_the_release(self):
+        # #1137: the smoke runs after the image push and before publication.
+        smoke_needs = job_needs(self.jobs["smoke-install-url"])
+        self.assertIn("image", smoke_needs)
+        self.assertNotIn("release", smoke_needs)
+        self.assertIn("smoke-install-url", job_needs(self.jobs["release"]))
+
+    def test_install_url_smoke_fetches_the_installer_from_the_release_commit(self):
+        smoke = self.jobs["smoke-install-url"]
+        self.assertIn("${GITHUB_REPOSITORY}/${GITHUB_SHA}/docs/install.sh", smoke)
+        self.assertNotIn("/main/", smoke)
 
     def test_dry_run_still_packages_and_verifies_artifacts(self):
         package = self.jobs["package"]
@@ -774,9 +783,9 @@ class TestPriorBehaviourIsPreserved(unittest.TestCase):
     def test_release_workflow_keeps_the_install_url_smoke_job(self):
         release = read_workflow("release.yml")
         self.assertIn("smoke-install-url:", release)
-        # #1008: the smoke runs the documented raw URL and is a hard gate.
+        # #1008/#1137: the smoke runs the raw URL pinned to the release commit and is a hard gate.
         smoke = job_blocks(release)["smoke-install-url"]
-        self.assertIn("raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/docs/install.sh", smoke)
+        self.assertIn("raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/docs/install.sh", smoke)
         self.assertNotIn("continue-on-error", smoke)
 
     def test_every_action_stays_pinned_to_a_commit_sha(self):
