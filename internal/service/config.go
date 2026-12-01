@@ -748,7 +748,22 @@ func (s *ConfigService) SaveRawSettings(content string) (model.SettingsDocument,
 // content blob is deferred to a follow-up PR. The slice-B contract is
 // "bytes in, bytes out, refuse on revision mismatch" — the structured
 // edit path wires in afterwards.
+//
+// The revision check and the write run under one data-dir lock acquisition
+// (#1135), so a concurrent writer gets ErrDataDirBusy or
+// ErrSourceRevisionMismatch instead of being overwritten.
 func (s *ConfigService) SaveRawSettingsWithRevision(content string, expected model.SourceRevision) (model.SettingsDocument, error) {
+	release, err := acquireDataDirLock(s.dataDir)
+	if err != nil {
+		return model.SettingsDocument{}, err
+	}
+	defer release()
+	return s.saveRawSettingsLocked(content, expected)
+}
+
+// saveRawSettingsLocked is SaveRawSettingsWithRevision for callers that
+// already hold the data-dir lock, which is not reentrant.
+func (s *ConfigService) saveRawSettingsLocked(content string, expected model.SourceRevision) (model.SettingsDocument, error) {
 	current, err := s.currentOnDiskRevision()
 	if err != nil {
 		return model.SettingsDocument{}, err
@@ -779,8 +794,10 @@ func (s *ConfigService) SaveRawSettingsWithRevision(content string, expected mod
 }
 
 // TransformRawSettings applies transform to the live settings.js and saves
-// the result through SaveRawSettingsWithRevision, so the write is validated,
-// backed up and rejected if the file changed in between. A transform that
+// the result through the locked save, so the write is validated, backed up
+// and rejected if the file changed in between. The caller must hold the
+// data-dir lock (acquireDataDirLock): the lock is not reentrant and the local
+// library flows already hold it. A transform that
 // changes nothing writes nothing. A read-only configuration is left as is and
 // is not an error: callers such as library install must keep succeeding there.
 func (s *ConfigService) TransformRawSettings(transform func(string) string) error {
@@ -795,7 +812,7 @@ func (s *ConfigService) TransformRawSettings(transform func(string) string) erro
 	if updated == doc.Content {
 		return nil
 	}
-	_, err = s.SaveRawSettingsWithRevision(updated, doc.Revision)
+	_, err = s.saveRawSettingsLocked(updated, doc.Revision)
 	return err
 }
 
