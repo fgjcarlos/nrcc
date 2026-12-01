@@ -245,6 +245,29 @@ then probe the selected Node-RED admin endpoint and confirm the
 matching runtime is ready. The failed apply remains a failure even
 if manual recovery succeeds.
 
+### Backups, restores and applies return `409 RESTORE_PENDING`
+
+**Diagnosis.** A restore failed while publishing files and its
+immediate rollback failed too (for example the volume was full or
+failing), so the data directory may hold a mix of the old and the new
+set. The `restore-staging-*` directory in the data directory is the
+journal that lets NRCC finish the rollback. Until it is recovered, NRCC
+refuses to create backups (manual and scheduled), restore, and apply
+settings, and it leaves Node-RED stopped instead of restarting it on the
+mixed tree. The same `409 RESTORE_PENDING` answers these operations: remote
+(provider) snapshot restore, environment apply, local library register and
+remove, flow version revert, and **Start** / **Restart** of Node-RED from the
+runtime controls. The scheduler shows "automatic backup skipped" and does not
+write an archive, so older good backups are not pruned.
+
+**Fix.** Fix the underlying cause (free disk space, check the volume),
+then restart NRCC. Boot recovery rolls the interrupted restore back to
+the previous set. Do not delete the `restore-staging-*` directory by
+hand: it holds the previous version of every file the restore replaced.
+
+**Verification.** After the restart the `restore-staging-*` directory is
+gone and a new backup or apply succeeds.
+
 ## Cross-layer symptoms
 
 ### Two operators see different revisions for the same file

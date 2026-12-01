@@ -94,4 +94,13 @@
   to wrap a backup archive is no longer accepted as a `?password=…`
   query parameter (which would have landed in proxy access logs and
   browser history). Pass it in the `X-Backup-Password` request header
+  instead. The query-parameter form is still accepted for one release
+  cycle and emits a deprecation warning in the server log.
+- **Fix — failed restore rollback (#1128):** while a failed restore left its
+  `restore-staging-*` journal in the data directory, NRCC now refuses to create
+  backups (manual and scheduled), restore, or apply settings with
+  `409 RESTORE_PENDING`, and no longer restarts Node-RED on the mixed tree.
+  Provider-snapshot restore, environment apply, local library changes, flow
+  reverts and the runtime Start/Restart controls refuse the same way.
+  Restart NRCC to let boot recovery roll the restore back.
   instead. The query-parameter form is rejected with 400 (#1126).

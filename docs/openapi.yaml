@@ -776,7 +776,9 @@ paths:
       tags: [Config]
       operationId: postSettingsRaw
       summary: Save raw settings.js content
-      description: "**Admin only.** Overwrites the `settings.js` file with the supplied content."
+      description: >-
+        **Admin only.** Overwrites the `settings.js` file with the supplied content.
+        `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
       security:
         - bearerAuth: []
       requestBody:
@@ -798,6 +800,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/presets:
     get:
@@ -988,7 +992,9 @@ paths:
       tags: [Backups]
       operationId: postBackup
       summary: Create a backup
-      description: Triggers an immediate manual backup.
+      description: >-
+        Triggers an immediate manual backup.
+        `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
       security:
         - bearerAuth: []
       requestBody:
@@ -1006,6 +1012,8 @@ paths:
                 $ref: "#/components/schemas/SuccessEnvelope_Backup"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -1351,6 +1359,7 @@ paths:
       description: |
         Restores Node-RED data from the specified backup. A pre-restore backup is
         created automatically before restoring. Returns the ID of that pre-restore backup.
+        `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
       security:
         - bearerAuth: []
       parameters:
@@ -1366,6 +1375,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -1448,6 +1459,7 @@ paths:
         single NRCC ZIP archive is integrity-validated, and the existing
         safety-backed atomic restore path publishes the validated files. The
         current state is saved as a pre-restore backup before publication.
+        `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
       security:
         - bearerAuth: []
       requestBody:
@@ -1483,6 +1495,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "502":
           description: Provider snapshot unavailable or invalid
         "503":
@@ -1644,7 +1658,8 @@ paths:
         environment (the launch reconciles the global-config mirror). When
         Node-RED is not running the mirror is reconciled immediately and no
         restart happens. `409 APPLY_IN_FLIGHT` when another apply holds the
-        data-dir lock; `503 NODE_RED_SYNC_UNAVAILABLE` when management is disabled.
+        data-dir lock; `409 RESTORE_PENDING` while a failed restore rollback
+        awaits boot recovery; `503 NODE_RED_SYNC_UNAVAILABLE` when management is disabled.
       security:
         - bearerAuth: []
       responses:
@@ -1943,6 +1958,7 @@ paths:
       description: |
         Reverts all flows to the specified snapshot. A pre-revert snapshot is
         captured automatically before overwriting.
+        `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
       security:
         - bearerAuth: []
       parameters:
@@ -1961,6 +1977,8 @@ paths:
                 $ref: "#/components/schemas/SuccessEnvelope_RevertResult"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -2080,6 +2098,7 @@ paths:
         JavaScript/JSON extensions. Uploads are limited to 32 MiB of file data and
         256 files; request bodies are capped at 33 MiB. Symlinks and unsafe paths
         are rejected. `single` accepts JavaScript files; `zip` requires a `.zip` file.
+        `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
       security:
         - bearerAuth: []
       parameters:
@@ -2118,7 +2137,9 @@ paths:
       tags: [Libraries]
       operationId: removeLocalLibrary
       summary: Remove a local library
-      description: Admin-only. Unregisters the alias and removes its managed files.
+      description: >-
+        Admin-only. Unregisters the alias and removes its managed files.
+        `409 RESTORE_PENDING` while a failed restore rollback is awaiting boot recovery (restart NRCC to recover).
       security:
         - bearerAuth: []
       parameters:

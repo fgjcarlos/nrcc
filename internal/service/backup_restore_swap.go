@@ -33,6 +33,59 @@ const (
 	restoreJournalNew  = "new"
 )
 
+// ErrRestorePending is returned by backup, restore and apply while a failed
+// restore left its journal (a restore-staging-* directory) in the data dir.
+// The data dir may then hold a mix of the old and the new set, so nothing may
+// archive, replace or run on it until RecoverInterruptedRestore rolls it back
+// at the next boot (issue #1128). Use errors.Is to detect it.
+var ErrRestorePending = errors.New("a previous restore did not finish rolling back; restart NRCC to recover the data directory before creating backups, restoring or applying settings")
+
+// checkNoPendingRestore returns ErrRestorePending when dataDir holds a
+// restore-staging-* directory with a journal: a restore began publishing files
+// and neither finished nor rolled back, so dataDir may be a mix of the old and
+// the new set. A staging directory without a journal never touched dataDir.
+// Callers hold the data-dir lock, so a staging directory of a restore that is
+// still running cannot be observed here.
+func checkNoPendingRestore(dataDir string) error {
+	entries, err := os.ReadDir(dataDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("scan data dir for pending restore: %w", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), restoreStagingPrefix) {
+			continue
+		}
+		for _, journal := range []string{restoreJournalName, restoreReplacedDir} {
+			if _, err := os.Stat(filepath.Join(dataDir, entry.Name(), journal)); err == nil {
+				return fmt.Errorf("%w (%s)", ErrRestorePending, entry.Name())
+			}
+		}
+	}
+	return nil
+}
+
+// RestorePending reports ErrRestorePending while a failed restore left its
+// journal in dataDir. Handlers that start or restart Node-RED call it without
+// the data-dir lock, so it can also report a restore that is still running.
+func RestorePending(dataDir string) error { return checkNoPendingRestore(dataDir) }
+
+// acquireIdleDataDirLock takes the data-dir lock and refuses while a failed
+// restore is pending, for the entry points that archive or replace the tree.
+func acquireIdleDataDirLock(dataDir string) (func(), error) {
+	release, err := acquireDataDirLock(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkNoPendingRestore(dataDir); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
+}
+
 // restoreSwapHook, when non-nil, runs after each published file. Tests use it
 // to emulate a process killed in the middle of the rename loop. Production
 // leaves it nil.

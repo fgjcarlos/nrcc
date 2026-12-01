@@ -132,6 +132,39 @@ func TestApplyCoordinatorTransactionKeepsDataDirLockAcrossCallback(t *testing.T)
 	release()
 }
 
+// TestApplyCoordinatorRefusesWhileRestorePending proves an apply never runs on
+// the mixed tree a failed restore rollback left behind (#1128).
+func TestApplyCoordinatorRefusesWhileRestorePending(t *testing.T) {
+	f := newApplyCoordinatorFixture(t)
+	live := f.liveRevision(t)
+	staging := filepath.Join(f.dir, restoreStagingPrefix+"pending")
+	if err := os.MkdirAll(filepath.Join(staging, restoreReplacedDir), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	// Create the lock file up front so the snapshot compares only real data.
+	if release, lockErr := acquireDataDirLock(f.dir); lockErr != nil {
+		t.Fatal(lockErr)
+	} else {
+		release()
+	}
+	before := snapshotTree(t, f.dir)
+	candidate := strings.Replace(validSettingsJS(t), "uiPort: 1880", "uiPort: 7777", 1)
+
+	_, err := f.coordinator.Apply(context.Background(), ApplyRequest{
+		Path: f.settingsPath, Content: candidate, Expected: live,
+		BackupDir: filepath.Join(f.dir, "backups", "settings"),
+	})
+	if !errors.Is(err, ErrRestorePending) {
+		t.Fatalf("Apply error = %v, want ErrRestorePending", err)
+	}
+	assertTreeUnchanged(t, f.dir, before)
+	if release, lockErr := acquireDataDirLock(f.dir); lockErr != nil {
+		t.Fatalf("data-dir lock stayed held after the refusal: %v", lockErr)
+	} else {
+		release()
+	}
+}
+
 func TestApplyCoordinatorTransactionCannotChangeRevisionPrecondition(t *testing.T) {
 	f := newApplyCoordinatorFixture(t)
 	live := f.liveRevision(t)

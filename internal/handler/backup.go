@@ -123,6 +123,10 @@ func (h *BackupHandler) PostBackup(w http.ResponseWriter, r *http.Request) {
 
 	backup, err := h.svc.CreateTyped(model.BackupType(req.Type), req.Name)
 	if err != nil {
+		if errors.Is(err, service.ErrRestorePending) {
+			model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
+			return
+		}
 		model.RespondError(w, http.StatusInternalServerError, "BACKUP_ERROR", err.Error())
 		return
 	}
@@ -247,6 +251,10 @@ func (h *BackupHandler) RestoreBackup(w http.ResponseWriter, r *http.Request) {
 			h.backupMetrics.RecordRestoreAttempt(false)
 		}
 		h.audit.Log(r, "", "BACKUP_RESTORE", id, "fail", map[string]string{"error": err.Error()})
+		if errors.Is(err, service.ErrRestorePending) {
+			model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
+			return
+		}
 		model.RespondError(w, http.StatusInternalServerError, "BACKUP_ERROR", err.Error())
 		return
 	}
@@ -496,6 +504,10 @@ func (h *BackupHandler) RestoreProviderSnapshot(w http.ResponseWriter, r *http.R
 			h.backupMetrics.RecordRestoreAttempt(false)
 		}
 		h.audit.Log(r, "", "BACKUP_RESTORE", req.ID, "fail", map[string]string{"error": err.Error()})
+		if errors.Is(err, service.ErrRestorePending) {
+			model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
+			return
+		}
 		model.RespondError(w, http.StatusBadGateway, "PROVIDER_ERROR", err.Error())
 		return
 	}
