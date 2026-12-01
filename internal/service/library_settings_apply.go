@@ -15,7 +15,7 @@ import (
 //
 // A stopped runtime stays stopped, and an environment without a restart
 // adapter keeps working: both fall back to the validated atomic write of
-// ConfigService.TransformRawSettings and report restarted=false.
+// ConfigService.TransformRawSettings, under the data-dir lock, and report restarted=false.
 func LibrarySettingsUpdater(coordinator *ApplyCoordinator, config *ConfigService, running func() bool) func(context.Context, func(string) string) (bool, error) {
 	return func(ctx context.Context, transform func(string) string) (bool, error) {
 		if running() {
@@ -24,6 +24,13 @@ func LibrarySettingsUpdater(coordinator *ApplyCoordinator, config *ConfigService
 				return restarted, err
 			}
 		}
+		// TransformRawSettings expects the data-dir lock; this caller does
+		// not hold it yet (#1135).
+		release, err := acquireDataDirLock(config.dataDir)
+		if err != nil {
+			return false, err
+		}
+		defer release()
 		return false, config.TransformRawSettings(transform)
 	}
 }

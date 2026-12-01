@@ -175,6 +175,12 @@ func (h *SettingsHandler) saveRawLegacy(w http.ResponseWriter, r *http.Request, 
 			model.RespondError(w, http.StatusConflict, "SOURCE_REVISION_MISMATCH", err.Error())
 			return
 		}
+		// Another restore, backup or apply holds the data-dir lock (#1135):
+		// same conflict code as the other handlers, settings.js untouched.
+		if errors.Is(err, service.ErrDataDirBusy) {
+			model.RespondError(w, http.StatusConflict, "APPLY_IN_FLIGHT", err.Error())
+			return
+		}
 		// settings.js sandbox timeouts must surface as a 4xx so the
 		// operator gets a clear "settings.js did not terminate" instead
 		// of a hung request, and so the bad content is rejected before

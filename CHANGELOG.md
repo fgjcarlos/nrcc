@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed a lost update on the legacy `settings.js` save path (#1135): the revision
+  check and the write now run under the data-dir lock, so a concurrent save or a
+  library-install fallback gets a busy or revision-mismatch error instead of
+  silently overwriting the other change.
 - **Behavior change:** boot now stops, before Node-RED starts, when an
   interrupted backup restore cannot be rolled back (`Cannot start: interrupted
   restore could not be rolled back: ...`), instead of logging and running on a
