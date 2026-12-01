@@ -117,6 +117,22 @@ func TestLocalLibraryPackageAdapterOfflineRestoreDoesNotRunUploadedScript(t *tes
 	}
 }
 
+func TestAtomicLocalLibrarySymlinkScopedNameLeavesNoTemporarySibling(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join("..", "..", "lib", "sample", "gen-1", ".nrcc-package")
+	if err := atomicLocalLibrarySymlink(root, "@scope/sample", target); err != nil {
+		t.Fatalf("scoped module link: %v", err)
+	}
+	linkPath := filepath.Join(root, "node_modules", "@scope", "sample")
+	if link, err := os.Readlink(linkPath); err != nil || link != target {
+		t.Fatalf("module link = %q, err=%v", link, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, "node_modules", "@scope"))
+	if err != nil || len(entries) != 1 || entries[0].Name() != "sample" {
+		t.Fatalf("scope directory entries = %v, err=%v", entries, err)
+	}
+}
+
 func TestWriteLocalLibraryPackageAdapterRejectsUnsafeMetadataAndEntry(t *testing.T) {
 	for _, tc := range []struct{ name, version, entry string }{
 		{"../evil", "1.0.0", "index.js"}, {"sample", "latest", "index.js"}, {"sample", "1.0.0", "../outside.js"},

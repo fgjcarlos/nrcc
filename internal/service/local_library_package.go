@@ -394,17 +394,24 @@ func atomicLocalLibrarySymlink(root, name, target string) error {
 	if err := ensureLocalLibraryModuleParent(root, name); err != nil {
 		return err
 	}
-	path := localLibraryModulePath(root, name)
 	token, err := randomHex(settingsSnapshotTokenBytes)
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(filepath.Dir(path), ".nrcc-local-library-"+token)
-	if err := os.Symlink(target, tmp); err != nil {
+	// userDir is opened as an os.Root so the link, its temporary sibling and the
+	// rename all stay inside node_modules, with the rename atomic in one directory.
+	handle, err := os.OpenRoot(root)
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	defer func() { _ = handle.Close() }()
+	path := filepath.Join("node_modules", filepath.FromSlash(name))
+	tmp := filepath.Join(filepath.Dir(path), ".nrcc-local-library-"+token)
+	if err := handle.Symlink(target, tmp); err != nil {
+		return err
+	}
+	if err := handle.Rename(tmp, path); err != nil {
+		_ = handle.Remove(tmp)
 		return err
 	}
 	return nil
