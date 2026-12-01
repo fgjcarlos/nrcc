@@ -1167,7 +1167,100 @@ func (s *BackupService) filesForBackup(cfg model.BackupConfig) ([]backupFile, er
 		files = append(files, backupFile{filepath.Join(s.dataDir, "package.json"), "package.json"})
 	}
 
-	return s.appendUploadFiles(files)
+	libraries, err := s.appendLocalLibraryFiles(files)
+	if err != nil {
+		return nil, err
+	}
+	return s.appendUploadFiles(libraries)
+}
+
+// appendLocalLibraryFiles includes only the manifest and generations it owns;
+// arbitrary data placed under lib is deliberately outside the backup allowlist.
+func (s *BackupService) appendLocalLibraryFiles(files []backupFile) ([]backupFile, error) {
+	libraryService := &LocalLibraryService{dataDir: s.dataDir}
+	manifest, _, err := libraryService.readManifest()
+	if errors.Is(err, os.ErrNotExist) {
+		return files, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read local library manifest for backup: %w", err)
+	}
+	manifestPath := libraryService.manifestPath()
+	if _, err := os.Lstat(manifestPath); err == nil {
+		files = append(files, backupFile{manifestPath, "lib/libraries.json"})
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("stat local library manifest: %w", err)
+	}
+	packageLibraries := false
+	var packageRecords []localLibraryRecord
+	for _, library := range manifest.Libraries {
+		if library.PackageName != "" {
+			packageLibraries = true
+			packageRecords = append(packageRecords, library)
+			generation := filepath.Join(libraryService.libraryRoot(), filepath.FromSlash(library.Directory))
+			for _, name := range []string{"package.json", "index.js"} {
+				info, err := os.Lstat(filepath.Join(generation, ".nrcc-package", name))
+				if err != nil || !info.Mode().IsRegular() {
+					return nil, fmt.Errorf("local library package adapter for %q is incomplete", library.Alias)
+				}
+			}
+		}
+		root := filepath.Join(libraryService.libraryRoot(), filepath.FromSlash(library.Directory))
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+			if errors.Is(walkErr, os.ErrNotExist) {
+				return nil
+			}
+			if walkErr != nil {
+				return walkErr
+			}
+			if entry.IsDir() || !entry.Type().IsRegular() {
+				return nil
+			}
+			rel, err := filepath.Rel(s.dataDir, path)
+			if err != nil {
+				return err
+			}
+			files = append(files, backupFile{path, filepath.ToSlash(rel)})
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list registered local library %q: %w", library.Alias, err)
+		}
+	}
+	if packageLibraries {
+		packagePath := filepath.Join(s.dataDir, "package.json")
+		found := false
+		for _, file := range files {
+			if filepath.Clean(file.src) == filepath.Clean(packagePath) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			if info, err := os.Lstat(packagePath); err != nil {
+				return nil, fmt.Errorf("local library package.json is unavailable for backup: %w", err)
+			} else if !info.Mode().IsRegular() {
+				return nil, errors.New("local library package.json is not a regular file")
+			}
+			files = append(files, backupFile{packagePath, "package.json"})
+		}
+		data, err := os.ReadFile(packagePath)
+		if err != nil {
+			return nil, fmt.Errorf("read local library package.json for backup: %w", err)
+		}
+		var packageJSON struct {
+			Dependencies map[string]string `json:"dependencies"`
+		}
+		if err := json.Unmarshal(data, &packageJSON); err != nil {
+			return nil, fmt.Errorf("parse local library package.json for backup: %w", err)
+		}
+		for _, library := range packageRecords {
+			if packageJSON.Dependencies[library.PackageName] != localLibraryDependency(library) {
+				return nil, fmt.Errorf("local library package dependency for %q is inconsistent", library.Alias)
+			}
+		}
+	}
+	return files, nil
 }
 
 // appendUploadFiles adds every regular file under <dataDir>/uploads with its
