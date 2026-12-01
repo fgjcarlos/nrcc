@@ -15,6 +15,11 @@ type MfaEnrollment struct {
 	UpdatedAt     string         `json:"updatedAt"`
 	Pending       bool           `json:"pending,omitempty"` // true between Begin and Confirm
 	RecoveryCodes []RecoveryCode `json:"recoveryCodes"`
+	// LastUsedStep is the TOTP time step of the last accepted code. Codes
+	// for a step at or below it are rejected (RFC 6238 §5.2). Zero means
+	// no code was used yet, so records written before this field existed
+	// keep working.
+	LastUsedStep uint64 `json:"lastUsedStep,omitempty"`
 }
 
 // RecoveryCode is a single-use recovery code hash + consumption marker.

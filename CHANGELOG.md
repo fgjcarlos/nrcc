@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Security — TOTP replay (#1130):** an accepted TOTP code can no longer be
+  reused within its validity window. NRCC records the last accepted time step per
+  enrolment (`lastUsedStep` in `mfa.json`, optional so existing files load
+  unchanged) and rejects codes at or below it, including the code that confirmed
+  enrolment; the check and its write are atomic, so concurrent logins with the
+  same code cannot both succeed. Wait for the next code after enrolling.
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only

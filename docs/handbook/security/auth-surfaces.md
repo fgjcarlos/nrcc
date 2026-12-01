@@ -47,6 +47,10 @@ rewriting: `nrcc-access`, `adminauth-node-red-editor`,
   encrypted persisted store.
 - MFA is opt-in per user; recovery codes are issued once and
   shown only at enrolment time.
+- A TOTP code is single-use: NRCC stores the last accepted time
+  step per enrolment and rejects any code at or below it, including
+  the code that confirmed enrolment. After enrolling, wait for the
+  next 30-second code to sign in.
 
 ### Roles
 
