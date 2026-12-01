@@ -26,7 +26,7 @@ func TestFailedLocalLibraryRestoreKeepsCurrentCopy(t *testing.T) {
 	if err := svc.Restore("invalid-library-restore"); err == nil {
 		t.Fatal("Restore accepted an unsafe local library manifest")
 	}
-	got, err := os.ReadFile(filepath.Join(dataDir, "lib", "tool", "gen-2", "index.js"))
+	got, err := os.ReadFile(filepath.Join(dataDir, "lib", "tool", "gen-2", "index.js")) // #nosec G304 -- t.TempDir() path
 	if err != nil || string(got) != "current copy" {
 		t.Fatalf("current library copy = %q, %v; want it preserved", got, err)
 	}
@@ -105,7 +105,7 @@ func TestBackupRestoresRegisteredLocalLibraryWithSettings(t *testing.T) {
 		"lib/tool/gen-1/.nrcc-package/package.json": `{"name":"sample","version":"1.0.0","main":"index.js"}`,
 		"lib/tool/gen-1/.nrcc-package/index.js":     "module.exports = require('../index.js');\n",
 	} {
-		got, err := os.ReadFile(filepath.Join(dataDir, filepath.FromSlash(name)))
+		got, err := os.ReadFile(filepath.Join(dataDir, filepath.FromSlash(name))) // #nosec G304 -- t.TempDir() path
 		if err != nil || string(got) != want {
 			t.Errorf("restored %s = %q, %v; want %q", name, got, err, want)
 		}

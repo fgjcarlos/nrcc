@@ -1244,6 +1244,7 @@ func (s *BackupService) appendLocalLibraryFiles(files []backupFile) ([]backupFil
 			}
 			files = append(files, backupFile{packagePath, "package.json"})
 		}
+		// #nosec G304 -- packagePath is the managed data-dir package.json, validated as a regular file above.
 		data, err := os.ReadFile(packagePath)
 		if err != nil {
 			return nil, fmt.Errorf("read local library package.json for backup: %w", err)
