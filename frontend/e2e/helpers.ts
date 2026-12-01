@@ -88,6 +88,7 @@ export async function installApiMocks(page: Page, scenario: Scenario = 'initiali
     }
 
     if (method === 'GET' && path === '/libraries') return json(envelope(libraries))
+    if (method === 'GET' && path === '/libraries/local') return json(envelope([]))
 
     // Coverage for the previously unmocked routes (issue #565):
     // /env/effective, /env/dotenv, /updates/state, /updates/status, /updates/check,
