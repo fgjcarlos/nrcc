@@ -203,7 +203,7 @@ func TestLocalLibraryHandlerRejectsInvalidPackageExposureWithoutMutation(t *test
 			if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil || envelope.Error.Message == "" {
 				t.Fatalf("missing safe error envelope: err=%v body=%s", err, rec.Body.String())
 			}
-			afterSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js"))
+			afterSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js")) // #nosec G304 -- t.TempDir() path
 			if err != nil || !bytes.Equal(beforeSettings, afterSettings) {
 				t.Fatalf("rejected option changed settings: %v", err)
 			}
@@ -350,7 +350,7 @@ func TestLocalLibraryHandlerRejectsUploadWithoutManagedWrites(t *testing.T) {
 	}
 	for _, tc := range bad {
 		t.Run(tc.name, func(t *testing.T) {
-			beforeSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js"))
+			beforeSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js")) // #nosec G304 -- t.TempDir() path
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -377,7 +377,7 @@ func TestLocalLibraryHandlerRejectsUploadWithoutManagedWrites(t *testing.T) {
 			if strings.Contains(envelope.Error.Message, "const = ;") || strings.Contains(envelope.Error.Message, dataDir) {
 				t.Fatalf("validation response exposed source or host details: %q", envelope.Error.Message)
 			}
-			afterSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js"))
+			afterSettings, err := os.ReadFile(filepath.Join(dataDir, "settings.js")) // #nosec G304 -- t.TempDir() path
 			if err != nil || !bytes.Equal(beforeSettings, afterSettings) {
 				t.Fatalf("rejected upload changed settings: %v", err)
 			}
