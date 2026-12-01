@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Security:** AI request redaction now covers credentials inside string
+  values (#1133): URL userinfo (`mqtt://user:pw@host`), secret query parameters
+  (`?api_key=`), quoted secrets in function node code, `Basic` and `Bearer`
+  tokens in any string, and `APIKEY=` environment lines.
+  Ordinary text is sent unchanged.
 - Optional managed Tailscale sidecar (#1080): `docker compose --profile tailscale up -d`
   starts a `tailscale/tailscale` userspace-networking service in the nrcc network
   namespace, with its own `nrcc_tailscale` state volume, and the admin-only
