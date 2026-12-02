@@ -37,7 +37,7 @@ func setupMfaHandlerTest(t *testing.T) (*MfaHandler, *AuthHandler, *service.MfaS
 	}
 	_ = authSvc.CreateUser(user)
 
-	mfaSvc := service.NewMfaService(dir, authSvc)
+	mfaSvc := service.NewMfaService(dir, authSvc, service.WithMfaEncryptionKey("handler-test-enc-key"))
 	auditSvc, err := audit.NewService(dir)
 	if err != nil {
 		t.Fatalf("audit.NewService: %v", err)
@@ -417,5 +417,18 @@ func TestMfaHandler_VerifyRejectsReplayedCode(t *testing.T) {
 	}
 	if got := verify(); got != http.StatusUnauthorized {
 		t.Fatalf("replay: want 401, got %d", got)
+	}
+}
+
+func TestMfaHandler_EnrollWithoutEncryptionKeyReturns503(t *testing.T) {
+	_, authHandler, _, uid := setupMfaHandlerTest(t)
+	authSvc := authHandler.authSvc
+	dir := t.TempDir()
+	h := NewMfaHandler(service.NewMfaService(dir, authSvc, service.WithMfaEncryptionKey("")), authSvc)
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/mfa/enroll", nil).WithContext(authedContext(uid, "admin", model.RoleAdmin))
+	rec := httptest.NewRecorder()
+	h.Enroll(rec, req)
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "MFA_ENCRYPTION_KEY_REQUIRED") {
+		t.Fatalf("want 503 MFA_ENCRYPTION_KEY_REQUIRED, got %d: %s", rec.Code, rec.Body.String())
 	}
 }

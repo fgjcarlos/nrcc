@@ -25,7 +25,7 @@ func newAuthSvcForPosture(t *testing.T) *service.AuthService {
 func newMfaSvcForPosture(t *testing.T, auth *service.AuthService) *service.MfaService {
 	t.Helper()
 	dir := t.TempDir()
-	return service.NewMfaService(dir, auth)
+	return service.NewMfaService(dir, auth, service.WithMfaEncryptionKey("handler-test-enc-key"))
 }
 
 func decodePosture(t *testing.T, body []byte) SecurityPostureResponse {

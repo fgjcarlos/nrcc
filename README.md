@@ -126,7 +126,7 @@ data/
 Mount the `backups/` subdirectory on a separate volume (or copy to S3/NFS) so snapshots survive a stack recreation.
 
 Each archive carries the Node-RED payload (flows, users, config, `settings.js`, credentials,
-`package.json`) plus everything else NRCC owns: `.env`, the MFA store (`mfa.json`), the
+`package.json`) plus everything else NRCC owns: `.env`, the MFA store (`mfa.json`, TOTP seeds encrypted with `NRCC_ENCRYPTION_KEY`), the
 `uploads/` directory and the runtime config. A restore replaces them as a unit — it runs
 alone (no restore, scheduled backup or apply overlaps), reinstalls `node_modules` when the
 archive replaced `package.json`, waits for Node-RED to answer before reporting success, and

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Security — MFA seeds encrypted at rest (#1131):** TOTP seeds in `mfa.json`
+  (and so in every backup archive) are now encrypted with `NRCC_ENCRYPTION_KEY`.
+  Enrolment is refused while the key is unset. Plaintext seeds from
+  `v1.0.0-rc.1` keep working and are encrypted on the enrolment's next write; with a
+  missing or wrong key, verification fails closed and the stored enrolments are left
+  untouched. Losing the key makes seeds unreadable: remove `mfa.json` and re-enrol
+  (see the auth-surfaces guide).
 - **Security — operator-facing behavior change:** the first-run setup token is
   no longer written to the startup log (#1125). The log now prints only the
   token file path; read the token with

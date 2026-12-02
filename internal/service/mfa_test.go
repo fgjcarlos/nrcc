@@ -18,6 +18,12 @@ import (
 )
 
 func newMfaTestSetup(t *testing.T) (*MfaService, *AuthService) {
+	svc, authSvc, _ := newMfaTestSetupDir(t)
+	return svc, authSvc
+}
+
+// newMfaTestSetupDir also returns the data directory holding mfa.json.
+func newMfaTestSetupDir(t *testing.T) (*MfaService, *AuthService, string) {
 	t.Helper()
 	dir := t.TempDir()
 	userStore := store.NewJSONStore[model.CCUsers](dir + "/users.json")
@@ -32,8 +38,8 @@ func newMfaTestSetup(t *testing.T) (*MfaService, *AuthService) {
 		CreatedAt:    model.NowISO8601(),
 		UpdatedAt:    model.NowISO8601(),
 	})
-	mfaSvc := NewMfaService(dir, authSvc)
-	return mfaSvc, authSvc
+	mfaSvc := NewMfaService(dir, authSvc, WithMfaEncryptionKey(mfaSealTestKey))
+	return mfaSvc, authSvc, dir
 }
 
 // RFC 6238 test vector for the SHA1 / 6-digit / 30s combination we
