@@ -19,7 +19,7 @@ const (
 
 func readMfaFile(t *testing.T, dir string) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(dir, "mfa.json"))
+	b, err := os.ReadFile(filepath.Join(dir, "mfa.json")) //nolint:gosec // G304: path is under a t.TempDir() created by the test.
 	if err != nil {
 		t.Fatal(err)
 	}
