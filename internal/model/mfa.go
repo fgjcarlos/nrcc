@@ -2,8 +2,10 @@ package model
 
 // MfaEnrollment is the per-user TOTP enrollment record.
 //
-// Secret is stored as a base32-encoded string (no padding) compatible
-// with the standard otpauth:// URI scheme. Recovery codes are bcrypt
+// Secret is the base32 TOTP seed (no padding, otpauth:// compatible),
+// stored as an enc: ciphertext under NRCC_ENCRYPTION_KEY. Records written
+// before #1131 hold the plain base32 seed and are encrypted on their next
+// write. Recovery codes are bcrypt
 // hashes — a leak of the JSON store does not let the attacker use
 // recovery codes. UsedAt is non-nil once a recovery code is consumed;
 // consumed codes are pruned at disable time but kept until then for

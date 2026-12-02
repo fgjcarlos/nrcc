@@ -50,6 +50,8 @@ func (h *MfaHandler) Enroll(w http.ResponseWriter, r *http.Request) {
 			model.RespondError(w, http.StatusConflict, "MFA_ALREADY_ENROLLED", "User is already enrolled in MFA")
 		case errors.Is(err, service.ErrMfaUserNotFound):
 			model.RespondError(w, http.StatusNotFound, "NOT_FOUND", "User not found")
+		case errors.Is(err, service.ErrMfaEncryptionKeyRequired):
+			model.RespondError(w, http.StatusServiceUnavailable, "MFA_ENCRYPTION_KEY_REQUIRED", "MFA enrollment needs NRCC_ENCRYPTION_KEY to be set")
 		default:
 			model.RespondError(w, http.StatusInternalServerError, "MFA_ENROLL_ERROR", "Failed to start MFA enrollment")
 		}
