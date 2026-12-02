@@ -1,0 +1,44 @@
+# v1.0.0 release blockers (pre-release audit 2026-12-01)
+
+Turn the pre-release audit of `v1.0.0-rc.1..HEAD` (baseline `origin/main` 503de92ec924cb2c23edea97c2499520ba51efc1) into verified GitHub issues, then fix them.
+Findings S1-S6 block `v1.0.0`; S7-S15 can ship in rc.2 or 1.0.1. S1-S5 were confirmed by reading code; S7-S15 came from read-only explorers and must be re-verified before publishing.
+
+## Specs
+
+- S1 (blocker, security) Demoted admin keeps admin rights up to 15 min: `internal/service/auth.go:140` `VerifyToken` returns the role from the JWT claim; `credentialVersion` (`internal/service/credentials.go:19`) does not include the role. Fix: use `user.Role`; add a demotion test.
+- S2 (blocker, security) Setup token printed to the log: `internal/server/server.go:109` `log.Printf("auth setup token: %s", token.Raw)`. Fix: log only the token file path; update `middleware_order_test.go:81`.
+- S3 (blocker, security) Backup passphrase still accepted in the query string: `internal/handler/backup.go:187` `r.URL.Query().Get("password")`. Fix: remove the fallback; update `backup_download_test.go:89`.
+- S4 (blocker, data) Boot continues when interrupted-restore rollback fails: `main.go:115-118` only logs the error, then Node-RED starts on a mixed `dataDir`. Fix: fail boot.
+- S5 (blocker, data) Failed in-process restore rollback leaves a mixed tree (`internal/service/backup.go:692`) while scheduled backups (`CreateTyped`) and applies can still run. Fix: refuse backup/apply while a `restore-staging-*` dir exists.
+- S6 (blocker, release) `CHANGELOG.md` has only `## Unreleased`; needs a `## 1.0.0 - <date>` section covering `v1.0.0-rc.1..HEAD`.
+- S7 TOTP seeds stored in plaintext in `mfa.json` (`internal/service/mfa.go:133`) and included in every backup (`backup.go:1153`); TOTP codes replayable within their window (`mfa.go:183`, `mfa.go:421`).
+- S8 `audit.Log` (`internal/audit/audit.go:153`) records many admin mutations with an empty actor (env, files, backup, updates handlers).
+- S9 AI redaction (`internal/service/ai.go:284`) misses URL userinfo (`mqtt://user:pw@host`), quoted secrets inside function node code, and camelCase `apiKey`.
+- S10 `apply_readiness.go:207` returns immediately on `ErrReadinessNotReady` (503) instead of retrying until the deadline, contradicting its own doc comment.
+- S11 Legacy settings path checks the revision (`config.go:752`) and writes later without the data lock; concurrent saves/transforms can lose an update.
+- S12 Boot restore recovery (`backup_restore_swap.go:196-214`) takes no data lock and handles only the first `restore-staging-*`; no parent-dir fsync after publishing a backup archive (`backup.go` ~970).
+- S13 Release job `smoke-install-url` runs after the GitHub release is published (cannot gate) and fetches `docs/install.sh` from `main`, not the tag.
+- S14 `frontend/src/shared/api/schema.ts` is stale vs `docs/openapi.yaml` (missing `/api/libraries/local*`); regenerate with `pnpm gen:api`.
+- S15 Hygiene: `.gitignore` lacks `__pycache__/`; orphan untracked `frontend/src/features/backups/features-do-not-use`.
+- S16 Prior audit partials to re-check: v1-readiness #06 (crash budget not in `/healthz`), #07 (`RevokeUserSessions` has no caller; do refresh sessions survive a password change?), #11 (restore atomicity, overlaps S4/S5/S12).
+
+## Tasks
+
+- T1 S1-S16 — writer: re-verify each finding against 503de92 and draft one issue body per issue group into `odd/audits/v1-release-2026-12-01/issues/` + `manifest.tsv`. Status: done (S16 refuted, S15 orphan dir dropped, S7/S12 split).
+- T2 S1-S16 — parent: duplicate search, privacy scan, publish issues, record numbers in `odd/audits/v1-release-2026-12-01/published.tsv`. Status: done, 15 issues read back identical.
+- Implementation (not started, awaiting go-ahead), one task per issue. Blockers for v1.0.0 (P0): T3 #1124 (S1) done in 9d27fe7 on fix/1124-auth-role-from-user, PR #1139 (CI 19 pass), T4 #1126 (S3) done in 9d51581 on fix/1126-backup-passphrase-query, PR #1140, T5 #1127 (S4+S12 boot) done in 0fed719 on fix/1127-restore-recovery-fail-closed, PR #1141, T6 #1128 (S5) done in 8c383f7 on fix/1128-refuse-ops-pending-rollback, PR #1142 — one commit over the ~400-line slice (762 lines: 140 code, 563 tests, 59 docs), kept as one unit because the tests cover a single rule; noted in the PR (verifier must-fix items closed: local libraries, env apply, runtime start/restart, flow revert), T5 #1127 (S4+S12 boot), T6 #1128 (S5), T7 #1129 (S6+S15). Others: T8 #1125 (S2, P1) decided: log only the token file path (user, 2026-12-01); done 12ba9a9 PR #1150 (operators read it with `docker compose exec -u node-red nrcc cat /data/.nrcc-setup-token`: root lacks DAC_OVERRIDE under cap_drop ALL), T9 #1130 (S7 replay) done 852b077 PR #1149, T10 #1131 (S7 seeds, after #1130 merges: same file), T11 #1132 (S8) done 16ed028 PR #1143, T12 #1133 (S9) done 8f3eeb8 PR #1144, T13 #1134 (S10) done 05a13dd PR #1145, T14 #1135 (S11) done 83f2b37 PR #1148 (follow-up: self-locking TransformRawSettings after #1142 merges), T15 #1136 (S12 fsync) done 6f780d3 PR #1146, T16 #1137 (S13) done b40f389 PR #1147, T17 #1138 (S14, after #1140/#1142 merge since they change openapi.yaml). T11-T16 ran in parallel worktrees ../nrcc-wt-<issue>; each had an independent verifier with no must-fix items. CI follow-ups: gosec annotations on test fixtures (#1142 dabc268, #1143 c81c0bd, #1144 dc18483); Backend/Pages failures on #1142/#1143/#1145 were infra flakes (taskfile download HTTP 618, GitHub 503) and were re-run.
+- L9 (user, 2026-12-01): "Mergea las PRs pendientes" — merged one by one respecting strict branch protection (update with main, required checks, merge commit): #1139, #1151 (minimatch GHSA-cf2h-pxjq-68xw unblocking the required pnpm audit), #1140, #1141, #1142, #1148, #1143, #1144, #1145, #1146, #1147, #1149, #1150; main at 6e6ff73. User marked GitGuardian incidents 42490692/42490693 as false positives. Remaining: T10 #1131, T17 #1138, T7 #1129.
+- L10: T10 #1131 done 41d578c PR #1152 (seeds `enc:`-prefixed ciphertext; legacy plaintext migrates on next write; no key -> 503 MFA_ENCRYPTION_KEY_REQUIRED). T17 #1138 done 9a33582 PR #1153 (regenerated schema.ts + CI drift step). Both verifier-approved. Remaining: T7 #1129 after these merge.
+- L11 (user, 2026-12-02): "i dale" — #1152 (after a gosec G304 test annotation) and #1153 merged; main 8c4ac71.
+- L12: T7 #1129 done on docs/1129-changelog-1.0.0: CHANGELOG `## 1.0.0 - 2026-12-02` (Added 12, Changed 26 with operator actions first, Fixed 9, Security 5) built from `git log --first-parent v1.0.0-rc.1..HEAD`; `.gitignore` ignores `__pycache__/`; this task document committed with it. Release date in the heading must match the tag date. All 15 audit issues closed by their PRs once this merges.
+
+## Log
+
+- L1 (user, 2026-12-01): "Ya no hay mas issues, podemos realizar una auditoria por si sacamos una release?"
+- L2: Audit delivered: all automated checks green (gofmt, go vet, go test -race, govulncheck with GOTOOLCHAIN=go1.27.4, tsc, eslint, vitest 850 pass, vite build, i18n:check, pnpm audit --prod, release python tests). Verdict: fix S1-S6 before v1.0.0.
+- L3 (user, 2026-12-01): "Si arma y crea las issues correspondientes"
+- L4: Writer verdicts: S2 downgraded to P1 (token is single-use and the log is the documented first-boot channel); S3 fix must return 400, since dropping the fallback alone would serve the raw unencrypted zip; S16 refuted (/healthz already 503s on exhausted budget; refresh sessions carry the credential version). Duplicate search found #670 (closed, S3 origin) and #1027 (closed with S1 and TOTP replay unchecked). Published #1124-#1138 on fgjcarlos/nrcc.
+- L5 (user, 2026-12-01): "Ponlas status:approved ya que solo pude leerelas no tengo acceso al git ahora. Y arranca con la primera" — #1124-#1138 relabeled status:approved (needs-review removed); branch fix/v1-release-blockers from origin/main.
+- L6: Correction: the 2026-12-01 audit's "gofmt ok" was a broken check; go1.27 gofmt lists 41 pre-existing unformatted files on main (none touched by this feature). CI runs golangci-lint, not gofmt.
+- L7 (user, 2026-12-01): "Si abre PR. y avanza con la siguiente" — per CONTRIBUTING (one concern per PR) each issue gets its own branch from origin/main and PR; this task doc stays untracked until the last slice. #1126 verifier found undecodable queries (e.g. `?password=%zz`) still fell through to the raw zip; fixed by rejecting url.ParseQuery errors too.
+- L8 (user, 2026-12-01): "Si dale" (#1127). PR #1140 GitGuardian flagged `?password=secret` test fixtures as Generic Password (false positive); force-push to amend was blocked by the safety policy, so fixed with follow-up commit a5ba6bd (runtime canary). Incidents 42490692/42490693 on commit 9d51581 may still need marking as false positive in the GitGuardian dashboard.

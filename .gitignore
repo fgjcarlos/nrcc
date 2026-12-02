@@ -61,3 +61,6 @@ frontend/playwright-report/
 frontend/playwright-report-stack/
 frontend/test-results/
 frontend/blob-report/
+
+# Python bytecode (scripts/release tests)
+__pycache__/
