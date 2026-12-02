@@ -118,6 +118,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Fail when docs/openapi.yaml changes without regenerating the types (#1138).
+      - name: API schema drift check
+        run: |
+          pnpm gen:api
+          git diff --exit-code -- src/shared/api/schema.ts
+
       - name: Typecheck
         run: pnpm typecheck
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix — stale API types (#1138):** regenerated
+  `frontend/src/shared/api/schema.ts` from `docs/openapi.yaml` (adds
+  `/api/libraries/local*`) and added a CI drift check to the frontend job that
+  fails when the generated file differs from a fresh `pnpm gen:api`.
 - **Security — MFA seeds encrypted at rest (#1131):** TOTP seeds in `mfa.json`
   (and so in every backup archive) are now encrypted with `NRCC_ENCRYPTION_KEY`.
   Enrolment is refused while the key is unset. Plaintext seeds from
