@@ -9,8 +9,8 @@ and carrying the same version:
 | Static Linux binary | You already own the host stack | `go version -m <binary>`, startup banner |
 
 There is **no `nrcc install` command and no `nrcc --version` flag**. The `nrcc`
-binary is a server-only process (see [ADR 0003 — Docker-first](../adr/0003-docker-first-one-stack-per-node-red.md)),
-and the project is Linux-only at compile time (see [ADR 0004 — Linux-only build](../adr/0004-linux-only-build.md)).
+binary is a server-only process (see [ADR 0003 — Docker-first](adr/0003-docker-first-one-stack-per-node-red.md)),
+and the project is Linux-only at compile time (see [ADR 0004 — Linux-only build](adr/0004-linux-only-build.md)).
 This guide replaces the older bootstrap-installer checklist, which described a
 CLI installer and Darwin/Windows binaries that the project does not ship.
 

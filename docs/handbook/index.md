@@ -74,9 +74,9 @@ handbook/
   — one Compose stack per Node-RED; per-instance boundaries.
 - [`docs/operations/docker-stack.md`](../operations/docker-stack.md)
   — bring up + verify the contract.
-- [`docs/operations/setup-recovery.md`](../operations/setup-recovery.md)
+- [`docs/setup-recovery.md`](../setup-recovery.md)
   — first-login + admin setup + recovery runbook.
-- [`docs/operations/production-install-launch-guide.md`](../operations/production-install-launch-guide.md)
+- [`docs/production-install-launch-guide.md`](../production-install-launch-guide.md)
   — production deployment walkthrough.
 - [`docs/adr/`](../adr/) — accepted architectural decisions (ADRs
   0001–0004 today; ADRs are the citation source for "why is it
