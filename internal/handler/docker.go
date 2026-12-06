@@ -16,11 +16,36 @@ import (
 type DockerHandler struct {
 	dockerSvc    *service.DockerService
 	dockerStatus service.DockerStatus
+	// inDockerDetector probes whether nrcc itself runs inside a
+	// container. GetStatus branches on it, so it is a field rather
+	// than a direct os.Stat call: the native path must be reachable
+	// from a test run that itself happens inside a container.
+	inDockerDetector func() bool
 }
 
 // NewDockerHandler creates a new docker handler.
 func NewDockerHandler() *DockerHandler {
-	return &DockerHandler{}
+	return &DockerHandler{inDockerDetector: isInDocker}
+}
+
+// WithInDockerDetector overrides the in-container probe used by
+// GetStatus. Production wiring keeps the default (isInDocker, the
+// /.dockerenv check); tests inject a deterministic probe so both the
+// in-container and the native branch are exercised regardless of
+// where the test process runs.
+func (h *DockerHandler) WithInDockerDetector(fn func() bool) *DockerHandler {
+	h.inDockerDetector = fn
+	return h
+}
+
+// runningInContainer reports whether nrcc is served from inside a
+// container. A nil detector falls back to the /.dockerenv probe so a
+// zero-value handler still behaves like the production wiring.
+func (h *DockerHandler) runningInContainer() bool {
+	if h.inDockerDetector == nil {
+		return isInDocker()
+	}
+	return h.inDockerDetector()
 }
 
 // SetDockerService injects the DockerService that powers the native
@@ -49,7 +74,7 @@ func isInDocker() bool {
 // GetStatus returns container status.
 // GET /api/docker/status
 func (h *DockerHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
-	if isInDocker() {
+	if h.runningInContainer() {
 		image := os.Getenv("NRCC_IMAGE")
 		if image == "" {
 			image = "nrcc"
