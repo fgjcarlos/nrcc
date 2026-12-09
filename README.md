@@ -101,6 +101,8 @@ Bootstrap configuration is via environment variables. Restic off-host settings a
 | `NRCC_TRUSTED_PROXIES` | empty | CIDRs/IPs trusted for forwarded headers |
 | `EDGE_MODE` | `false` | Resource-safe defaults (ADR 0002) |
 | `NRCC_METRICS_PUBLIC` | `false` | Serve `/metrics` without authentication |
+| `NRCC_SETUP_WINDOW` | off | First-run setup window, e.g. `10m`: while no user exists, the first admin is created in the browser without the setup token ([setup](docs/setup-recovery.md#first-boot)) |
+| `NRCC_ADMIN_USERNAME` / `NRCC_ADMIN_PASSWORD` | none | Create the first admin at boot when no user exists; never changes an existing account |
 
 The compose file forwards these and the other documented operational settings from `.env`; run `docker compose up -d` after a change. In-container `PORT`, `DATA_DIR` and the Node-RED paths are pinned. Legacy Restic (`NRCC_RESTIC_*`) bootstrap variables are not forwarded; configure Restic from the Backups page. See [Compose forwarding](docs/configuration/env-contract.md#compose-forwarding) and the [Restic backup guide](docs/operations/backups.md).
 

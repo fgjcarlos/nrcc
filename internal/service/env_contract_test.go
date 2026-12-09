@@ -52,6 +52,9 @@ var canonicalBootstrap = []string{
 	"NPM_BIN",
 	"NRCC_METRICS_PUBLIC",
 	"NRCC_TAILSCALE_SOCKET",
+	"NRCC_SETUP_WINDOW",
+	"NRCC_ADMIN_USERNAME",
+	"NRCC_ADMIN_PASSWORD",
 }
 
 // canonicalRuntimeChildEnv is the set of NODE_RED_* variables that

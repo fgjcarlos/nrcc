@@ -7,12 +7,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/fgjcarlos/nrcc/internal/model"
 	"github.com/fgjcarlos/nrcc/internal/store"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -293,6 +296,40 @@ func (s *AuthService) BootstrapFirstAdmin(user *model.CCUser) error {
 		users.Users = append(users.Users, firstAdmin)
 		return nil
 	})
+}
+
+// BootstrapAdminFromEnv creates the first administrator from
+// NRCC_ADMIN_USERNAME / NRCC_ADMIN_PASSWORD (#1171). It is a no-op when both
+// are empty or when any user already exists; it never modifies an account.
+func (s *AuthService) BootstrapAdminFromEnv(username, password string) (bool, error) {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if username == "" && password == "" {
+		return false, nil
+	}
+	if username == "" || password == "" {
+		return false, errors.New("NRCC_ADMIN_USERNAME and NRCC_ADMIN_PASSWORD must be set together")
+	}
+	if err := ValidatePassword(password); err != nil {
+		return false, fmt.Errorf("NRCC_ADMIN_PASSWORD: %w", err)
+	}
+	if users, err := s.GetAllUsers(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	} else if len(users) > 0 {
+		return false, nil
+	}
+	hash, err := s.HashPassword(password)
+	if err != nil {
+		return false, err
+	}
+	now := model.NowISO8601()
+	err = s.BootstrapFirstAdmin(&model.CCUser{
+		ID: uuid.New().String(), Username: username, PasswordHash: hash,
+		Role: model.RoleAdmin, CreatedAt: now, UpdatedAt: now,
+	})
+	if errors.Is(err, ErrAlreadyConfigured) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // UpdateUser atomically locates a user and applies a field-level mutation.

@@ -14,6 +14,26 @@ after consumption and no administrator was created, restart NRCC to issue a
 new first-run token. If the administrator was created, try signing in before
 attempting recovery.
 
+### Without the token: setup window
+
+Set `NRCC_SETUP_WINDOW` to a duration such as `10m` (maximum `24h`). While
+no user exists, the window opens when NRCC starts and the setup page creates
+the first administrator without the token; `GET /api/auth/status` reports
+`setupWindowOpen`. After the window closes, the token is required again;
+restart NRCC to open a new window. The window never applies once a user
+exists, so recovery always needs a token. It is off by default because
+anyone who reaches the UI while it is open can claim the instance: only
+enable it when the port is reachable from trusted networks alone.
+
+### Without the token: environment bootstrap
+
+Set both `NRCC_ADMIN_USERNAME` and `NRCC_ADMIN_PASSWORD`. When no user
+exists, NRCC creates that administrator at boot and audits it as
+`SYSTEM_SETUP` with `method=env`. Existing accounts are never created twice
+or changed, so leaving the variables set is harmless, but remove the
+password from `.env` after the first boot. The password must meet the normal
+password policy; otherwise NRCC logs why and skips the bootstrap.
+
 On an already-configured installation upgraded from a version that left its
 first-run token behind, remove the stale token file while NRCC is stopped.
 A token file on a configured installation authorizes recovery.

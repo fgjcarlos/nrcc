@@ -101,6 +101,11 @@ export interface paths {
          *     recovery token provisioned on the host authorizes this operation.
          *     NRCC consumes the token before creating the account and sets an
          *     httpOnly refresh cookie on success.
+         *
+         *     When `NRCC_SETUP_WINDOW` is set and no user exists, the first admin
+         *     can be created without the token until the window closes
+         *     (`GET /api/auth/status` reports `setupWindowOpen`). The window never
+         *     applies once a user exists.
          */
         post: operations["postAuthSetup"];
         delete?: never;
@@ -2211,6 +2216,8 @@ export interface components {
         StatusResponse: {
             /** @description True when at least one user exists */
             initialized: boolean;
+            /** @description True while no user exists and the first-run setup window (`NRCC_SETUP_WINDOW`) is open, so setup needs no token */
+            setupWindowOpen: boolean;
         };
         UserListResponse: {
             users: components["schemas"]["CCUserPublic"][];
@@ -4018,9 +4025,9 @@ export interface operations {
     postAuthSetup: {
         parameters: {
             query?: never;
-            header: {
-                /** @description One-time token from the setup token file or provisioned on the host for recovery. */
-                "X-Setup-Reset-Token": string;
+            header?: {
+                /** @description One-time token from the setup token file or provisioned on the host for recovery. Required unless the first-run setup window is open. */
+                "X-Setup-Reset-Token"?: string;
             };
             path?: never;
             cookie?: never;

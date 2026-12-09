@@ -16,6 +16,8 @@ export interface AuthResponse {
 
 export interface AuthStatus {
   initialized: boolean;
+  /** True while the first admin can be created without the setup token (#1171). */
+  setupWindowOpen?: boolean;
 }
 
 let accessToken: string | null = null;
@@ -52,7 +54,8 @@ export const authService = {
       password,
       confirmPassword: password,
     }, {
-      headers: { 'X-Setup-Reset-Token': setupToken },
+      // An empty token means the first-run setup window authorizes the request.
+      headers: setupToken ? { 'X-Setup-Reset-Token': setupToken } : {},
     });
     const { token, user } = response.data.data;
     setToken(token);

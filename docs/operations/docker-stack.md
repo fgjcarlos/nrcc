@@ -37,14 +37,21 @@ host-side recovery. If this is a pre-fix install that is already configured,
 stop NRCC and remove any stale setup token from its data volume unless you
 intentionally authorize recovery.
 
+To skip the token on a fresh install, set `NRCC_SETUP_WINDOW` (for example
+`10m`) in `.env`: until the window closes, the setup page creates the first
+administrator without the token. For unattended installs, set
+`NRCC_ADMIN_USERNAME` and `NRCC_ADMIN_PASSWORD` instead and NRCC creates the
+administrator at boot. See [first boot](../setup-recovery.md#first-boot).
+
 ## Configure operational settings
 
 Compose reads `.env` for interpolation only; the shipped
 `docker-compose.yml` forwards the documented operational settings into
 the container (#888): CORS (`NRCC_CORS_ORIGINS`,
 `NRCC_CORS_UNSAFE_WILDCARD`), `NRCC_TRUSTED_PROXIES`, `NRCC_TLS`,
-`EDGE_MODE`, `NRCC_METRICS_PUBLIC`, the bulk import limits and the
-`NRCC_AI_*` settings. Leave a value unset to keep the binary default.
+`EDGE_MODE`, `NRCC_METRICS_PUBLIC`, the first-run admin settings
+(`NRCC_SETUP_WINDOW`, `NRCC_ADMIN_USERNAME`, `NRCC_ADMIN_PASSWORD`), the bulk
+import limits and the `NRCC_AI_*` settings. Leave a value unset to keep the binary default.
 
 ```bash
 echo "EDGE_MODE=true"                                  >> .env
