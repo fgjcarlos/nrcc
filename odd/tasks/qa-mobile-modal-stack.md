@@ -85,3 +85,17 @@ Branch: `fix/qa-mobile-modal-stack`. Delivery: single PR (`single-pr`). Test run
      animation and leaves the document `8px` down, which the assertion then reports. With the
      toast cleared the same click leaves `0` and the base run still fails on the wheel scroll
      (`562`), so the wait does not hide the bug.
+- **L6 (close):** PR https://github.com/fgjcarlos/nrcc/pull/1173 (open, not merged).
+  - `stoa-test-integrity`: 0 BLOCK, 0 WARN.
+  - `--red` e2e: 3 passed on branch / 3 failed at base 6761b7380 (`562`, `1282`, element not found).
+  - `--red` unit: 24 passed on branch / 6 failed + 16 passed at base (the one base-passing test pins
+    single-modal Escape, which must not change).
+  - Full gate: go vet/build clean, 15 Go packages ok, lint 0 errors (1 pre-existing warning in
+    `FormFields.tsx`), tsc clean, vitest 866 passed | 1 skipped (108 files).
+  - Full e2e: 68 passed, 3 skipped (pre-existing `a11y-keyboard.spec.ts` conditional skips).
+  - `gh pr checks 1173`: 19 pass, 1 skipping (Trivy), 0 pending, 0 failing — includes
+    Backend Go race, Frontend Node 22 (lint, API schema drift, typecheck, tests, guards,
+    appearance, e2e smoke, build), golangci-lint, OpenAPI, Release policy, pnpm audit.
+  - Known, out of scope: at 390px the sonner toast is full width and covers the header menu button
+    for its lifetime, so the first tap after signing in lands on the toast. Not one of the three
+    approved findings; no toast placement change in this PR.
