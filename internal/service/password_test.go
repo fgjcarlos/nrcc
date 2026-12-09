@@ -36,6 +36,22 @@ func TestValidatePassword_CommonPasswords(t *testing.T) {
 	}
 }
 
+func TestValidatePassword_CommonPasswordsIgnoringSurroundingSpaces(t *testing.T) {
+	// Clients submit the secret verbatim, so surrounding whitespace must not
+	// smuggle a blacklisted password past the common-password check.
+	padded := []string{" password1 ", "  PASSWORD123  ", "	password123\n"}
+	for _, pw := range padded {
+		if err := ValidatePassword(pw); err == nil {
+			t.Errorf("should reject common password with surrounding whitespace %q", pw)
+		}
+	}
+	// The normalization applies to the blacklist lookup only: a strong
+	// password keeps its padding and is accepted.
+	if err := ValidatePassword("  my-secure-passphrase  "); err != nil {
+		t.Errorf("padding must not reject a strong password, got: %v", err)
+	}
+}
+
 func TestValidatePassword_AcceptsStrong(t *testing.T) {
 	strong := []string{
 		"my-secure-passphrase",

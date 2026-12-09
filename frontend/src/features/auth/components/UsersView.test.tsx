@@ -935,6 +935,22 @@ describe('UsersView', () => {
       expect(await screen.findByText('Password must be at least 8 characters')).toBeInTheDocument()
       expect(authService.createUser).not.toHaveBeenCalled()
     })
+
+    it('rejects a password over the 72-character limit as typed, before submitting', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:addUser') }))
+      await user.type(screen.getByRole('textbox'), 'spacey')
+      // 75 characters as typed; only 71 survive trimming, so the trimmed-value
+      // minimum passes and only the raw maximum can catch it. The server
+      // measures 72 on the stored value.
+      await user.type(passwordInput(), `  ${'a'.repeat(71)}  `)
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:createUser') }))
+
+      expect(await screen.findByText('Password must be at most 72 characters')).toBeInTheDocument()
+      expect(authService.createUser).not.toHaveBeenCalled()
+    })
   })
 })
 

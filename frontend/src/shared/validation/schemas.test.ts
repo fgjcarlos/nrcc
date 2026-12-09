@@ -24,6 +24,33 @@ describe('passwordSchema', () => {
     const result = passwordSchema.safeParse('');
     expect(result.success).toBe(false);
   });
+
+  it('accepts a password with surrounding spaces and returns it verbatim', () => {
+    const typed = '  SpaceyPass1!  ';
+    const result = passwordSchema.safeParse(typed);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      // The schema must never rewrite the secret: callers submit the parsed
+      // value, which has to keep the spaces the operator typed.
+      expect(result.data).toBe(typed);
+    }
+  });
+
+  it('rejects a password too short once surrounding spaces are ignored', () => {
+    const result = passwordSchema.safeParse('   abc   ');
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toContain('at least 8');
+    }
+  });
+
+  it('rejects a raw password longer than 72 characters when it trims to 71', () => {
+    const result = passwordSchema.safeParse(`  ${'a'.repeat(71)}  `);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toContain('at most 72');
+    }
+  });
 });
 
 describe('dotenvSchema', () => {

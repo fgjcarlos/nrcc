@@ -46,9 +46,9 @@ test('user created with a pasted password can sign in with that same password', 
   await dialog.getByRole('button', { name: 'Create user' }).click()
   await expect(dialog).toBeHidden()
 
-  // The stored secret must be the one the operator typed, so signing in with
-  // exactly that password has to work.
-  console.log('PASSWORD_SENT=' + JSON.stringify(createdWith))
+  // The create request must carry the secret exactly as typed, so signing in
+  // with exactly that password has to work.
+  expect(createdWith).toBe(TYPED_PASSWORD)
 
   // Sign out, then sign in as the new user with exactly the password typed.
   await page.getByRole('button', { name: /Open user menu/ }).click()

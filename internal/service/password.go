@@ -54,7 +54,11 @@ func ValidatePassword(password string) error {
 	if len(password) > MaxPasswordLen {
 		return fmt.Errorf("password must be at most %d characters", MaxPasswordLen)
 	}
-	if commonPasswords[strings.ToLower(password)] {
+	// The length checks above measure the password as stored, but the
+	// common-password check ignores surrounding whitespace: clients submit the
+	// secret verbatim, so " password1 " must not slip past the blacklist that
+	// rejects "password1".
+	if commonPasswords[strings.ToLower(strings.TrimSpace(password))] {
 		return fmt.Errorf("password is too common, please choose a stronger one")
 	}
 	return nil
