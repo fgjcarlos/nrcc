@@ -38,6 +38,7 @@ export function CommandPalette() {
   const [isExecuting, setIsExecuting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const activeOptionRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
   const { t } = useT();
   const queryClient = useQueryClient();
@@ -165,6 +166,15 @@ export function CommandPalette() {
     }
   }, [activeIndex, filteredCommands.length]);
 
+  // Keep the selected command inside the scrollable listbox as the choice
+  // moves: arrow keys, a hover, or a new query. `block: 'nearest'` scrolls the
+  // listbox only as far as it must, so the highlighted row Enter would run is
+  // never off-screen.
+  useEffect(() => {
+    if (!isOpen) return;
+    activeOptionRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isOpen, activeIndex, filteredCommands]);
+
   const executeCommand = async (command: Command) => {
     if (command.confirmMessage && !window.confirm(command.confirmMessage)) {
       return;
@@ -259,6 +269,7 @@ export function CommandPalette() {
                       type="button"
                       role="option"
                       aria-selected={index === activeIndex}
+                      ref={index === activeIndex ? activeOptionRef : undefined}
                       className={cn(
                         'flex w-full items-start justify-between gap-4 rounded-field px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                         index === activeIndex ? 'bg-ds-accent-dim text-ds-text-primary' : 'text-ds-text-primary hover:bg-base-200',

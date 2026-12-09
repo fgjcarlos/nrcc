@@ -172,4 +172,38 @@ describe('CommandPalette', () => {
     expect(screen.queryByRole('option', { name: /go to libraries/i })).not.toBeInTheDocument();
     expect(screen.getByText(/no matching commands/i)).toBeInTheDocument();
   });
+
+  it('scrolls the selected command into view as the keyboard selection moves', async () => {
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderPalette();
+      const user = userEvent.setup();
+
+      await user.keyboard('{Control>}k{/Control}');
+      const search = screen.getByRole('combobox', { name: /search commands/i });
+      await waitFor(() => expect(search).toHaveFocus());
+
+      await user.keyboard('{ArrowDown}');
+      await user.keyboard('{ArrowDown}');
+
+      const options = screen.getAllByRole('option');
+      const selected = options.filter((option) => option.getAttribute('aria-selected') === 'true');
+      expect(selected).toHaveLength(1);
+      expect(scrollIntoView).toHaveBeenCalled();
+      const contexts = scrollIntoView.mock.contexts;
+      expect(contexts[contexts.length - 1]).toBe(selected[0]);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
+
+      // Hovering another row is the other path that moves the selection.
+      await user.hover(options[0]);
+      await waitFor(() => {
+        const hovered = scrollIntoView.mock.contexts;
+        expect(hovered[hovered.length - 1]).toBe(screen.getAllByRole('option')[0]);
+      });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
 });
