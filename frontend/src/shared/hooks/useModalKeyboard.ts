@@ -8,7 +8,8 @@ import { useEffect, useRef, type RefObject } from 'react';
  *  - on open, remember the focused element and move focus into the dialog
  *    (the `initialFocusRef` target, else the first focusable control inside
  *    `initialFocusScopeRef` or the container, else the container itself);
- *  - Escape calls `onEscape` unless `escapeDisabled` is set;
+ *  - Escape calls `onEscape` unless `escapeDisabled` is set, and only for the
+ *    top-most open layer, so stacked modals close one at a time;
  *  - Tab and Shift+Tab wrap inside the dialog;
  *  - on close or unmount, focus returns to the remembered element.
  */
@@ -21,6 +22,16 @@ const FOCUSABLE_SELECTOR = [
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
+
+/**
+ * Open modal layers, in the order they were opened (top-most last). Every
+ * modal registers its own document keydown listener, so without this stack a
+ * single Escape reaches all of them and dismisses the whole stack at once.
+ * The token is minted per open — not per effect run — so a re-run caused by
+ * `escapeDisabled` flipping never re-orders the layers.
+ */
+const openLayers: number[] = [];
+let nextLayerToken = 0;
 
 export interface UseModalKeyboardOptions {
   isOpen: boolean;
@@ -50,6 +61,20 @@ export function useModalKeyboard({
     onEscapeRef.current = onEscape;
   }, [onEscape]);
 
+  // Layer registration: one token per open, released on close or unmount.
+  const layerTokenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const token = ++nextLayerToken;
+    layerTokenRef.current = token;
+    openLayers.push(token);
+    return () => {
+      const index = openLayers.lastIndexOf(token);
+      if (index !== -1) openLayers.splice(index, 1);
+      if (layerTokenRef.current === token) layerTokenRef.current = null;
+    };
+  }, [isOpen]);
+
   // Initial focus and focus restore.
   useEffect(() => {
     if (!isOpen) return;
@@ -63,7 +88,9 @@ export function useModalKeyboard({
         (scope && focusableWithin(scope)[0]) ??
         focusableWithin(container)[0] ??
         container;
-      target.focus();
+      // preventScroll: opening a modal must not move the page behind it, and the
+      // document scroll it would otherwise cause is what the scroll lock cannot undo.
+      target.focus({ preventScroll: true });
     }
 
     return () => {
@@ -79,6 +106,9 @@ export function useModalKeyboard({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (escapeDisabled) return;
+        // Top-most wins: a modal that is not the last one opened leaves the
+        // key to the layer above it, so one Escape hides one layer.
+        if (openLayers[openLayers.length - 1] !== layerTokenRef.current) return;
         e.preventDefault();
         onEscapeRef.current();
         return;

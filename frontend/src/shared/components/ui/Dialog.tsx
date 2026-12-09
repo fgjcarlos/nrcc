@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { useT } from '@/i18n';
 import { useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
+import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import { Button } from './Button';
 
 const SIZES = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-3xl' } as const;
@@ -57,16 +58,7 @@ export function Dialog({
   });
 
   // The dialog is portaled outside the page shell, so lock the real document scroll.
-  useEffect(() => {
-    if (!open) return;
-    const { body, documentElement } = document;
-    const previous = [body.style.overflow, documentElement.style.overflow];
-    body.style.overflow = 'hidden';
-    documentElement.style.overflow = 'hidden';
-    return () => {
-      [body.style.overflow, documentElement.style.overflow] = previous;
-    };
-  }, [open]);
+  useScrollLock(open);
 
   if (!open) return null;
 
