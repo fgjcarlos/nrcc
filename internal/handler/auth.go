@@ -428,10 +428,11 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 // GetStatus handles GET /api/auth/status - public endpoint
 func (h *AuthHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
-	users, _ := h.authSvc.GetAllUsers()
+	users, err := h.authSvc.GetAllUsers()
+	readable := err == nil || errors.Is(err, fs.ErrNotExist)
 	resp := StatusResponse{
 		Initialized:     len(users) > 0,
-		SetupWindowOpen: len(users) == 0 && h.setupWindowOpen(),
+		SetupWindowOpen: readable && len(users) == 0 && h.setupWindowOpen(),
 	}
 
 	model.RespondJSON(w, http.StatusOK, resp)

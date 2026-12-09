@@ -18,6 +18,7 @@ func TestParseWindow(t *testing.T) {
 		{"abc", 0, true},
 		{"10", 0, true},
 		{"-5m", 0, true},
+		{"1ns", 0, true},
 		{"25h", 0, true},
 	}
 	for _, tc := range cases {

@@ -24,7 +24,7 @@ func ParseWindow(raw string) (time.Duration, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s=%q is not a duration such as 10m: %w", SetupWindowEnv, raw, err)
 	}
-	if d <= 0 || d > MaxWindow {
+	if d < time.Second || d > MaxWindow {
 		return 0, fmt.Errorf("%s=%q must be between 1s and %s", SetupWindowEnv, raw, MaxWindow)
 	}
 	return d, nil

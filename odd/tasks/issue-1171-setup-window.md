@@ -15,11 +15,13 @@ env-driven admin bootstrap; the setup token keeps working as today.
 
 ## Tasks
 
-- [ ] T1 (S1–S5, S6 audit/status) backend: window parsing, handler, status, env bootstrap, server wiring, OpenAPI, tests — inline — commit:
-- [ ] T2 (S6, S7) frontend setup view + schema regen + docs — inline — commit:
-- [ ] T3 independent verification (Risk: item 2, auth bootstrap) — gentle-ai-verify
+- [x] T1 (S1–S5, S6 audit/status) backend: window parsing, handler, status, env bootstrap, server wiring, OpenAPI, tests — inline — commit: 15866e3, hardening in the last commit
+- [x] T2 (S6, S7) frontend setup view + schema regen + docs — inline — commit: 5f68e78
+- [x] T3 independent verification (Risk: item 2, auth bootstrap) — gentle-ai-verify: no blocker, S1–S6 pass
 
 ## Log
 
 - L1: User (2026-12-09): "Vale, ya tengo el token, afronta esa issue ya que es la unica que hay ahora mismo" (issue #1171).
 - L2: Decisions: window "Apagada por defecto" (opt-in via env); env bootstrap "Sí, en este PR". Auto-disable on public exposure dropped: the backend has no exposure-mode concept to key on.
+- L3: Full `go test` caught a real bug: on a fresh data dir `GetAllUsers` returns ErrNotExist, so the window never opened; fixed in server.go.
+- L4: Verifier advisories applied: status hides the window when the user store is unreadable; ParseWindow rejects values under 1s; added a 20-way concurrent window-setup regression test (exactly one admin). The example env file at the repo root was not updated: the agent file guard blocks access to it.

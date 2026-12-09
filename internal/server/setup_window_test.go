@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
+	"sync"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,5 +101,42 @@ func TestAdminBootstrapFromEnv(t *testing.T) {
 	again, _ := authSvc.GetAllUsers()
 	if len(again) != 1 || again[0].ID != users[0].ID || again[0].PasswordHash != users[0].PasswordHash {
 		t.Fatalf("second boot changed users: %+v", again)
+	}
+}
+
+// Concurrent window setups must still create exactly one administrator.
+func TestSetupWindowConcurrentClaimsCreateOneAdmin(t *testing.T) {
+	t.Setenv("NRCC_SETUP_WINDOW", "10m")
+	srv, authSvc, _ := newSetupWindowServer(t)
+	const n = 20
+	codes := make([]int, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/setup",
+				strings.NewReader(fmt.Sprintf(`{"username":"admin%d","password":"correct-horse-battery-staple"}`, i)))
+			req.Header.Set("Content-Type", "application/json")
+			req.RemoteAddr = fmt.Sprintf("10.0.0.%d:1234", i+1)
+			srv.ServeHTTP(rec, req)
+			codes[i] = rec.Code
+		}()
+	}
+	wg.Wait()
+	created := 0
+	for _, c := range codes {
+		switch c {
+		case http.StatusCreated:
+			created++
+		case http.StatusConflict:
+		default:
+			t.Fatalf("unexpected status %d in %v", c, codes)
+		}
+	}
+	users, _ := authSvc.GetAllUsers()
+	if created != 1 || len(users) != 1 {
+		t.Fatalf("created=%d users=%d want 1/1 (codes %v)", created, len(users), codes)
 	}
 }
