@@ -1,0 +1,87 @@
+# QA mobile modal stack: drawer scroll lock, stacked Escape, palette scroll
+
+Objective: fix three owner-approved QA findings (run `nrcc-20261209t213943`, commit 6761b73) in
+one short PR: lock document scroll for the mobile nav drawer, make Escape dismiss only the
+top-most open modal, and scroll the command palette's active option into view.
+Branch: `fix/qa-mobile-modal-stack`. Delivery: single PR (`single-pr`). Test runner: Vitest
+(`pnpm test --run`) + Playwright (`pnpm test:e2e`).
+
+## Specs
+
+- **S1 — Drawer scroll lock.** Card text: "Give `NavDrawer` the same scroll lock the shared
+  `Dialog` applies — reuse, don't duplicate, if a shared lock helper falls out naturally."
+  QA expected: "The drawer is a modal (role=dialog, aria-modal=true), so the page behind it does
+  not scroll; the wheel/swipe gesture leaves the page where it was and closing the drawer shows
+  the same content." Observable: `window.scrollY` stays `0` after a 600px wheel gesture on the
+  scrim while the drawer is open.
+- **S2 — Stacked Escape, top-most wins.** Card text: "Make Escape dismiss only the top-most open
+  modal (a top-most-wins rule in the shared path), keeping every single-modal Escape behaviour
+  intact: one open modal still closes on Escape, `escapeDisabled` still wins, focus restore still
+  works." QA expected: "Only the top modal dismisses: the command palette closes and the
+  navigation drawer stays open, so the user can continue navigating from where they were."
+- **S3 — Palette scroll.** Card text: "Scroll the palette's active option into view as the
+  selection moves (arrow keys and every other selection path)." QA expected: "The active option
+  stays inside the scrollable listbox (aria-activedescendant target visible), so the user can see
+  which command Enter will run."
+- **S4 — Specs fail at base, pass on branch.** Card text: "The three attached specs, placed in the
+  Playwright testDir (`frontend/e2e`, `playwright.config.ts:15`) with the `login` helper import
+  fixed to the repo's convention, pass on the branch and fail on `main` (QA replayed them 2/2 on
+  6761b73)."
+- **S5 — Existing Escape tests stay green.** Card text: "Existing single-modal Escape tests stay
+  green (`RestartConfirmationModal.test.tsx`, `ReviewChangesPanel.test.tsx`,
+  `ConfigurationView.test.tsx`) — update expectations only where they encode the all-modals-close
+  behaviour, never delete."
+- **S6 — Full gate green.** Card text: "Full gate green, including the frontend suite and the e2e
+  run." Gate command is the one in the card's "Setup / gate / delivery" section.
+- **S7 — Delivery.** Card text: "One short PR, conventional commit, no AI attribution, open without
+  merging; reference the QA run id and the three finding cards in the PR body."
+- **S8 — Test evidence.** Card text: "Run `stoa-test-integrity --red \"<the focused e2e invocation
+  for the three specs>\"` and paste the output under **Test evidence**, alongside the full gate
+  output."
+- **S9 — CI outside the gate.** Card text: "CI also runs what the gate skips (race,
+  golangci-lint, OpenAPI lint, drift and guard checks): verify with `gh pr checks <n>` before
+  handing over."
+- **S10 — Out of scope.** Card text: "Any QA finding not in this card; redesigning the modal system
+  beyond top-most-wins; desktop-only polish."
+
+## Tasks
+
+| ID | Spec | Route | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | S1,S2,S3,S4 | inline | done | `frontend/e2e/stoa-qa/{drawer-scroll-lock,stacked-escape,palette-focus-visible}.spec.ts`; RED on 6761b73 (3 failed) |
+| T2 | S1 | inline | done | `useScrollLock` shared hook; `useScrollLock.test.ts`; `AppShell.test.tsx` drawer lock test |
+| T3 | S2 | inline | done | top-most registry in `useModalKeyboard.ts`; `useModalKeyboard.test.ts` + `AppShell.test.tsx` |
+| T4 | S3 | inline | done | `CommandPalette.tsx` active-option effect; `CommandPalette.test.tsx` |
+| T5 | S5,S6 | inline | done | focused Vitest + full gate |
+| T6 | S4,S8 | inline | done | `stoa-test-integrity --red` output pasted in PR |
+| T7 | S7,S9 | inline | done | PR opened, `gh pr checks` verified |
+
+## Log
+
+- **L1 (user, verbatim):** "work kanban task t_9e1dc4a7"
+- **L2:** Card `t_9e1dc4a7` says "The three Playwright specs are attached to this card" but
+  `kanban_attachments` returns `[]` for this card and for the three triage cards
+  (`t_e6299d97`, `t_6a531a41`, `t_94855dde`); their attachment dirs are empty. The specs were
+  located at the QA run's own replay directory:
+  `/opt/data/stoa/qa/runs/nrcc-20261209t213943/replays/*.spec.ts` (paths recorded in each
+  `finding-*.json` as `.../frontend/e2e/stoa-qa/*.spec.ts`). Same run id, same commit, same three
+  findings — used as the attached specs.
+- **L3:** Spec import fixed from `'../helpers'` (QA wrote them in an `e2e/stoa-qa/` subdir) to
+  `'./helpers'` for flat placement in `frontend/e2e/`, matching the repo convention
+  (`responsive.spec.ts`, `a11y-keyboard.spec.ts`, `security-center.spec.ts`).
+- **L4 (lead, 2026-12-09):** the three specs were attached late. Verified byte-identical to the
+  replays named in L2 (`diff` clean, all three). Placement per the lead: QA replayed them from
+  `frontend/e2e/stoa-qa/<name>.spec.ts`, so they live there now with their original
+  `'../helpers'` import — L3's flat placement and import rewrite are reverted.
+- **L5:** Two edits to `drawer-scroll-lock.spec.ts`, both to make the assertion able to fail, not
+  to weaken it; the other two specs are byte-identical to the attachments.
+  1. *Settle one animation frame before asserting.* Measured on the base code: right after
+     `mouse.wheel` `window.scrollY` is `0`, and one animation frame later it is `562` (3/3 rounds).
+     The attached `expect.poll` samples immediately, so it resolved on the pre-scroll value and
+     passed on the bug (`stoa-test-integrity --red` reported the spec green at base 6761b73).
+     Replace it with an explicit one-frame settle plus `expect(...).toBe(0)`.
+  2. *Wait for the "Signed in." toast to clear before clicking the menu button.* At 390px sonner's
+     toast is full width and covers the menu button; Playwright retries the click through its exit
+     animation and leaves the document `8px` down, which the assertion then reports. With the
+     toast cleared the same click leaves `0` and the base run still fails on the wheel scroll
+     (`562`), so the wait does not hide the bug.
