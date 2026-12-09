@@ -18,8 +18,10 @@ import { z } from 'zod';
  *     Uses `new Function(content)` to syntax-check without executing.
  */
 
-// Password: >= 8 chars, trims input. Reused across auth forms to enforce
-// a single rule (fixes the 6-vs-8 char inconsistency).
+// Password: >= 8 chars. The trim applies to the length check only — callers
+// validate the trimmed value but submit the password exactly as typed, so a
+// pasted password keeps its surrounding spaces. Reused across auth forms to
+// enforce a single rule (fixes the 6-vs-8 char inconsistency).
 export const passwordSchema = z
   .string()
   .trim()
