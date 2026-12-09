@@ -1372,6 +1372,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the packages NRCC installs by default
+         * @description Returns each npm package NRCC installs into the Node-RED user directory at startup, with the pinned and installed versions, the operator's opt-out and the outcome of the last boot-time install. Any authenticated user can read it.
+         */
+        get: operations["getDefaultPackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/local": {
         parameters: {
             query?: never;
@@ -1469,7 +1489,7 @@ export interface paths {
         post?: never;
         /**
          * Uninstall a library
-         * @description Uninstalls the specified npm package from the Node-RED user directory.
+         * @description Uninstalls the specified npm package from the Node-RED user directory. Uninstalling a default package records an opt-out, so NRCC does not reinstall it at startup; installing it again withdraws the opt-out.
          */
         delete: operations["deleteLibrary"];
         options?: never;
@@ -2951,6 +2971,23 @@ export interface components {
         MessageResult: {
             message: string;
         };
+        DefaultPackageInfo: {
+            /** @example @fgjcarlos/node-red-tessera */
+            name: string;
+            /** @description Version NRCC pins and installs. */
+            pinnedVersion: string;
+            /** @description Version in the Node-RED user directory; empty when not installed. */
+            installedVersion: string;
+            /** @description The operator uninstalled the package; NRCC does not reinstall it. */
+            optedOut: boolean;
+            /**
+             * @description Outcome of the boot-time check since NRCC started; absent when it did not run.
+             * @enum {string}
+             */
+            lastOutcome?: "installed" | "present" | "opted-out" | "failed";
+            /** @description npm error of a failed boot-time install. */
+            lastError?: string;
+        };
         LibraryInfo: {
             name: string;
             version: string;
@@ -3517,6 +3554,14 @@ export interface components {
             timestamp: string;
         } & {
             data?: components["schemas"]["LibraryInfo"][];
+        };
+        SuccessEnvelope_DefaultPackageList: {
+            /** @enum {boolean} */
+            success: true;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["DefaultPackageInfo"][];
         };
         SuccessEnvelope_LocalLibraryList: {
             /** @example true */
@@ -5804,6 +5849,28 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getDefaultPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default package list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_DefaultPackageList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
         };
     };
     listLocalLibraries: {

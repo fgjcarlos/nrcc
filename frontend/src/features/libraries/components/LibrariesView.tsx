@@ -1,4 +1,5 @@
 import { useState, useEffect, Fragment, type ReactNode } from 'react';
+import type { DefaultPackage } from '@/features/libraries/types';
 import { ChevronLeft, ChevronRight, ExternalLink, Library, SearchX, Trash2 } from 'lucide-react';
 import { ConfirmationDialog, StateContainer } from '@/shared/components';
 import { EmptyState, ErrorState, Skeleton } from '@/shared/components/feedback';
@@ -38,13 +39,77 @@ function ExternalAnchor({ href, label, children }: { href: string; label: string
   );
 }
 
+/** Packages NRCC installs itself (issue #1167), kept apart from operator installs. */
+function IncludedPackagesSection({
+  packages,
+  onUninstall,
+  uninstallDisabled,
+}: {
+  packages: DefaultPackage[];
+  onUninstall: (name: string) => void;
+  uninstallDisabled: boolean;
+}) {
+  const { t } = useT();
+  if (packages.length === 0) return null;
+  return (
+    <section aria-labelledby="libraries-included-title" className="space-y-3 py-4">
+      <div className="space-y-1">
+        <h2 id="libraries-included-title" className="text-sm font-semibold text-ds-text-primary">
+          {t('libraries:includedTitle')}
+        </h2>
+        <p className="text-xs text-ds-text-secondary">{t('libraries:includedHint')}</p>
+      </div>
+      <ul className="divide-y divide-ds-border-subtle border-y border-ds-border-subtle">
+        {packages.map((pkg) => (
+          <li key={pkg.name} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+            <div className="min-w-0 flex-1 space-y-1">
+              <PackageName name={pkg.name} />
+              <p className="font-mono text-xs tabular-nums text-ds-text-secondary">
+                {pkg.installedVersion
+                  ? t('libraries:includedVersions', { installed: pkg.installedVersion, pinned: pkg.pinnedVersion })
+                  : t('libraries:includedNotInstalled', { pinned: pkg.pinnedVersion })}
+              </p>
+              {pkg.optedOut ? (
+                <p className="text-xs text-ds-text-secondary">{t('libraries:includedOptedOut')}</p>
+              ) : pkg.lastOutcome === 'failed' ? (
+                <p role="alert" className="break-words text-xs text-ds-on-tint-error">
+                  {t('libraries:includedFailed', { error: pkg.lastError ?? '' })}
+                </p>
+              ) : pkg.lastOutcome === 'installed' ? (
+                <p role="status" className="text-xs text-ds-text-secondary">{t('libraries:includedInstalledAtBoot')}</p>
+              ) : null}
+            </div>
+            {pkg.installedVersion && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onUninstall(pkg.name)}
+                disabled={uninstallDisabled}
+                aria-label={t('libraries:uninstallPackage', { name: pkg.name })}
+                className="min-h-11 shrink-0 self-start md:min-h-8"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {t('libraries:uninstall')}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function LibrariesView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingUninstall, setPendingUninstall] = useState<string | null>(null);
   const [installedPage, setInstalledPage] = useState(1);
   const { t } = useT();
 
-  const { libraries, isLoading, isError, refetch } = useLibrariesData();
+  const { libraries: allLibraries, defaultPackages = [], isLoading, isError, refetch } = useLibrariesData();
+  const defaultNames = new Set(defaultPackages.map((pkg) => pkg.name));
+  const libraries = allLibraries.filter((lib) => !defaultNames.has(lib.name));
+  const pendingIsDefault = pendingUninstall !== null && defaultNames.has(pendingUninstall);
   const {
     installMutation,
     uninstallMutation,
@@ -87,6 +152,12 @@ export function LibrariesView() {
 
       {/* One sheet: sections separated by hairline rules, no nested cards. */}
       <div className="divide-y divide-ds-border-subtle">
+        <IncludedPackagesSection
+          packages={defaultPackages}
+          onUninstall={setPendingUninstall}
+          uninstallDisabled={uninstallMutation.isPending}
+        />
+
         <section aria-labelledby="libraries-installed-title" className="space-y-3 py-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="libraries-installed-title" className="text-sm font-semibold text-ds-text-primary">
@@ -311,7 +382,9 @@ export function LibrariesView() {
       <ConfirmationDialog
         isOpen={pendingUninstall !== null}
         title={t('libraries:uninstallTitle', { name: pendingUninstall ?? '' })}
-        description={t('libraries:uninstallDescription', { name: pendingUninstall ?? '' })}
+        description={t(pendingIsDefault ? 'libraries:uninstallDefaultDescription' : 'libraries:uninstallDescription', {
+          name: pendingUninstall ?? '',
+        })}
         variant="danger"
         isPending={uninstallMutation.isPending}
         onConfirm={() => {

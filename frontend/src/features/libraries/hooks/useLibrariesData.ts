@@ -8,8 +8,14 @@ export function useLibrariesData() {
     queryFn: libraryService.getLibraries,
   });
 
+  const defaultsQuery = useQuery({
+    queryKey: queryKeys.libraries.defaults,
+    queryFn: libraryService.getDefaultPackages,
+  });
+
   return {
     libraries: librariesQuery.data ?? [],
+    defaultPackages: defaultsQuery.data ?? [],
     isLoading: librariesQuery.isLoading,
     isError: librariesQuery.isError,
     error: librariesQuery.error,

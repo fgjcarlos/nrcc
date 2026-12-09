@@ -29,3 +29,14 @@ export interface LocalLibraryInfo {
 }
 
 export type LocalLibraryUploadKind = 'single' | 'directory' | 'zip';
+
+/** An npm package NRCC installs by default (issue #1167). */
+export interface DefaultPackage {
+  name: string;
+  pinnedVersion: string;
+  /** Empty when the package is not in the Node-RED user dir. */
+  installedVersion: string;
+  optedOut: boolean;
+  lastOutcome?: 'installed' | 'present' | 'opted-out' | 'failed';
+  lastError?: string;
+}

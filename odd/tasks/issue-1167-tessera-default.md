@@ -34,8 +34,8 @@ Decision (L2): the opt-out is a file in the data dir, so it travels with backups
 
 ## Tasks
 
-- T1 S1/S3/S4/S5/S6 — Backend: pinned spec, opt-out file, boot ensure under lock, status, audit, uninstall records opt-out, API field; route=inline; commit=pending.
-- T2 S2/S5 — Frontend Libraries "Included with NRCC" block + notice, OpenAPI/schema, docs; route=inline; commit=pending.
+- T1 S1/S3/S4/S5/S6 — Backend: pinned spec, opt-out file, boot ensure under lock, status, audit, uninstall records opt-out, API field; done; route=inline; commit=`bb65ea6`.
+- T2 S2/S5 — Frontend Libraries "Included with NRCC" block + notice, OpenAPI/schema, docs; done; route=inline; commit=see L6.
 
 ## Log
 
@@ -43,3 +43,5 @@ Decision (L2): the opt-out is a file in the data dir, so it travels with backups
 - L2: User decisions: install at boot before Node-RED starts (recommended); opt-out stored in a data-dir file (recommended); separate "Included with NRCC" block on Libraries (recommended); delivery = branch + local commits, no push.
 - L3: Agent decisions: external mode (`NRCC_MANAGE_NODE_RED=false`) installs nothing, since NRCC does not manage that runtime; an already installed version (any) counts as present, so an operator upgrade is not undone; the boot install uses `npm install --save-exact` because plain npm records `^0.9.0` (verified with npm 11.16.0), which would break the pin on a restore sync; operator installs keep the npm default; npm stderr (last 1 KiB) is appended to install errors so the Libraries page can show it; the boot outcome lives in memory and is shown until the next restart; an explicit reinstall withdraws the opt-out.
 - L4: Real checks: npm 11.16.0 `install --save-exact` writes `"@fgjcarlos/node-red-tessera": "0.9.0"`; deleting node_modules and running plain `npm install` (the #1024 restore sync) restores 0.9.0. Disposable `nodered/node-red:5.0.10-24-minimal` with that user dir loads 9 tessera node sets (29 types), all enabled and loaded, no errors.
+- L5: Checks: `go vet ./...` + `go test ./...` all ok; golangci-lint v2.14.0 (GOTOOLCHAIN=go1.27.4) 0 issues after fixing 3 gosec findings in new tests; Redocly lint valid with the same 8 pre-existing warnings as main; Vitest 854 passed / 1 skipped; `tsc --noEmit`, i18n check, `vite build` ok; eslint 1 pre-existing warning (FormFields.tsx); langscan exit 0. RED observed for each new Go and Vitest test before the fix; the audit filter test was also proven to fail with the filter removed.
+- L6: Slices: T1 `bb65ea6` is 733 authored lines (backend, tests, OpenAPI), past the ~400-line budget; split by area when publishing if a reviewer asks. T2 is the frontend, generated schema and docs commit that follows it. Not pushed (user decision L2). Playwright e2e not run.
