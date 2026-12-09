@@ -72,6 +72,40 @@ describe('SetupView', () => {
     expect(mockAuthService.setup).not.toHaveBeenCalled()
   })
 
+  it('skips the setup token while the first-run setup window is open (#1171)', async () => {
+    mockAuthService.getStatus.mockResolvedValue({ initialized: false, setupWindowOpen: true })
+    const user = userEvent.setup()
+    renderSetup()
+
+    expect(await screen.findByText(/no setup token is needed/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/setup token/i)).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText(/^username$/i), 'admin')
+    await user.type(screen.getByLabelText(/^password$/i), 'super-secret')
+    await user.type(screen.getByLabelText(/confirm password/i), 'super-secret')
+    await user.click(screen.getByRole('button', { name: /create account and continue/i }))
+
+    await waitFor(() => {
+      expect(mockAuthService.setup).toHaveBeenCalledWith('admin', 'super-secret', '')
+    })
+    expect(await screen.findByText('Dashboard route')).toBeInTheDocument()
+  })
+
+  it('asks for the token when the setup window closed before submitting', async () => {
+    mockAuthService.getStatus.mockResolvedValue({ initialized: false, setupWindowOpen: true })
+    mockAuthService.setup.mockRejectedValue({ response: { status: 401 } })
+    const user = userEvent.setup()
+    renderSetup()
+
+    await screen.findByText(/no setup token is needed/i)
+    await user.type(screen.getByLabelText(/^username$/i), 'admin')
+    await user.type(screen.getByLabelText(/^password$/i), 'super-secret')
+    await user.type(screen.getByLabelText(/confirm password/i), 'super-secret')
+    await user.click(screen.getByRole('button', { name: /create account and continue/i }))
+
+    expect(await screen.findByText(/setup window has closed/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/setup token/i)).toBeInTheDocument()
+  })
+
   it('redirects to login when the system is already initialized', async () => {
     mockAuthService.getStatus.mockResolvedValue({ initialized: true })
 

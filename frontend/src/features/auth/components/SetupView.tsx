@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { toast } from 'sonner';
@@ -11,7 +11,8 @@ import { AuthAlert, AuthPage } from './LoginView';
 
 // Messages are catalog keys; the view translates them at render.
 const setupSchema = z.object({
-  setupToken: z.string().trim().min(1, 'setup:tokenRequired'),
+  // Required unless the setup window is open; checked in onSubmit (#1171).
+  setupToken: z.string().trim().optional(),
   username: z
     .string()
     .min(3, 'auth:setup.errors.usernameLength')
@@ -34,6 +35,7 @@ type SetupFormData = z.infer<typeof setupSchema>;
 export function SetupView() {
   const navigate = useNavigate();
   const { t } = useT();
+  const [windowOpen, setWindowOpen] = useState(false);
 
   const {
     register,
@@ -50,6 +52,8 @@ export function SetupView() {
       .then(status => {
         if (status.initialized) {
           navigate('/login', { replace: true });
+        } else {
+          setWindowOpen(status.setupWindowOpen === true);
         }
       })
       .catch(() => {
@@ -58,8 +62,13 @@ export function SetupView() {
   }, [navigate]);
 
   const onSubmit = async (data: SetupFormData) => {
+    const setupToken = windowOpen ? '' : (data.setupToken ?? '');
+    if (!windowOpen && !setupToken) {
+      setError('setupToken', { message: 'setup:tokenRequired' });
+      return;
+    }
     try {
-      await authService.setup(data.username, data.password, data.setupToken);
+      await authService.setup(data.username, data.password, setupToken);
       toast.success(t('auth:setup.success'));
       navigate('/dashboard', { replace: true });
     } catch (error: unknown) {
@@ -75,6 +84,12 @@ export function SetupView() {
       const code = err.response?.data?.error?.code;
       if (status === 409) {
         setError('root', { type: 'alreadyConfigured', message: t('auth:setup.errors.alreadyConfigured') });
+        return;
+      }
+      if (status === 401 && windowOpen) {
+        // The window closed between loading the page and submitting: fall back to the token.
+        setWindowOpen(false);
+        setError('root', { message: t('setup:windowClosed') });
         return;
       }
       const message =
@@ -105,15 +120,19 @@ export function SetupView() {
           </AuthAlert>
         )}
 
-        <Input
-          id="setupToken"
-          type="password"
-          label={t('setup:tokenLabel')}
-          autoComplete="off"
-          className="min-h-11"
-          error={errors.setupToken?.message && t(errors.setupToken.message)}
-          {...register('setupToken')}
-        />
+        {windowOpen ? (
+          <p className="text-sm text-ds-text-secondary">{t('setup:windowOpen')}</p>
+        ) : (
+          <Input
+            id="setupToken"
+            type="password"
+            label={t('setup:tokenLabel')}
+            autoComplete="off"
+            className="min-h-11"
+            error={errors.setupToken?.message && t(errors.setupToken.message)}
+            {...register('setupToken')}
+          />
+        )}
 
         <div className="space-y-1">
           <Input

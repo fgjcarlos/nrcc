@@ -1,5 +1,7 @@
 {
   "tokenLabel": "Token de configuración",
   "tokenRequired": "Introduce el token de configuración del archivo de token de configuración de NRCC.",
-  "invalidToken": "El token de configuración falta o no es válido. Comprueba el archivo de token de configuración de NRCC e inténtalo de nuevo."
+  "invalidToken": "El token de configuración falta o no es válido. Comprueba el archivo de token de configuración de NRCC e inténtalo de nuevo.",
+  "windowOpen": "No necesitas el token de configuración: la ventana de configuración inicial está abierta. Crea ahora el administrador.",
+  "windowClosed": "La ventana de configuración se ha cerrado. Introduce el token del archivo de token de configuración de NRCC o reinicia NRCC para abrir una nueva ventana."
 }

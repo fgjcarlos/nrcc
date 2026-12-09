@@ -122,6 +122,21 @@ describe('authService setup token contract', () => {
     expect(receivedUrl).not.toContain('host-secret')
     expect(receivedBody).not.toHaveProperty('setupToken')
   })
+
+  it('omits X-Setup-Reset-Token when no token is given (setup window, #1171)', async () => {
+    let hasHeader = true
+    server.use(
+      http.post('/api/auth/setup', ({ request }) => {
+        hasHeader = request.headers.has('X-Setup-Reset-Token')
+        return ok({ token: 'access-token', user: mockUser })
+      }),
+    )
+
+    const { authService } = await import('./authService')
+    await authService.setup('admin', 'password123', '')
+
+    expect(hasHeader).toBe(false)
+  })
 })
 
 describe('authService password change contract', () => {

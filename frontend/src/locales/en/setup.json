@@ -1,5 +1,7 @@
 {
   "tokenLabel": "Setup token",
   "tokenRequired": "Enter the setup token from the NRCC setup token file.",
-  "invalidToken": "The setup token is missing or invalid. Check the NRCC setup token file and try again."
+  "invalidToken": "The setup token is missing or invalid. Check the NRCC setup token file and try again.",
+  "windowOpen": "No setup token is needed: the first-run setup window is open. Create the administrator now.",
+  "windowClosed": "The setup window has closed. Enter the setup token from the NRCC setup token file, or restart NRCC to open a new window."
 }
