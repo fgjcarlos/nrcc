@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/fgjcarlos/nrcc/internal/model"
@@ -44,6 +45,9 @@ type LibraryService struct {
 	// It reports restarted=true when it already restarted Node-RED itself
 	// (see LibrarySettingsUpdater).
 	updateSettings func(ctx context.Context, transform func(string) string) (restarted bool, err error)
+	// defaultResults holds the boot-time outcomes of EnsureDefaultPackages.
+	defaultMu      sync.Mutex
+	defaultResults []DefaultPackageResult
 }
 
 // NewLibraryService creates a new library service with default npm package manager
@@ -102,6 +106,12 @@ func (s *LibraryService) Install(ctx context.Context, pkg, alias string) error {
 	if err := s.pm.Install(ctx, pkg); err != nil {
 		return err
 	}
+	// An explicit install of a default package withdraws its opt-out.
+	if name := libraryModuleName(pkg); isDefaultPackage(name) {
+		if err := setDefaultPackageOptOut(s.dataDir, name, false); err != nil {
+			return fmt.Errorf("package installed, but clearing the default-package opt-out failed: %w", err)
+		}
+	}
 	expose := !isNodeRedNodePackage(s.dataDir, libraryModuleName(pkg))
 	restarted, settingsErr := s.applySettings(ctx, func(content string) string {
 		return activateLibraryInSettings(content, pkg, alias, expose)
@@ -132,6 +142,13 @@ func (s *LibraryService) applySettings(ctx context.Context, transform func(strin
 func (s *LibraryService) Uninstall(ctx context.Context, pkg string) error {
 	if err := s.pm.Uninstall(ctx, pkg); err != nil {
 		return err
+	}
+	// Uninstalling a default package is a deliberate opt-out: NRCC must not
+	// reinstall it on the next boot.
+	if isDefaultPackage(pkg) {
+		if err := setDefaultPackageOptOut(s.dataDir, pkg, true); err != nil {
+			return fmt.Errorf("package uninstalled, but recording the opt-out failed: %w", err)
+		}
 	}
 	restarted, settingsErr := s.applySettings(ctx, func(content string) string {
 		return deactivateLibraryInSettings(content, pkg)

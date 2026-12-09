@@ -132,6 +132,12 @@ func runServer() {
 			ui.Warn("Interrupted apply restored " + restored + "; " + err.Error())
 		}
 	})
+	// Default packages (issue #1167) go into the user dir before Node-RED
+	// loads it, so no restart is needed. A failure never blocks boot.
+	var defaultPackages []service.DefaultPackageResult
+	if manageRuntime {
+		defaultPackages = ensureDefaultPackagesAtBoot(dataDir)
+	}
 	if manageRuntime {
 		spinner := ui.StartSpinner("Starting Node-RED…")
 		if err := pm.Start(); err != nil {
@@ -159,6 +165,7 @@ func runServer() {
 	if manageRuntime {
 		srv.SetProcessManager(pm)
 	}
+	srv.ReportDefaultPackages(defaultPackages)
 
 	// Create HTTP server
 	ui.SectionHeader("Server Starting")
@@ -289,4 +296,23 @@ func recoverRestoreAtBoot(dataDir string) error {
 		ui.Warn("Interrupted backup restore rolled back: " + rolledBack)
 	}
 	return err
+}
+
+// ensureDefaultPackagesAtBoot installs the default npm packages NRCC ships
+// with (issue #1167) and reports each outcome on the console.
+func ensureDefaultPackagesAtBoot(dataDir string) []service.DefaultPackageResult {
+	ctx, cancel := context.WithTimeout(context.Background(), service.DefaultPackagesBootTimeout)
+	defer cancel()
+	npm := service.NewNpmPackageManager(dataDir)
+	npm.SaveExact = true
+	results := service.EnsureDefaultPackages(ctx, dataDir, npm.Install)
+	for _, r := range results {
+		switch r.Outcome {
+		case service.DefaultPackageInstalled:
+			ui.Info("Installed default package " + r.Spec)
+		case service.DefaultPackageFailed:
+			ui.Warn("Could not install default package " + r.Spec + ": " + r.Error)
+		}
+	}
+	return results
 }

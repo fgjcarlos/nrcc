@@ -126,7 +126,7 @@ func TestBackupOwnsNRCCFilesEvenWhenIncludesAreOff(t *testing.T) {
 	for _, file := range files {
 		got[file.dst] = true
 	}
-	for _, want := range []string{".env", "mfa.json", ".config.runtime.json", "uploads/logo.png", "flows.json", "cc-users.json"} {
+	for _, want := range []string{".env", "mfa.json", ".config.runtime.json", "nrcc-default-packages.json", "uploads/logo.png", "flows.json", "cc-users.json"} {
 		if !got[want] {
 			t.Fatalf("filesForBackup omitted %s (got %v)", want, got)
 		}

@@ -74,5 +74,13 @@
   "localRemoveAction": "Eliminar",
   "localRemoveTitle": "¿Eliminar {{alias}}?",
   "localRemoveDescription": "Esto elimina el registro de {{alias}} y sus archivos administrados. Node-RED aplica el cambio y se reinicia.",
-  "localRemoveFailed": "No se pudo eliminar la biblioteca local."
+  "localRemoveFailed": "No se pudo eliminar la biblioteca local.",
+  "includedTitle": "Incluido con NRCC",
+  "includedHint": "NRCC instala estos paquetes en el directorio de usuario de Node-RED al arrancar y fija su versión.",
+  "includedVersions": "Instalada {{installed}} · fijada {{pinned}}",
+  "includedNotInstalled": "No instalado · fijada {{pinned}}",
+  "includedInstalledAtBoot": "NRCC instaló este paquete al arrancar.",
+  "includedFailed": "NRCC no pudo instalar este paquete: {{error}}",
+  "includedOptedOut": "Desinstalaste este paquete. NRCC no lo reinstala; instálalo desde la búsqueda de npm para recuperarlo.",
+  "uninstallDefaultDescription": "npm elimina {{name}} del directorio de usuario de Node-RED y Node-RED se reinicia cuando NRCC lo ejecuta. Los flujos que usan sus nodos dejan de funcionar. NRCC no lo reinstalará al arrancar."
 }

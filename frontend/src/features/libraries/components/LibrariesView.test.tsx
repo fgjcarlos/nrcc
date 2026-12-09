@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLibrariesActions } from '@/features/libraries/hooks/useLibrariesActions';
 import { useLibrariesData } from '@/features/libraries/hooks/useLibrariesData';
-import type { InstalledLibrary } from '@/features/libraries/types';
+import type { DefaultPackage, InstalledLibrary } from '@/features/libraries/types';
 import { LibrariesView } from './LibrariesView';
 
 vi.mock('@/features/libraries/hooks/useLibrariesData');
@@ -116,5 +116,60 @@ describe('LibrariesView', () => {
     render(<LibrariesView />);
     await user.type(screen.getByRole('searchbox', { name: 'Search npm packages' }), 'zzqx');
     expect(screen.getByText('No packages match “zzqx”')).toBeInTheDocument();
+  });
+  describe('included with NRCC (issue #1167)', () => {
+    const tessera: DefaultPackage = {
+      name: '@fgjcarlos/node-red-tessera',
+      pinnedVersion: '0.9.0',
+      installedVersion: '0.9.0',
+      optedOut: false,
+      lastOutcome: 'installed',
+    };
+    const declared: InstalledLibrary = { name: tessera.name, version: '0.9.0' };
+
+    it('lists the default package in its own block, not among operator installs', () => {
+      mockData({ libraries: [dashboard, declared], defaultPackages: [tessera] } as Partial<ReturnType<typeof useLibrariesData>>);
+      render(<LibrariesView />);
+      const block = screen.getByRole('region', { name: 'Included with NRCC' });
+      expect(within(block).getByText('@fgjcarlos/node-red-tessera')).toBeInTheDocument();
+      expect(within(block).getByText('Installed 0.9.0 · pinned 0.9.0')).toBeInTheDocument();
+      expect(within(block).getByText('NRCC installed this package at startup.')).toBeInTheDocument();
+      const installed = screen.getByRole('region', { name: 'Installed libraries' });
+      expect(within(installed).queryByText('@fgjcarlos/node-red-tessera')).not.toBeInTheDocument();
+      expect(within(installed).getByText('1 installed')).toBeInTheDocument();
+    });
+
+    it('states a failed install with the npm error', () => {
+      mockData({
+        defaultPackages: [{ ...tessera, installedVersion: '', lastOutcome: 'failed', lastError: 'npm error code ENOTFOUND' }],
+      } as Partial<ReturnType<typeof useLibrariesData>>);
+      render(<LibrariesView />);
+      const block = screen.getByRole('region', { name: 'Included with NRCC' });
+      expect(within(block).getByRole('alert')).toHaveTextContent(
+        'NRCC could not install this package: npm error code ENOTFOUND',
+      );
+      expect(within(block).getByText('Not installed · pinned 0.9.0')).toBeInTheDocument();
+    });
+
+    it('explains a sticky opt-out', () => {
+      mockData({
+        defaultPackages: [{ ...tessera, installedVersion: '', optedOut: true, lastOutcome: 'opted-out' }],
+      } as Partial<ReturnType<typeof useLibrariesData>>);
+      render(<LibrariesView />);
+      expect(
+        screen.getByText('You uninstalled this package. NRCC does not reinstall it; install it from npm search to bring it back.'),
+      ).toBeInTheDocument();
+    });
+
+    it('warns before uninstalling that the removal is sticky', async () => {
+      const user = userEvent.setup();
+      const actions = mockActions();
+      mockData({ libraries: [declared], defaultPackages: [tessera] } as Partial<ReturnType<typeof useLibrariesData>>);
+      render(<LibrariesView />);
+      await user.click(screen.getByRole('button', { name: 'Uninstall @fgjcarlos/node-red-tessera' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('NRCC will not reinstall it at startup.');
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+      expect(actions.handleUninstall).toHaveBeenCalledWith('@fgjcarlos/node-red-tessera');
+    });
   });
 });

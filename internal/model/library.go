@@ -16,6 +16,18 @@ type LibraryInfo struct {
 	Date        string   `json:"date,omitempty"`
 }
 
+// DefaultPackageInfo describes an npm package NRCC installs by default
+// (issue #1167): the version NRCC pins, the version installed in the user dir
+// ("" when absent), the operator's opt-out and the last boot-time outcome.
+type DefaultPackageInfo struct {
+	Name             string `json:"name"`
+	PinnedVersion    string `json:"pinnedVersion"`
+	InstalledVersion string `json:"installedVersion"`
+	OptedOut         bool   `json:"optedOut"`
+	LastOutcome      string `json:"lastOutcome,omitempty"`
+	LastError        string `json:"lastError,omitempty"`
+}
+
 // DockerStatus represents Docker information
 type DockerStatus struct {
 	Available bool   `json:"available"`

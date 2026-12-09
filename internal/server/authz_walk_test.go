@@ -86,6 +86,7 @@ var routeAuthz = map[string]authzLevel{
 	"GET /api/flows/{id}":                      authzAuthenticated,
 	"GET /api/flows/{id}/metrics":              authzAuthenticated,
 	"GET /api/libraries/":                      authzAuthenticated,
+	"GET /api/libraries/defaults":              authzAuthenticated,
 	"GET /api/libraries/local":                 authzAdmin,
 	"GET /api/libraries/{name}/check":          authzAuthenticated,
 	"GET /api/updates/status":                  authzAuthenticated,

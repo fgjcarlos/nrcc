@@ -2058,6 +2058,29 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/libraries/defaults:
+    get:
+      tags: [Libraries]
+      operationId: getDefaultPackages
+      summary: List the packages NRCC installs by default
+      description: >-
+        Returns each npm package NRCC installs into the Node-RED user directory at
+        startup, with the pinned and installed versions, the operator's opt-out and
+        the outcome of the last boot-time install. Any authenticated user can read it.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Default package list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_DefaultPackageList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /api/libraries/local:
     get:
       tags: [Libraries]
@@ -2234,7 +2257,10 @@ paths:
       tags: [Libraries]
       operationId: deleteLibrary
       summary: Uninstall a library
-      description: Uninstalls the specified npm package from the Node-RED user directory.
+      description: >-
+        Uninstalls the specified npm package from the Node-RED user directory.
+        Uninstalling a default package records an opt-out, so NRCC does not
+        reinstall it at startup; installing it again withdraws the opt-out.
       security:
         - bearerAuth: []
       parameters:
@@ -4721,6 +4747,30 @@ components:
 
     # ── Libraries ──────────────────────────────────────────────────────────────────
 
+    DefaultPackageInfo:
+      type: object
+      required: [name, pinnedVersion, installedVersion, optedOut]
+      properties:
+        name:
+          type: string
+          example: "@fgjcarlos/node-red-tessera"
+        pinnedVersion:
+          type: string
+          description: Version NRCC pins and installs.
+        installedVersion:
+          type: string
+          description: Version in the Node-RED user directory; empty when not installed.
+        optedOut:
+          type: boolean
+          description: The operator uninstalled the package; NRCC does not reinstall it.
+        lastOutcome:
+          type: string
+          enum: [installed, present, opted-out, failed]
+          description: Outcome of the boot-time check since NRCC started; absent when it did not run.
+        lastError:
+          type: string
+          description: npm error of a failed boot-time install.
+
     LibraryInfo:
       type: object
       required: [name, version]
@@ -5798,6 +5848,24 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/LibraryInfo"
+
+    SuccessEnvelope_DefaultPackageList:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/DefaultPackageInfo"
 
     SuccessEnvelope_LocalLibraryList:
       allOf:

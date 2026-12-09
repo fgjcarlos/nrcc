@@ -1,9 +1,11 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +38,9 @@ type PackageManager interface {
 type NpmPackageManager struct {
 	WorkDir string
 	Bin     string
+	// SaveExact declares installs with their exact version instead of npm's
+	// default "^" range; default packages need it so a restore keeps the pin.
+	SaveExact bool
 }
 
 // NewNpmPackageManager creates a new NpmPackageManager, resolving the npm binary path.
@@ -144,17 +149,35 @@ func (p *NpmPackageManager) Install(ctx context.Context, pkg string) error {
 	runCtx, cancel := context.WithTimeout(ctx, installTimeout)
 	defer cancel()
 
+	args := []string{"install", "--no-fund", "--no-audit"}
+	if p.SaveExact {
+		args = append(args, "--save-exact")
+	}
 	// #nosec G204 -- p.Bin is operator-supplied via configuration; pkg comes from a managed registry catalog.
-	cmd := exec.CommandContext(runCtx, p.Bin, "install", "--no-fund", "--no-audit", pkg)
+	cmd := exec.CommandContext(runCtx, p.Bin, append(args, pkg)...)
 	cmd.Dir = p.WorkDir
 	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	// Keep npm's own message for the caller (issue #1167) while still logging it.
+	var stderr bytes.Buffer
+	cmd.Stderr = io.MultiWriter(os.Stderr, &stderr)
 
 	if err := cmd.Run(); err != nil {
+		if msg := npmStderrTail(stderr.Bytes()); msg != "" {
+			return fmt.Errorf("failed to install package with npm (%s): %w: %s", p.Bin, err, msg)
+		}
 		return fmt.Errorf("failed to install package with npm (%s): %w", p.Bin, err)
 	}
 
 	return nil
+}
+
+// npmStderrTail keeps the last 1 KiB of npm's stderr, trimmed, for an error.
+func npmStderrTail(b []byte) string {
+	const maxTail = 1024
+	if len(b) > maxTail {
+		b = b[len(b)-maxTail:]
+	}
+	return strings.TrimSpace(string(b))
 }
 
 // InstallDependencies reinstalls the modules package.json declares. A restore

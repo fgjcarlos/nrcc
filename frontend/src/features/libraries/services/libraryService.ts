@@ -1,9 +1,14 @@
 import { api } from 'shared/lib/api';
-import type { InstalledLibrary, NpmSearchResult, InstallResponse } from '../types';
+import type { DefaultPackage, InstalledLibrary, NpmSearchResult, InstallResponse } from '../types';
 
 export const libraryService = {
   getLibraries: async (): Promise<InstalledLibrary[]> => {
     const response = await api.get<{ data: InstalledLibrary[] }>('/libraries');
+    return Array.isArray(response.data.data) ? response.data.data : [];
+  },
+
+  getDefaultPackages: async (): Promise<DefaultPackage[]> => {
+    const response = await api.get<{ data: DefaultPackage[] }>('/libraries/defaults');
     return Array.isArray(response.data.data) ? response.data.data : [];
   },
 

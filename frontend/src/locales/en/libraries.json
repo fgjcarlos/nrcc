@@ -74,5 +74,13 @@
   "localRemoveAction": "Remove",
   "localRemoveTitle": "Remove {{alias}}?",
   "localRemoveDescription": "This unregisters {{alias}} and deletes its managed files. Node-RED applies the change and restarts.",
-  "localRemoveFailed": "Could not remove local library."
+  "localRemoveFailed": "Could not remove local library.",
+  "includedTitle": "Included with NRCC",
+  "includedHint": "NRCC installs these packages into the Node-RED user directory at startup and pins their version.",
+  "includedVersions": "Installed {{installed}} · pinned {{pinned}}",
+  "includedNotInstalled": "Not installed · pinned {{pinned}}",
+  "includedInstalledAtBoot": "NRCC installed this package at startup.",
+  "includedFailed": "NRCC could not install this package: {{error}}",
+  "includedOptedOut": "You uninstalled this package. NRCC does not reinstall it; install it from npm search to bring it back.",
+  "uninstallDefaultDescription": "npm removes {{name}} from the Node-RED user directory and Node-RED restarts when NRCC runs it. Flows that use its nodes stop working. NRCC will not reinstall it at startup."
 }
