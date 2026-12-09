@@ -36,6 +36,7 @@ type Server struct {
 	updateSvc          *service.UpdateService
 	backupSvc          *service.BackupService
 	librarySvc         *service.LibraryService
+	auditSvc           *audit.Service
 	envHandler         *handler.EnvHandler
 	dockerHandler      *handler.DockerHandler
 	configHandler      *handler.ConfigHandler
@@ -486,6 +487,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 
 		r.Route("/api/libraries", func(r chi.Router) {
 			r.Get("/", libraryHandler.GetLibraries)
+			r.Get("/defaults", libraryHandler.GetDefaultPackages)
 			r.With(middleware.RequireAdmin).Get("/local", localLibraryHandler.List)
 			r.With(middleware.RateLimitIP(30, time.Hour), middleware.RequireAdmin).Put("/local/{alias}", localLibraryHandler.Register)
 			r.With(middleware.RequireAdmin).Delete("/local/{alias}", localLibraryHandler.Remove)
@@ -551,6 +553,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 		updateSvc:          updateSvc,
 		backupSvc:          backupSvc,
 		librarySvc:         librarySvc,
+		auditSvc:           auditSvc,
 		envHandler:         envHandler,
 		dockerHandler:      dockerHandler,
 		configHandler:      configHandler,
@@ -608,6 +611,29 @@ func (s *Server) GetShutdownChannel() chan struct{} {
 }
 
 // SetProcessManager sets the ProcessManager for runtime routes
+// ReportDefaultPackages hands the boot-time outcome of the default packages
+// (issue #1167) to the Libraries page and records each attempted install in
+// the audit log.
+func (s *Server) ReportDefaultPackages(results []service.DefaultPackageResult) {
+	if s.librarySvc != nil {
+		s.librarySvc.SetDefaultPackageResults(results)
+	}
+	for _, r := range results {
+		if !r.Attempted() {
+			continue
+		}
+		meta := map[string]string{"spec": r.Spec}
+		if r.Error != "" {
+			meta["error"] = r.Error
+		}
+		result := "ok"
+		if r.Outcome == service.DefaultPackageFailed {
+			result = "fail"
+		}
+		s.auditSvc.Log(&http.Request{}, "system", "LIBRARY_DEFAULT_INSTALL", r.Name, result, meta)
+	}
+}
+
 func (s *Server) SetProcessManager(pm *service.ProcessManager) {
 	s.processManager = pm
 	if s.updateSvc != nil {

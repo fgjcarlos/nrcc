@@ -43,6 +43,17 @@ func NewLibraryHandler(svc *service.LibraryService) *LibraryHandler {
 // SetLibraryMetrics injects the metrics recorder for library operations.
 func (h *LibraryHandler) SetLibraryMetrics(m libraryMetricsRecorder) { h.libraryMetrics = m }
 
+// GetDefaultPackages lists the packages NRCC installs by default (issue #1167)
+// GET /api/libraries/defaults
+func (h *LibraryHandler) GetDefaultPackages(w http.ResponseWriter, r *http.Request) {
+	pkgs, err := h.svc.DefaultPackages()
+	if err != nil {
+		model.RespondError(w, http.StatusInternalServerError, "LIBRARY_ERROR", err.Error())
+		return
+	}
+	model.RespondJSON(w, http.StatusOK, pkgs)
+}
+
 // GetLibraries lists installed packages
 // GET /api/libraries
 func (h *LibraryHandler) GetLibraries(w http.ResponseWriter, r *http.Request) {

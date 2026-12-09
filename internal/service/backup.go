@@ -1164,6 +1164,7 @@ func (s *BackupService) filesForBackup(cfg model.BackupConfig) ([]backupFile, er
 		{filepath.Join(s.dataDir, ".env"), ".env"},
 		{filepath.Join(s.dataDir, "mfa.json"), "mfa.json"},
 		{filepath.Join(s.dataDir, ".config.runtime.json"), ".config.runtime.json"},
+		{filepath.Join(s.dataDir, defaultPackagesStateFile), defaultPackagesStateFile},
 	}
 
 	if cfg.IncludeConfig {
