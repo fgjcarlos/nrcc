@@ -54,7 +54,8 @@ variable has exactly one routing decision, pinned by
 
 - **Forwarded** as `"${NAME:-}"`: `JWT_SECRET`, `NRCC_CORS_ORIGINS`,
   `NRCC_CORS_UNSAFE_WILDCARD`, `NRCC_TRUSTED_PROXIES`, `NRCC_TLS`,
-  `EDGE_MODE`, `NRCC_METRICS_PUBLIC`, `NRCC_BULK_MAX_ENTRIES`,
+  `EDGE_MODE`, `NRCC_METRICS_PUBLIC`, `NRCC_SETUP_WINDOW`,
+  `NRCC_ADMIN_USERNAME`, `NRCC_ADMIN_PASSWORD`, `NRCC_BULK_MAX_ENTRIES`,
   `NRCC_BULK_MAX_ENTRY_BYTES`, `NRCC_APPLY_READINESS_TIMEOUT`,
   `NRCC_AI_ENABLED`, `NRCC_AI_PROVIDER`, `NRCC_AI_ENDPOINT`,
   `NRCC_AI_MODEL`, `NRCC_AI_API_KEY`. An unset host
@@ -129,6 +130,9 @@ does not apply the change.
 | `NRCC_AI_API_KEY` | none | AI provider API key (not used by native Ollama) | yes |
 | `NRCC_TAILSCALE_SOCKET` | `/var/lib/tailscale/tailscaled.sock` | Path of the tailscaled LocalAPI unix socket NRCC drives for the Access / VPN page. The canonical Compose stack pins it to the `nrcc_tailscale` volume shared with the optional `tailscale` service | yes |
 | `NRCC_METRICS_PUBLIC` | `false` | When `true`, Prometheus `/metrics` is served unauthenticated. Default `false` gates `/metrics` behind the same JWT as other routes (#671); opt out only on a private metrics network. | yes |
+| `NRCC_SETUP_WINDOW` | off | Go duration (for example `10m`, maximum `24h`). While no user exists, the first admin can be created without the setup token until the window, which starts at boot, closes (#1171). Empty or `0` keeps it off; an invalid value logs a warning and keeps it off. | yes |
+| `NRCC_ADMIN_USERNAME` | none | With `NRCC_ADMIN_PASSWORD`, creates the first admin at boot when no user exists; never changes an existing account (#1171). | yes |
+| `NRCC_ADMIN_PASSWORD` | none | Password for `NRCC_ADMIN_USERNAME`; must meet the password policy and is never logged. Remove it from `.env` after the first boot. | yes |
 
 The AI analysis timeout is configured through `timeoutSeconds` in the
 persisted `PUT /api/ai/config` settings (default `30`, valid range

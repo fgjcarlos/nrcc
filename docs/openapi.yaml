@@ -144,12 +144,17 @@ paths:
         recovery token provisioned on the host authorizes this operation.
         NRCC consumes the token before creating the account and sets an
         httpOnly refresh cookie on success.
+
+        When `NRCC_SETUP_WINDOW` is set and no user exists, the first admin
+        can be created without the token until the window closes
+        (`GET /api/auth/status` reports `setupWindowOpen`). The window never
+        applies once a user exists.
       security: []
       parameters:
         - name: X-Setup-Reset-Token
           in: header
-          required: true
-          description: One-time token from the setup token file or provisioned on the host for recovery.
+          required: false
+          description: One-time token from the setup token file or provisioned on the host for recovery. Required unless the first-run setup window is open.
           schema:
             type: string
             pattern: '^[0-9a-f]{64}$'
@@ -3327,11 +3332,14 @@ components:
 
     StatusResponse:
       type: object
-      required: [initialized]
+      required: [initialized, setupWindowOpen]
       properties:
         initialized:
           type: boolean
           description: True when at least one user exists
+        setupWindowOpen:
+          type: boolean
+          description: True while no user exists and the first-run setup window (`NRCC_SETUP_WINDOW`) is open, so setup needs no token
 
     UserListResponse:
       type: object

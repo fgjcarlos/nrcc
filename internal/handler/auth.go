@@ -53,6 +53,7 @@ type AuthHandler struct {
 	refreshLocks         [refreshLockStripes]sync.Mutex
 	setupMu              sync.Mutex
 	setupTokenPath       string
+	setupWindowEnd       time.Time
 }
 
 // NewAuthHandler creates a new auth handler
@@ -82,6 +83,15 @@ func (h *AuthHandler) SetLoginMetrics(m loginMetricsRecorder) { h.loginMetrics =
 // SetSetupTokenPath configures the one-time token used for authorized recovery.
 func (h *AuthHandler) SetSetupTokenPath(path string) { h.setupTokenPath = path }
 
+// SetSetupWindow opens the first-run setup window until end (#1171): while it
+// is open and no user exists, the first administrator needs no setup token.
+// The zero time keeps the window closed.
+func (h *AuthHandler) SetSetupWindow(end time.Time) { h.setupWindowEnd = end }
+
+func (h *AuthHandler) setupWindowOpen() bool {
+	return !h.setupWindowEnd.IsZero() && time.Now().Before(h.setupWindowEnd)
+}
+
 // SetupRequest represents the setup endpoint request
 type SetupRequest struct {
 	Username string `json:"username"`
@@ -103,6 +113,8 @@ type AuthResponse struct {
 // StatusResponse represents the status endpoint response
 type StatusResponse struct {
 	Initialized bool `json:"initialized"`
+	// SetupWindowOpen is true while the first admin can be created without the setup token.
+	SetupWindowOpen bool `json:"setupWindowOpen"`
 }
 
 // UserListResponse represents the users list response
@@ -171,23 +183,27 @@ func (h *AuthHandler) Setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	configured := len(users) > 0
-	if h.setupTokenPath == "" {
-		if configured {
-			h.respondAlreadyConfigured(w, r, req.Username)
-		} else {
-			model.RespondError(w, http.StatusUnauthorized, "SETUP_TOKEN_REQUIRED", "Valid setup token required")
+	// The window only ever authorizes the first admin; recovery keeps needing the token.
+	viaWindow := !configured && h.setupWindowOpen()
+	if !viaWindow {
+		if h.setupTokenPath == "" {
+			if configured {
+				h.respondAlreadyConfigured(w, r, req.Username)
+			} else {
+				model.RespondError(w, http.StatusUnauthorized, "SETUP_TOKEN_REQUIRED", "Valid setup token required")
+			}
+			return
 		}
-		return
-	}
-	setupToken, tokenErr := setupstate.ReadTokenFile(h.setupTokenPath)
-	validToken := tokenErr == nil && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Setup-Reset-Token")), []byte(setupToken.Raw)) == 1
-	if !validToken {
-		if configured {
-			h.respondAlreadyConfigured(w, r, req.Username)
-		} else {
-			model.RespondError(w, http.StatusUnauthorized, "SETUP_TOKEN_REQUIRED", "Valid setup token required")
+		setupToken, tokenErr := setupstate.ReadTokenFile(h.setupTokenPath)
+		validToken := tokenErr == nil && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Setup-Reset-Token")), []byte(setupToken.Raw)) == 1
+		if !validToken {
+			if configured {
+				h.respondAlreadyConfigured(w, r, req.Username)
+			} else {
+				model.RespondError(w, http.StatusUnauthorized, "SETUP_TOKEN_REQUIRED", "Valid setup token required")
+			}
+			return
 		}
-		return
 	}
 
 	// Create the requested administrator.
@@ -209,9 +225,12 @@ func (h *AuthHandler) Setup(w http.ResponseWriter, r *http.Request) {
 
 	// Consume before mutating user state so a successful bootstrap or recovery
 	// can never leave its authorization token reusable.
-	if err := h.consumeSetupToken(h.setupTokenPath); err != nil {
-		model.RespondError(w, http.StatusInternalServerError, "SETUP_TOKEN_ERROR", "Failed to consume setup token")
-		return
+	// A window setup may run without a token file; there is nothing to consume then.
+	if h.setupTokenPath != "" {
+		if err := h.consumeSetupToken(h.setupTokenPath); err != nil {
+			model.RespondError(w, http.StatusInternalServerError, "SETUP_TOKEN_ERROR", "Failed to consume setup token")
+			return
+		}
 	}
 
 	createUser := h.authSvc.BootstrapFirstAdmin
@@ -255,7 +274,11 @@ func (h *AuthHandler) Setup(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
-	h.audit.Log(r, req.Username, "SYSTEM_SETUP", "", "ok", nil)
+	method := "token"
+	if viaWindow {
+		method = "window"
+	}
+	h.audit.Log(r, req.Username, "SYSTEM_SETUP", "", "ok", map[string]string{"method": method})
 	model.RespondJSON(w, http.StatusCreated, resp)
 }
 
@@ -407,7 +430,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	users, _ := h.authSvc.GetAllUsers()
 	resp := StatusResponse{
-		Initialized: len(users) > 0,
+		Initialized:     len(users) > 0,
+		SetupWindowOpen: len(users) == 0 && h.setupWindowOpen(),
 	}
 
 	model.RespondJSON(w, http.StatusOK, resp)

@@ -99,6 +99,13 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	// Initialize handlers
 	authHandler := handler.NewAuthHandler(authSvc)
 	setupTokenPath := filepath.Join(dataDir, setupstate.SetupTokenFileName)
+	// #1171: unattended installs may create the first admin from the environment.
+	envAdminCreated, envAdminErr := authSvc.BootstrapAdminFromEnv(os.Getenv("NRCC_ADMIN_USERNAME"), os.Getenv("NRCC_ADMIN_PASSWORD"))
+	if envAdminErr != nil {
+		log.Printf("admin bootstrap from environment skipped: %v", envAdminErr)
+	} else if envAdminCreated {
+		log.Printf("created the first administrator from NRCC_ADMIN_USERNAME")
+	}
 	users, usersErr := authSvc.GetAllUsers()
 	if usersErr != nil && !errors.Is(usersErr, iofs.ErrNotExist) {
 		log.Printf("auth setup token unavailable: failed to inspect user configuration: %v", usersErr)
@@ -112,6 +119,13 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 		}
 	}
 	authHandler.SetSetupTokenPath(setupTokenPath)
+	if window, err := setupstate.ParseWindow(os.Getenv("NRCC_SETUP_WINDOW")); err != nil {
+		log.Printf("first-run setup window disabled: %v", err)
+	} else if window > 0 && (usersErr == nil || errors.Is(usersErr, iofs.ErrNotExist)) && len(users) == 0 {
+		end := time.Now().Add(window)
+		authHandler.SetSetupWindow(end)
+		log.Printf("first-run setup window open until %s: the first visitor can create the administrator without the setup token", end.Format(time.RFC3339)) //nolint:gosec // G706 formatted time.Time, not raw input.
+	}
 	hostSvc := service.NewHostService(dataDir)
 	configSvc := service.NewConfigServiceWithHost(dataDir, hostSvc)
 	configHandler := handler.NewConfigHandler(configSvc)
@@ -207,6 +221,9 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	// init — when NewService returns nil the apply service still
 	// runs, audit events just disappear into the void.
 	auditSvc := initAuditService(dataDir, log.Printf)
+	if envAdminCreated {
+		auditSvc.Log(&http.Request{}, "system", "SYSTEM_SETUP", strings.ToLower(strings.TrimSpace(os.Getenv("NRCC_ADMIN_USERNAME"))), "ok", map[string]string{"method": "env"})
+	}
 
 	// Apply pipeline (slice C of #758). The apply service runs
 	// the validate → backup → atomic write → audit transaction;
