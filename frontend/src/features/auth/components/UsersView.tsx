@@ -70,32 +70,36 @@ export function UsersView() {
     );
   };
 
-  const handleEditSubmit = (data: {
+  const handleEditSubmit = async (data: {
     username?: string;
     password?: string;
     role?: 'admin' | 'viewer';
   }) => {
     if (!modalState?.editingUser) return;
 
-    // If role changed, mutate it
-    if (data.role && data.role !== modalState.editingUser.role) {
-      updateRoleMutation.mutate(
-        { id: modalState.editingUser.id, role: data.role },
-        {
-          onSuccess: closeModal,
-        }
-      );
-    } else if (data.password) {
-      // If only password changed (no role change)
-      changePasswordMutation.mutate(
-        { id: modalState.editingUser.id, password: data.password },
-        {
-          onSuccess: closeModal,
-        }
-      );
-    } else {
+    const { id, role: currentRole } = modalState.editingUser;
+    const roleChanged = Boolean(data.role) && data.role !== currentRole;
+    const passwordChanged = Boolean(data.password);
+
+    if (!roleChanged && !passwordChanged) {
       // No changes
       closeModal();
+      return;
+    }
+
+    // A single submit can carry a role change and a new password at once, so
+    // both edits must be applied. Closing only after every mutation succeeds
+    // stops the admin believing an edit that never reached the API.
+    try {
+      if (roleChanged && data.role) {
+        await updateRoleMutation.mutateAsync({ id, role: data.role });
+      }
+      if (passwordChanged && data.password) {
+        await changePasswordMutation.mutateAsync({ id, password: data.password });
+      }
+      closeModal();
+    } catch {
+      // useUsersActions already toasts the failure; keep the modal open to retry.
     }
   };
 
