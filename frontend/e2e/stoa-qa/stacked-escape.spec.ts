@@ -21,5 +21,10 @@ test.describe('stacked modals dismiss one layer at a time', () => {
     await page.keyboard.press('Escape')
     await expect(palette).toBeHidden()
     await expect(drawer).toBeVisible()
+
+    // The drawer is top-most again: the layer below re-claims Escape, so a
+    // stale token cleanup cannot leave it un-dismissable.
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
   })
 })
