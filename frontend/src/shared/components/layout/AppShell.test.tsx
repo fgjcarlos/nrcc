@@ -193,4 +193,39 @@ describe('App shell (T6)', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Configuration' }))
     expect(screen.queryByRole('dialog', { name: 'Main navigation' })).not.toBeInTheDocument()
   })
+
+  it('locks document scroll while the mobile drawer is open and restores it on close', async () => {
+    window.innerWidth = 390
+    const user = userEvent.setup()
+    document.body.style.overflow = 'auto'
+    document.documentElement.style.overflow = 'auto'
+    renderShell()
+
+    await user.click(screen.getByRole('button', { name: 'Open main navigation' }))
+    expect(screen.getByRole('dialog', { name: 'Main navigation' })).toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Main navigation' })).not.toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('auto')
+    expect(document.documentElement.style.overflow).toBe('auto')
+  })
+
+  it('closes only the top layer when the palette opens over the mobile drawer', async () => {
+    window.innerWidth = 390
+    const user = userEvent.setup()
+    renderShell()
+
+    await user.click(screen.getByRole('button', { name: 'Open main navigation' }))
+    expect(screen.getByRole('dialog', { name: 'Main navigation' })).toBeInTheDocument()
+
+    await user.keyboard('{Control>}k{/Control}')
+    expect(screen.getByRole('dialog', { name: /command palette/i })).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog', { name: /command palette/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Main navigation' })).toBeInTheDocument()
+  })
 })

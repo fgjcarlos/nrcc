@@ -9,7 +9,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { queryKeys } from '@/shared/lib/queryKeys';
 import { cn } from '@/shared/lib/utils';
 import { useT } from '@/i18n';
-import { useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
+import { hasOpenModalLayerAbove, MODAL_LAYER_Z_INDEX, useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
 
 type CommandKind = 'navigation' | 'service' | 'external';
 
@@ -38,6 +38,7 @@ export function CommandPalette() {
   const [isExecuting, setIsExecuting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const activeOptionRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
   const { t } = useT();
   const queryClient = useQueryClient();
@@ -142,18 +143,29 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setIsOpen((current) => !current);
-      }
+      if (!((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) return;
+      event.preventDefault();
+      // Do not open under a modal that is already on screen (a Dialog renders
+      // at z-[100], above the palette's z-[70]): the palette would register as
+      // the open-order top-most layer and one Escape would dismiss it while
+      // the visible dialog needed a second press. A drawer at z-50 stays a
+      // legitimate stack, so the palette still opens over it.
+      if (!isOpen && hasOpenModalLayerAbove(MODAL_LAYER_Z_INDEX.palette)) return;
+      setIsOpen((current) => !current);
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [isOpen]);
 
   // Focus the search on open, trap Tab, close on Escape, return focus.
-  useModalKeyboard({ isOpen, containerRef: dialogRef, onEscape: closePalette, initialFocusRef: inputRef });
+  useModalKeyboard({
+    isOpen,
+    containerRef: dialogRef,
+    onEscape: closePalette,
+    initialFocusRef: inputRef,
+    layerZIndex: MODAL_LAYER_Z_INDEX.palette,
+  });
 
   useEffect(() => {
     setActiveIndex(0);
@@ -164,6 +176,15 @@ export function CommandPalette() {
       setActiveIndex(Math.max(filteredCommands.length - 1, 0));
     }
   }, [activeIndex, filteredCommands.length]);
+
+  // Keep the selected command inside the scrollable listbox as the choice
+  // moves: arrow keys, a hover, or a new query. `block: 'nearest'` scrolls the
+  // listbox only as far as it must, so the highlighted row Enter would run is
+  // never off-screen.
+  useEffect(() => {
+    if (!isOpen) return;
+    activeOptionRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isOpen, activeIndex, filteredCommands]);
 
   const executeCommand = async (command: Command) => {
     if (command.confirmMessage && !window.confirm(command.confirmMessage)) {
@@ -259,6 +280,7 @@ export function CommandPalette() {
                       type="button"
                       role="option"
                       aria-selected={index === activeIndex}
+                      ref={index === activeIndex ? activeOptionRef : undefined}
                       className={cn(
                         'flex w-full items-start justify-between gap-4 rounded-field px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                         index === activeIndex ? 'bg-ds-accent-dim text-ds-text-primary' : 'text-ds-text-primary hover:bg-base-200',

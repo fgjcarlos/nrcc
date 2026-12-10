@@ -4,14 +4,22 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { SkipLink } from '@/shared/components/a11y/SkipLink';
 import { useBelowLg } from '@/shared/hooks/useBelowLg';
-import { useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
+import { MODAL_LAYER_Z_INDEX, useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
+import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import { useT } from '@/i18n';
 
-/** Mobile navigation drawer: a modal with focus trap, Escape and focus return. */
+/** Mobile navigation drawer: a modal with focus trap, Escape, scroll lock and focus return. */
 function NavDrawer({ onClose }: { onClose: () => void }) {
   const { t } = useT();
   const panelRef = useRef<HTMLDivElement>(null);
-  useModalKeyboard({ isOpen: true, containerRef: panelRef, onEscape: onClose });
+  // Lock first: the focus move below must not scroll the page behind the drawer.
+  useScrollLock(true);
+  useModalKeyboard({
+    isOpen: true,
+    containerRef: panelRef,
+    onEscape: onClose,
+    layerZIndex: MODAL_LAYER_Z_INDEX.drawer,
+  });
 
   return (
     <div className="fixed inset-0 z-50">

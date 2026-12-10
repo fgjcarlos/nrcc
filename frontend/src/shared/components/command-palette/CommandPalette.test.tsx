@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommandPalette } from './CommandPalette';
+import { Dialog, DialogBody } from '@/shared/components/ui/Dialog';
 import { dashboardService } from '@/features/dashboard/services';
 import { backupService } from '@/features/backups/services';
 
@@ -171,5 +172,66 @@ describe('CommandPalette', () => {
 
     expect(screen.queryByRole('option', { name: /go to libraries/i })).not.toBeInTheDocument();
     expect(screen.getByText(/no matching commands/i)).toBeInTheDocument();
+  });
+
+  it('does not open on Ctrl+K while another modal is already open', async () => {
+    const onClose = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter initialEntries={['/overview']}>
+        <QueryClientProvider client={queryClient}>
+          <CommandPalette />
+          <Dialog open title="Restart Node-RED" onClose={onClose}>
+            <DialogBody>Restarting interrupts every flow.</DialogBody>
+          </Dialog>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const user = userEvent.setup();
+
+    await user.keyboard('{Control>}k{/Control}');
+
+    // The palette sits under the dialog (z-70 vs z-100) but would register as
+    // the top-most layer, so one Escape would dismiss the invisible palette and
+    // leave the dialog the user can see needing a second press.
+    expect(screen.queryByRole('dialog', { name: /command palette/i })).not.toBeInTheDocument();
+
+    // The visible dialog keeps its single-Escape dismissal.
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls the selected command into view as the keyboard selection moves', async () => {
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderPalette();
+      const user = userEvent.setup();
+
+      await user.keyboard('{Control>}k{/Control}');
+      const search = screen.getByRole('combobox', { name: /search commands/i });
+      await waitFor(() => expect(search).toHaveFocus());
+
+      await user.keyboard('{ArrowDown}');
+      await user.keyboard('{ArrowDown}');
+
+      const options = screen.getAllByRole('option');
+      const selected = options.filter((option) => option.getAttribute('aria-selected') === 'true');
+      expect(selected).toHaveLength(1);
+      expect(scrollIntoView).toHaveBeenCalled();
+      const contexts = scrollIntoView.mock.contexts;
+      expect(contexts[contexts.length - 1]).toBe(selected[0]);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
+
+      // Hovering another row is the other path that moves the selection.
+      await user.hover(options[0]);
+      await waitFor(() => {
+        const hovered = scrollIntoView.mock.contexts;
+        expect(hovered[hovered.length - 1]).toBe(screen.getAllByRole('option')[0]);
+      });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });
