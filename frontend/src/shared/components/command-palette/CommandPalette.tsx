@@ -9,7 +9,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { queryKeys } from '@/shared/lib/queryKeys';
 import { cn } from '@/shared/lib/utils';
 import { useT } from '@/i18n';
-import { useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
+import { hasOpenModalLayerAbove, MODAL_LAYER_Z_INDEX, useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
 
 type CommandKind = 'navigation' | 'service' | 'external';
 
@@ -143,18 +143,29 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setIsOpen((current) => !current);
-      }
+      if (!((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) return;
+      event.preventDefault();
+      // Do not open under a modal that is already on screen (a Dialog renders
+      // at z-[100], above the palette's z-[70]): the palette would register as
+      // the open-order top-most layer and one Escape would dismiss it while
+      // the visible dialog needed a second press. A drawer at z-50 stays a
+      // legitimate stack, so the palette still opens over it.
+      if (!isOpen && hasOpenModalLayerAbove(MODAL_LAYER_Z_INDEX.palette)) return;
+      setIsOpen((current) => !current);
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [isOpen]);
 
   // Focus the search on open, trap Tab, close on Escape, return focus.
-  useModalKeyboard({ isOpen, containerRef: dialogRef, onEscape: closePalette, initialFocusRef: inputRef });
+  useModalKeyboard({
+    isOpen,
+    containerRef: dialogRef,
+    onEscape: closePalette,
+    initialFocusRef: inputRef,
+    layerZIndex: MODAL_LAYER_Z_INDEX.palette,
+  });
 
   useEffect(() => {
     setActiveIndex(0);

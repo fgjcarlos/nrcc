@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { useT } from '@/i18n';
-import { useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
+import { MODAL_LAYER_Z_INDEX, useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
 import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import { Button } from './Button';
 
@@ -55,6 +55,7 @@ export function Dialog({
     initialFocusRef,
     initialFocusScopeRef: contentRef,
     escapeDisabled: !dismissible,
+    layerZIndex: MODAL_LAYER_Z_INDEX.dialog,
   });
 
   // The dialog is portaled outside the page shell, so lock the real document scroll.
