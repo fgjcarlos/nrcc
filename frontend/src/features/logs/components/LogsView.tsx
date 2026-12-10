@@ -209,7 +209,10 @@ export function LogsView() {
   const quickWarnings = () => quickFilter({ levels: ['warn'] });
   const quickSinceRestart = () => quickFilter({ sinceRestart: true });
 
-  return <main className="mx-auto max-w-7xl space-y-5 p-5">
+  // No inner main element here: this view renders inside the layout shell's
+  // main landmark (id "main-content"), so a second one would nest two
+  // landmark mains (QA nrcc-20261210t080022).
+  return <div className="mx-auto max-w-7xl space-y-5 p-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold">{t('title')}</h1><p className="text-sm text-base-content/70">{t('retention', { limit: PAGE_SIZE })}</p></div>
       <button type="button" className="btn btn-secondary" onClick={() => setPaused((value) => !value)} aria-pressed={!paused}>{paused ? t('resume') : t('pause')}</button>
@@ -245,5 +248,5 @@ export function LogsView() {
       </div>
       {selectedEntry && <section className="mt-3 rounded-box border border-base-300 p-3" aria-label={t('expandedDetails')}><h3 className="font-semibold">{selectedEntry.message}</h3><pre className="max-h-64 overflow-auto whitespace-pre-wrap">{JSON.stringify(selectedEntry, null, 2)}</pre></section>}
     </section>}
-  </main>;
+  </div>;
 }
