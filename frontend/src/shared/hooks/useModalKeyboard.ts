@@ -76,7 +76,7 @@ export interface UseModalKeyboardOptions {
    * (`MODAL_LAYER_Z_INDEX`). Only used by `hasOpenModalLayerAbove`, so a
    * global shortcut never opens a modal behind a layer already on screen.
    */
-  layerZIndex?: number;
+  layerZIndex: number;
 }
 
 function focusableWithin(container: HTMLElement): HTMLElement[] {
@@ -90,7 +90,7 @@ export function useModalKeyboard({
   initialFocusRef,
   initialFocusScopeRef,
   escapeDisabled = false,
-  layerZIndex = 0,
+  layerZIndex,
 }: UseModalKeyboardOptions): void {
   // Keep the latest callback without re-running the focus effect.
   const onEscapeRef = useRef(onEscape);

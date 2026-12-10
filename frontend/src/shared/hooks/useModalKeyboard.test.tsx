@@ -18,7 +18,7 @@ interface LayerProps {
 
 function Layer({ label, open, onEscape, escapeDisabled = false }: LayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  useModalKeyboard({ isOpen: open, containerRef, onEscape, escapeDisabled });
+  useModalKeyboard({ isOpen: open, containerRef, onEscape, escapeDisabled, layerZIndex: 0 });
   if (!open) return null;
   return (
     <div ref={containerRef} role="dialog" aria-label={label} tabIndex={-1}>
