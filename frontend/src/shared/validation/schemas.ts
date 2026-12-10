@@ -8,9 +8,8 @@ import { z } from 'zod';
  * `gen:api`).
  *
  * Schemas:
- *   - passwordSchema: shared by auth setup, user-management, and the
- *     configuration auth fields. Length unified to >= 8 chars (was 6 in
- *     AuthSettings, 8 in UserModal).
+ *   - passwordSchema: consumed by the user-management modal (UserModal). At
+ *     least 8 characters ignoring surrounding whitespace, at most 72 as typed.
  *   - dotenvSchema: validates a multi-line .env payload before PUT
  *     /env/dotenv. Rejects empty keys, lines starting with `=`, and
  *     malformed separators.
@@ -18,12 +17,17 @@ import { z } from 'zod';
  *     Uses `new Function(content)` to syntax-check without executing.
  */
 
-// Password: >= 8 chars, trims input. Reused across auth forms to enforce
-// a single rule (fixes the 6-vs-8 char inconsistency).
+// Password policy: at least 8 characters once surrounding whitespace is
+// ignored, and at most 72 characters as typed. Both checks read the raw input
+// and the schema never rewrites it, so a caller that submits the parsed string
+// still sends the password exactly as typed, surrounding spaces included.
+// The max mirrors the server's bcrypt limit but counts UTF-16 code units, not
+// bytes, so a long non-ASCII password can pass here and still be rejected
+// server-side with the same message.
 export const passwordSchema = z
   .string()
-  .trim()
-  .min(8, 'Password must be at least 8 characters');
+  .refine((pw) => pw.trim().length >= 8, 'Password must be at least 8 characters')
+  .refine((pw) => pw.length <= 72, 'Password must be at most 72 characters');
 
 // Single .env line: optional leading whitespace, key=value, trailing
 // optional whitespace. Key regex allows alphanumerics, underscores and
