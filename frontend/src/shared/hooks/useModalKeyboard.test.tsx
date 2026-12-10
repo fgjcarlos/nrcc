@@ -58,6 +58,15 @@ function Stack({
 }
 
 describe('useModalKeyboard', () => {
+  it('leaves an Escape another handler already consumed alone', () => {
+    const onEscape = vi.fn();
+    render(<Layer label="drawer" open onEscape={onEscape} />);
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    event.preventDefault();
+    document.dispatchEvent(event);
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
   it('still closes a single open modal on Escape', async () => {
     const user = userEvent.setup();
     const onBottomEscape = vi.fn();

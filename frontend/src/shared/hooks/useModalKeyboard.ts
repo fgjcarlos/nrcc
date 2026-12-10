@@ -143,6 +143,9 @@ export function useModalKeyboard({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (escapeDisabled) return;
+        // A layer above already handled this key; React may commit its close
+        // between listeners, so the token check alone is not enough.
+        if (e.defaultPrevented) return;
         // Top-most wins: a modal that is not the last one opened leaves the
         // key to the layer above it, so one Escape hides one layer.
         if (openLayers[openLayers.length - 1]?.token !== layerTokenRef.current) return;

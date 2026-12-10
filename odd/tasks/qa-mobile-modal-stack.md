@@ -61,8 +61,8 @@ Branch: `fix/qa-mobile-modal-stack`. Delivery: single PR (`single-pr`). Test run
 | ID | Spec | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | T1 | S1,S2,S3,S4 | inline | done | `frontend/e2e/stoa-qa/{drawer-scroll-lock,stacked-escape,palette-focus-visible}.spec.ts`; RED on 6761b73 (3 failed) |
-| T2 | S1 | inline | done | `useScrollLock` shared hook; `useScrollLock.test.ts`; `AppShell.test.tsx` drawer lock test |
-| T3 | S2 | inline | done | top-most registry in `useModalKeyboard.ts`; `useModalKeyboard.test.ts` + `AppShell.test.tsx` |
+| T2 | S1 | inline | done | `useScrollLock` shared hook; `useScrollLock.test.tsx`; `AppShell.test.tsx` drawer lock test |
+| T3 | S2 | inline | done | top-most registry in `useModalKeyboard.ts`; `useModalKeyboard.test.tsx` + `AppShell.test.tsx` |
 | T4 | S3 | inline | done | `CommandPalette.tsx` active-option effect; `CommandPalette.test.tsx` |
 | T5 | S5,S6 | inline | done | focused Vitest + full gate |
 | T6 | S4,S8 | inline | done | `stoa-test-integrity --red` output pasted in PR |
@@ -78,7 +78,7 @@ Branch: `fix/qa-mobile-modal-stack`. Delivery: single PR (`single-pr`). Test run
   `kanban_attachments` returns `[]` for this card and for the three triage cards
   (`t_e6299d97`, `t_6a531a41`, `t_94855dde`); their attachment dirs are empty. The specs were
   located at the QA run's own replay directory:
-  `/opt/data/stoa/qa/runs/nrcc-20261209t213943/replays/*.spec.ts` (paths recorded in each
+  the QA run replay specs (`nrcc-20261209t213943`) (paths recorded in each
   `finding-*.json` as `.../frontend/e2e/stoa-qa/*.spec.ts`). Same run id, same commit, same three
   findings — used as the attached specs.
 - **L3:** Spec import fixed from `'../helpers'` (QA wrote them in an `e2e/stoa-qa/` subdir) to
