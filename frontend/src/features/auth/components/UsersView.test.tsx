@@ -466,6 +466,93 @@ describe('UsersView', () => {
     })
   })
 
+  describe('edit modal: role and password submitted together', () => {
+    beforeEach(() => {
+      vi.mocked(useUsersDataModule.useUsersData).mockReturnValue({
+        users: [mockAdminUser, mockViewerUser],
+        isLoading: false,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      })
+    })
+
+    it('applies both the new role and the new password when the operator changes both', async () => {
+      vi.mocked(authService.updateUserRole).mockResolvedValue({
+        ...mockViewerUser,
+        role: 'admin',
+      })
+      vi.mocked(authService.changePassword).mockResolvedValue(undefined)
+
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      const [, , viewerRow] = screen.getAllByRole('row')
+      await user.click(within(viewerRow).getByRole('button', { name: i18n.t('auth:editUser') }))
+
+      await user.selectOptions(screen.getByDisplayValue('Viewer'), 'admin')
+      await user.type(screen.getByLabelText(i18n.t('auth:newPasswordLabel')), 'newpassword123')
+      await user.click(screen.getByRole('button', { name: i18n.t('common:confirm') }))
+
+      // Both edits must reach the API: the role branch must not swallow the password.
+      await waitFor(() => {
+        expect(authService.updateUserRole).toHaveBeenCalledWith(mockViewerUser.id, 'admin')
+        expect(authService.changePassword).toHaveBeenCalledWith(mockViewerUser.id, 'newpassword123')
+      })
+
+      // The modal closes only after both mutations succeed.
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('heading', { name: i18n.t('auth:editUser') })
+        ).not.toBeInTheDocument()
+      })
+    })
+
+    it('keeps the edit modal open when the password change fails', async () => {
+      vi.mocked(authService.updateUserRole).mockResolvedValue({
+        ...mockViewerUser,
+        role: 'admin',
+      })
+      vi.mocked(authService.changePassword).mockRejectedValue({
+        response: { data: { error: { message: 'Password change failed' } } },
+      })
+
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      const [, , viewerRow] = screen.getAllByRole('row')
+      await user.click(within(viewerRow).getByRole('button', { name: i18n.t('auth:editUser') }))
+
+      await user.selectOptions(screen.getByDisplayValue('Viewer'), 'admin')
+      await user.type(screen.getByLabelText(i18n.t('auth:newPasswordLabel')), 'newpassword123')
+      await user.click(screen.getByRole('button', { name: i18n.t('common:confirm') }))
+
+      await waitFor(() => {
+        expect(authService.changePassword).toHaveBeenCalledWith(mockViewerUser.id, 'newpassword123')
+      })
+      expect(await screen.findByText('Password change failed')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: i18n.t('auth:editUser') })).toBeInTheDocument()
+    })
+
+    it('still changes only the password when the role is left untouched', async () => {
+      vi.mocked(authService.changePassword).mockResolvedValue(undefined)
+
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      const [, , viewerRow] = screen.getAllByRole('row')
+      await user.click(within(viewerRow).getByRole('button', { name: i18n.t('auth:editUser') }))
+
+      await user.type(screen.getByLabelText(i18n.t('auth:newPasswordLabel')), 'newpassword123')
+      await user.click(screen.getByRole('button', { name: i18n.t('common:confirm') }))
+
+      await waitFor(() => {
+        expect(authService.changePassword).toHaveBeenCalledWith(mockViewerUser.id, 'newpassword123')
+      })
+      expect(authService.updateUserRole).not.toHaveBeenCalled()
+    })
+  })
+
   describe('last-admin protection', () => {
     it('protects the last admin from demotion via UI', async () => {
       vi.mocked(useUsersDataModule.useUsersData).mockReturnValue({
