@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -47,6 +48,13 @@ var commonPasswords = map[string]bool{
 	"admin1234": true, "changeme": true, "testtest": true, "qwerty12": true,
 }
 
+// clientTrimRune reports whether r is stripped by the client's
+// String.prototype.trim: Unicode whitespace plus U+FEFF (the byte-order mark),
+// which JavaScript trims but Go's unicode.IsSpace does not.
+func clientTrimRune(r rune) bool {
+	return unicode.IsSpace(r) || r == '\uFEFF'
+}
+
 func ValidatePassword(password string) error {
 	if len(password) < MinPasswordLen {
 		return fmt.Errorf("password must be at least %d characters", MinPasswordLen)
@@ -55,10 +63,12 @@ func ValidatePassword(password string) error {
 		return fmt.Errorf("password must be at most %d characters", MaxPasswordLen)
 	}
 	// The length checks above measure the password as stored, but the
-	// common-password check ignores surrounding whitespace: clients submit the
+	// common-password check ignores surrounding padding: clients submit the
 	// secret verbatim, so " password1 " must not slip past the blacklist that
-	// rejects "password1".
-	if commonPasswords[strings.ToLower(strings.TrimSpace(password))] {
+	// rejects "password1". The padding is stripped with the same rule the
+	// client's String.prototype.trim uses, because unicode.IsSpace alone
+	// misses U+FEFF (which JS strips), leaving a zero-width bypass.
+	if commonPasswords[strings.ToLower(strings.TrimFunc(password, clientTrimRune))] {
 		return fmt.Errorf("password is too common, please choose a stronger one")
 	}
 	return nil
