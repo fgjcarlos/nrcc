@@ -43,6 +43,18 @@ Branch: `fix/qa-mobile-modal-stack`. Delivery: single PR (`single-pr`). Test run
   handing over."
 - **S10 — Out of scope.** Card text: "Any QA finding not in this card; redesigning the modal system
   beyond top-most-wins; desktop-only polish."
+- **S11 — Review round 1, global Ctrl+K (reopened by the reviewer).** "Gate the palette's Ctrl+K
+  toggle while another modal layer is open, or align registry order with visual stacking (palette z
+  above the dialog), then re-verify the drawer+palette spec." Acceptance: with a shared Dialog open
+  (overlay `z-[100]`) Ctrl+K must not open the palette behind it (`z-[70]`), and one Escape must
+  still close the visible dialog; a mobile drawer (`z-50`) must remain a legitimate stack so the
+  palette still opens over it.
+- **S12 — Review round 1, scroll-lock release order.** "Refcount or restore only while the current
+  value is still `hidden`; the line 9 `unwind in order` comment overstates the guarantee."
+  Acceptance: an out-of-order release keeps the page locked while a lock survives, and the last
+  release restores the pre-lock values.
+- **S13 — Review round 1, second Escape.** "Add a second Escape + drawer-hidden assertion so a
+  stale-token cleanup regression (lower modal permanently un-escapable) cannot pass green."
 
 ## Tasks
 
@@ -55,6 +67,9 @@ Branch: `fix/qa-mobile-modal-stack`. Delivery: single PR (`single-pr`). Test run
 | T5 | S5,S6 | inline | done | focused Vitest + full gate |
 | T6 | S4,S8 | inline | done | `stoa-test-integrity --red` output pasted in PR |
 | T7 | S7,S9 | inline | done | PR opened, `gh pr checks` verified |
+| T8 | S11 | inline | done | `8b1a528`: `layerZIndex` + `hasOpenModalLayerAbove`; palette gate; `CommandPalette.test.tsx` + `e2e/stoa-qa/palette-under-dialog.spec.ts` |
+| T9 | S12 | inline | done | `1f5a8c7`: refcounted `useScrollLock`; out-of-order test in `useScrollLock.test.tsx` |
+| T10 | S13 | inline | done | `f73064c`: second Escape in `stacked-escape.spec.ts`; mutation probe released the wrong layer and the new assertion failed |
 
 ## Log
 
@@ -99,3 +114,13 @@ Branch: `fix/qa-mobile-modal-stack`. Delivery: single PR (`single-pr`). Test run
   - Known, out of scope: at 390px the sonner toast is full width and covers the header menu button
     for its lifetime, so the first tap after signing in lands on the toast. Not one of the three
     approved findings; no toast placement change in this PR.
+- **L7 (reviewer, round 1, verbatim):** "`frontend/src/shared/hooks/useModalKeyboard.ts:111` [major] — Ctrl+K is global and ungated: with a shared Dialog open (overlay z-[100]) the palette opens behind it at z-[70] but registers later, so it becomes the open-order top-most and the first Escape closes the invisible palette while the visible dialog needs a second press (base closed it in one). Gate the palette's Ctrl+K toggle while another modal layer is open, or align registry order with visual stacking (palette z above the dialog), then re-verify the drawer+palette spec.
+  `frontend/src/shared/hooks/useScrollLock.ts:19` [minor] — snapshot restore assumes LIFO release; out-of-order close can unlock behind the surviving modal and later re-apply a stale "hidden" permanently. Refcount or restore only while the current value is still "hidden"; the line 9 "unwind in order" comment overstates the guarantee.
+  `frontend/e2e/stoa-qa/stacked-escape.spec.ts:23` [minor] — add a second Escape + drawer-hidden assertion so a stale-token cleanup regression (lower modal permanently un-escapable) cannot pass green; current behaviour verified correct by reviewer probe."
+- **L8 (round 1 fixes):**
+  - Gate: the registry now stores each layer's z-index (`MODAL_LAYER_Z_INDEX`: drawer 50, palette 70, dialog 100) and the palette only opens the shortcut path when `hasOpenModalLayerAbove(palette)` is false. Gating on *any* layer was rejected after `AppShell.test.tsx` (palette opens over the drawer) went red: the drawer is a legitimate stack, so the rule is visual stacking, not "no other modal".
+  - Scroll lock: reference-counted; commit `1f5a8c7`. Out-of-order test in `useScrollLock.test.tsx` failed at base with `expected 'auto' to be 'hidden'`.
+  - Second Escape: commit `f73064c`; proven by a temporary mutation that released the wrong layer — `> 28 | await expect(drawer).toBeHidden()` failed with the mutant, spec passes with the real cleanup.
+  - RED (focused commands): e2e `cd frontend && ./node_modules/.bin/playwright test e2e/stoa-qa` → 4 passed on branch, 4 failed at base 6761b7380 (`562`, `1282`, palette visible under dialog at spec line 24, drawer absent); unit → 26 passed on branch, 7 failed + 16 passed at base. `stoa-test-integrity`: 0 BLOCK, 0 WARN.
+  - Gate: go vet/build clean, 15 packages ok, lint 0 errors (1 pre-existing `FormFields.tsx` warning), tsc clean, vitest 108 files / 868 passed / 1 skipped. Full e2e: 69 passed, 3 skipped (pre-existing conditionals).
+  - Observed but out of scope: `ReviewChangesPanel.tsx` is a z-[100] modal surface with its own keydown that does not use `useModalKeyboard`, so it is not in the registry; the palette could still be opened behind it. Not one of the three findings and the card says not to rewrite it unless the shared fix requires it.
