@@ -209,8 +209,9 @@ export function LogsView() {
   const quickWarnings = () => quickFilter({ levels: ['warn'] });
   const quickSinceRestart = () => quickFilter({ sinceRestart: true });
 
-  // No <main> here: this view renders inside Layout's <main id="main-content">,
-  // so a second main would nest two landmark mains (QA nrcc-20261210t080022).
+  // No inner main element here: this view renders inside the layout shell's
+  // main landmark (id "main-content"), so a second one would nest two
+  // landmark mains (QA nrcc-20261210t080022).
   return <div className="mx-auto max-w-7xl space-y-5 p-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold">{t('title')}</h1><p className="text-sm text-base-content/70">{t('retention', { limit: PAGE_SIZE })}</p></div>
