@@ -846,6 +846,112 @@ describe('UsersView', () => {
       expect(screen.queryByRole('heading', { name: i18n.t('auth:createUser') })).not.toBeInTheDocument()
     })
   })
+
+  // QA run nrcc-20261209t205052 (golden paths, /settings/users): the operator
+  // typed a password with surrounding spaces and the account was stored with a
+  // different secret. Usernames keep their trim; passwords travel verbatim.
+  describe('password spaces (QA nrcc-20261209t205052)', () => {
+    const TYPED_PASSWORD = '  SpaceyPass1!  '
+
+    const passwordInput = () => {
+      const input = screen
+        .getAllByDisplayValue('')
+        .find((el) => el instanceof HTMLInputElement && el.type === 'password')
+      expect(input).toBeTruthy()
+      return input as HTMLInputElement
+    }
+
+    beforeEach(() => {
+      vi.mocked(useUsersDataModule.useUsersData).mockReturnValue({
+        users: [mockAdminUser, mockViewerUser],
+        isLoading: false,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+      })
+    })
+
+    it('creates a user with the password exactly as typed, surrounding spaces included', async () => {
+      vi.mocked(authService.createUser).mockResolvedValue({
+        id: 'user-spacey',
+        username: 'spacey',
+        role: 'viewer',
+        createdAt: '2026-05-22T00:00:00Z',
+      })
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:addUser') }))
+      // The username keeps its trim; only the password must survive verbatim.
+      await user.type(screen.getByRole('textbox'), '  spacey  ')
+      await user.type(passwordInput(), TYPED_PASSWORD)
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:createUser') }))
+
+      await waitFor(() => {
+        expect(authService.createUser).toHaveBeenCalledWith('spacey', TYPED_PASSWORD, 'viewer')
+      })
+    })
+
+    it('keeps the surrounding spaces of a password changed through the edit modal', async () => {
+      vi.mocked(authService.changePassword).mockResolvedValue(undefined)
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      const [, , viewerRow] = screen.getAllByRole('row')
+      await user.click(within(viewerRow).getByRole('button', { name: i18n.t('auth:editUser') }))
+      await user.type(passwordInput(), TYPED_PASSWORD)
+      await user.click(screen.getByRole('button', { name: i18n.t('common:confirm') }))
+
+      await waitFor(() => {
+        expect(authService.changePassword).toHaveBeenCalledWith(mockViewerUser.id, TYPED_PASSWORD)
+      })
+    })
+
+    it('keeps the surrounding spaces of a password an admin sets for another user', async () => {
+      vi.mocked(authService.changePassword).mockResolvedValue(undefined)
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      const [, , viewerRow] = screen.getAllByRole('row')
+      await user.click(within(viewerRow).getByRole('button', { name: i18n.t('auth:changePassword') }))
+      await user.type(passwordInput(), TYPED_PASSWORD)
+      await user.click(screen.getByRole('button', { name: i18n.t('common:confirm') }))
+
+      await waitFor(() => {
+        expect(authService.changePassword).toHaveBeenCalledWith(mockViewerUser.id, TYPED_PASSWORD)
+      })
+    })
+
+    it('still rejects a password too short once surrounding spaces are ignored', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:addUser') }))
+      await user.type(screen.getByRole('textbox'), 'spacey')
+      // 10 characters as typed, but only 3 significant ones.
+      await user.type(passwordInput(), '    abc   ')
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:createUser') }))
+
+      expect(await screen.findByText('Password must be at least 8 characters')).toBeInTheDocument()
+      expect(authService.createUser).not.toHaveBeenCalled()
+    })
+
+    it('rejects a password over the 72-character limit as typed, before submitting', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<UsersView />)
+
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:addUser') }))
+      await user.type(screen.getByRole('textbox'), 'spacey')
+      // 75 characters as typed; only 71 survive trimming, so the trimmed-value
+      // minimum passes and only the raw maximum can catch it. The server
+      // measures 72 on the stored value.
+      await user.type(passwordInput(), `  ${'a'.repeat(71)}  `)
+      await user.click(screen.getByRole('button', { name: i18n.t('auth:createUser') }))
+
+      expect(await screen.findByText('Password must be at most 72 characters')).toBeInTheDocument()
+      expect(authService.createUser).not.toHaveBeenCalled()
+    })
+  })
 })
 
 describe('UsersView presentation (T11)', () => {
