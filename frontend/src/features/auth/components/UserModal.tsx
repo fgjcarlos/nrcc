@@ -77,8 +77,17 @@ export function UserModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    // The minimum is measured on the trimmed value: surrounding spaces are
+    // invisible padding a careless paste adds, and counting them would let
+    // "       x" (7 spaces + 1 character) satisfy an 8-character minimum. The
+    // maximum is measured on the value as typed, because that is what gets
+    // stored. The schema validates without rewriting the value, so the secret
+    // is submitted exactly as typed and always matches what the user will type
+    // at sign-in (login sends the raw value too).
     const pw = formData.password.trim();
-    if ((mode === 'create' || mode === 'edit_password' || (mode === 'edit_full' && pw)) && !validatePassword(pw)) {
+    const hasPassword =
+      mode === 'create' || mode === 'edit_password' || (mode === 'edit_full' && pw);
+    if (hasPassword && !validatePassword(formData.password)) {
       return;
     }
 
@@ -90,17 +99,17 @@ export function UserModal({
 
     if (mode === 'create') {
       submitData.username = formData.username.trim();
-      submitData.password = formData.password.trim();
+      submitData.password = formData.password;
       submitData.role = formData.role;
     } else if (mode === 'edit_full') {
       if (formData.role !== editingUser?.role) {
         submitData.role = formData.role;
       }
-      if (formData.password.trim()) {
-        submitData.password = formData.password.trim();
+      if (pw) {
+        submitData.password = formData.password;
       }
     } else if (mode === 'edit_password') {
-      submitData.password = formData.password.trim();
+      submitData.password = formData.password;
     }
 
     onSubmit(submitData);
