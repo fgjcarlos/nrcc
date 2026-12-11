@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { ReviewChangesPanel } from './ReviewChangesPanel';
+import { hasOpenModalLayerAbove, MODAL_LAYER_Z_INDEX } from '@/shared/hooks/useModalKeyboard';
+import { Dialog } from '@/shared/components/ui/Dialog';
 import type {
   ConfigurationDiff,
   FieldDiff,
@@ -167,6 +169,37 @@ describe('ReviewChangesPanel', () => {
     );
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onCancel).not.toHaveBeenCalled();
+  });
+});
+
+describe('ReviewChangesPanel in the modal layer stack (#1177)', () => {
+  afterEach(() => cleanup());
+
+  const fields = makeDiff({ uiPort: { pending: true, restart: 'hard', formValue: '1880' } });
+
+  it('registers above the command palette so Ctrl+K cannot open it underneath', () => {
+    const { unmount } = render(
+      <ReviewChangesPanel isOpen fields={fields} pendingCount={1} target="settings.js" onApply={vi.fn()} onCancel={vi.fn()} />
+    );
+    expect(hasOpenModalLayerAbove(MODAL_LAYER_Z_INDEX.palette)).toBe(true);
+    unmount();
+    expect(hasOpenModalLayerAbove(MODAL_LAYER_Z_INDEX.palette)).toBe(false);
+  });
+
+  it('closes only itself on Escape when opened over another modal', () => {
+    const onDialogClose = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <>
+        <Dialog open onClose={onDialogClose} title="Below">
+          <p>below</p>
+        </Dialog>
+        <ReviewChangesPanel isOpen fields={fields} pendingCount={1} target="settings.js" onApply={vi.fn()} onCancel={onCancel} />
+      </>
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onDialogClose).not.toHaveBeenCalled();
   });
 });
 
