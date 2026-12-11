@@ -28,7 +28,7 @@ const FOCUSABLE_SELECTOR = [
  * modal registers its own document keydown listener, so without this stack a
  * single Escape reaches all of them and dismisses the whole stack at once.
  * The token is minted per open — not per effect run — so a re-run caused by
- * `escapeDisabled` flipping never re-orders the layers.
+ * `escapeDisabled` or `layerZIndex` changing never re-orders the layers.
  */
 interface OpenLayer {
   token: number;
@@ -40,11 +40,10 @@ const openLayers: OpenLayer[] = [];
 let nextLayerToken = 0;
 
 /**
- * Stacking of the modal surfaces that use this hook, mirroring the z-*
- * utility on each overlay: the mobile drawer renders at `z-50`
- * (Layout.tsx), the command palette at `z-[70]` (CommandPalette.tsx) and the
- * shared Dialog at `z-[100]` (Dialog.tsx). Higher renders closer to the
- * viewer.
+ * Stacking of the modal surfaces that use this hook, and the single source of
+ * truth for it: each overlay renders `style={{ zIndex }}` from this map — the
+ * mobile drawer (Layout.tsx), the command palette (CommandPalette.tsx) and the
+ * shared Dialog (Dialog.tsx). Higher renders closer to the viewer.
  */
 export const MODAL_LAYER_Z_INDEX = {
   drawer: 50,
@@ -55,8 +54,8 @@ export const MODAL_LAYER_Z_INDEX = {
 /**
  * Whether an open modal layer renders above `zIndex`. A global shortcut that
  * can open a modal (the command palette's Ctrl+K) checks this first: a layer
- * opened over a Dialog would render below it (palette `z-[70]` vs dialog
- * `z-[100]`) yet register as the open-order top-most one, so the first Escape
+ * opened over a Dialog would render below it (palette vs dialog in
+ * `MODAL_LAYER_Z_INDEX`) yet register as the open-order top-most one, so the first Escape
  * would dismiss a modal the user cannot see.
  */
 export function hasOpenModalLayerAbove(zIndex: number): boolean {
@@ -100,17 +99,25 @@ export function useModalKeyboard({
 
   // Layer registration: one token per open, released on close or unmount.
   const layerTokenRef = useRef<number | null>(null);
+  const layerZIndexRef = useRef(layerZIndex);
   useEffect(() => {
     if (!isOpen) return;
     const token = ++nextLayerToken;
     layerTokenRef.current = token;
-    openLayers.push({ token, zIndex: layerZIndex });
+    openLayers.push({ token, zIndex: layerZIndexRef.current });
     return () => {
       const index = openLayers.findIndex((layer) => layer.token === token);
       if (index !== -1) openLayers.splice(index, 1);
       if (layerTokenRef.current === token) layerTokenRef.current = null;
     };
-  }, [isOpen, layerZIndex]);
+  }, [isOpen]);
+
+  // A new layerZIndex updates the open layer in place, keeping its stack position.
+  useEffect(() => {
+    layerZIndexRef.current = layerZIndex;
+    const layer = openLayers.find((entry) => entry.token === layerTokenRef.current);
+    if (layer) layer.zIndex = layerZIndex;
+  }, [layerZIndex]);
 
   // Initial focus and focus restore.
   useEffect(() => {

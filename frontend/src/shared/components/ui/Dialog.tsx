@@ -66,7 +66,8 @@ export function Dialog({
   return createPortal(
     // data-confirmation-dialog-portal: the top-layer hook pinned by #721 tests.
     <div
-      className="modal-overlay motion-scrim z-[100]"
+      className="modal-overlay motion-scrim"
+      style={{ zIndex: MODAL_LAYER_Z_INDEX.dialog }}
       data-confirmation-dialog-portal
       onClick={(event) => {
         if (event.target === event.currentTarget && dismissible && closeOnBackdrop) onClose();

@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useModalKeyboard } from './useModalKeyboard';
+import { hasOpenModalLayerAbove, useModalKeyboard } from './useModalKeyboard';
 
 // S2: every modal registers its own document keydown, so the all-modals-close
 // behaviour needs a top-most-wins rule in the shared hook. These drive the
@@ -14,11 +14,12 @@ interface LayerProps {
   open: boolean;
   onEscape: () => void;
   escapeDisabled?: boolean;
+  layerZIndex?: number;
 }
 
-function Layer({ label, open, onEscape, escapeDisabled = false }: LayerProps) {
+function Layer({ label, open, onEscape, escapeDisabled = false, layerZIndex = 0 }: LayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  useModalKeyboard({ isOpen: open, containerRef, onEscape, escapeDisabled, layerZIndex: 0 });
+  useModalKeyboard({ isOpen: open, containerRef, onEscape, escapeDisabled, layerZIndex });
   if (!open) return null;
   return (
     <div ref={containerRef} role="dialog" aria-label={label} tabIndex={-1}>
@@ -32,6 +33,7 @@ interface StackProps {
   top?: boolean;
   topEscapeDisabled?: boolean;
   bottomEscapeDisabled?: boolean;
+  bottomZIndex?: number;
   onBottomEscape: () => void;
   onTopEscape: () => void;
 }
@@ -41,6 +43,7 @@ function Stack({
   top = true,
   topEscapeDisabled = false,
   bottomEscapeDisabled = false,
+  bottomZIndex = 0,
   onBottomEscape,
   onTopEscape,
 }: StackProps) {
@@ -51,6 +54,7 @@ function Stack({
         open={bottom}
         onEscape={onBottomEscape}
         escapeDisabled={bottomEscapeDisabled}
+        layerZIndex={bottomZIndex}
       />
       <Layer label="palette" open={top} onEscape={onTopEscape} escapeDisabled={topEscapeDisabled} />
     </>
@@ -104,6 +108,25 @@ describe('useModalKeyboard', () => {
       <Stack bottomEscapeDisabled onBottomEscape={onBottomEscape} onTopEscape={onTopEscape} />,
     );
     rerender(<Stack onBottomEscape={onBottomEscape} onTopEscape={onTopEscape} />);
+
+    await user.keyboard('{Escape}');
+
+    expect(onTopEscape).toHaveBeenCalledTimes(1);
+    expect(onBottomEscape).not.toHaveBeenCalled();
+  });
+
+  it('keeps the layer order when an open layer changes its layerZIndex', async () => {
+    const user = userEvent.setup();
+    const onBottomEscape = vi.fn();
+    const onTopEscape = vi.fn();
+    const { rerender } = render(
+      <Stack onBottomEscape={onBottomEscape} onTopEscape={onTopEscape} />,
+    );
+
+    // Issue #1178: a new layerZIndex updates the stored stacking in place; it
+    // must not re-mint the drawer's token and push it above the palette.
+    rerender(<Stack bottomZIndex={50} onBottomEscape={onBottomEscape} onTopEscape={onTopEscape} />);
+    expect(hasOpenModalLayerAbove(40)).toBe(true);
 
     await user.keyboard('{Escape}');
 

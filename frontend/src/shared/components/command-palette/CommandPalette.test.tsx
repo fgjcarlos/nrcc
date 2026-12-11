@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommandPalette } from './CommandPalette';
+import { MODAL_LAYER_Z_INDEX } from '@/shared/hooks/useModalKeyboard';
 import { Dialog, DialogBody } from '@/shared/components/ui/Dialog';
 import { dashboardService } from '@/features/dashboard/services';
 import { backupService } from '@/features/backups/services';
@@ -199,6 +200,47 @@ describe('CommandPalette', () => {
     // The visible dialog keeps its single-Escape dismissal.
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores Ctrl+K while a dialog is open above the palette', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (dialogOpen: boolean) => (
+      <MemoryRouter initialEntries={['/overview']}>
+        <QueryClientProvider client={queryClient}>
+          <CommandPalette />
+          <Dialog open={dialogOpen} title="Restart Node-RED" onClose={vi.fn()}>
+            <DialogBody>
+              <button type="button">Confirm</button>
+            </DialogBody>
+          </Dialog>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree(false));
+    const user = userEvent.setup();
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(screen.getByRole('dialog', { name: /command palette/i })).toBeInTheDocument();
+    rerender(tree(true));
+    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    await waitFor(() => expect(confirm).toHaveFocus());
+
+    // Issue #1178: closing the hidden palette would restore focus out of the
+    // visible dialog, so Ctrl+K is ignored while a higher layer is open.
+    await user.keyboard('{Control>}k{/Control}');
+
+    expect(screen.getByRole('dialog', { name: /command palette/i })).toBeInTheDocument();
+    expect(confirm).toHaveFocus();
+  });
+
+  it('renders its overlay at MODAL_LAYER_Z_INDEX.palette', async () => {
+    renderPalette();
+    const user = userEvent.setup();
+
+    await user.keyboard('{Control>}k{/Control}');
+
+    const overlay = screen.getByRole('dialog', { name: /command palette/i }).parentElement;
+    expect(overlay).toHaveStyle({ zIndex: String(MODAL_LAYER_Z_INDEX.palette) });
   });
 
   it('scrolls the selected command into view as the keyboard selection moves', async () => {

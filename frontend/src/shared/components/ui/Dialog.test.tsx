@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { i18n } from '@/i18n'
+import { MODAL_LAYER_Z_INDEX } from '@/shared/hooks/useModalKeyboard'
 import { Dialog, DialogBody, DialogFooter, type DialogProps } from './Dialog'
 
 function renderDialog(props: Partial<DialogProps> = {}) {
@@ -26,6 +27,12 @@ describe('Dialog', () => {
     document.body.style.overflow = ''
     document.documentElement.style.overflow = ''
     await i18n.changeLanguage('en')
+  })
+
+  it('renders its overlay at MODAL_LAYER_Z_INDEX.dialog', () => {
+    renderDialog()
+    const overlay = document.querySelector('[data-confirmation-dialog-portal]')
+    expect(overlay).toHaveStyle({ zIndex: String(MODAL_LAYER_Z_INDEX.dialog) })
   })
 
   it('portals to document.body as a labelled, described modal dialog', () => {
