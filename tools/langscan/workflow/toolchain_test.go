@@ -33,7 +33,7 @@ func TestPatchedGoToolchainContract(t *testing.T) {
 			matrixReferences := 0
 			for _, match := range matches {
 				switch strings.TrimSpace(match[1]) {
-				case `"1.27.4"`, `["1.27.4"]`:
+				case `"1.27.5"`, `["1.27.5"]`:
 				case `${{ matrix.go-version }}`:
 					matrixReferences++
 				default:
@@ -51,12 +51,12 @@ func TestPatchedGoToolchainContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		// #1010: the Go builder runs on the build host and cross-compiles.
-		want := "FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go-builder"
+		want := "FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS go-builder"
 		builders := regexp.MustCompile(`(?m)^FROM (?:--platform=\S+ )?golang:[^\r\n]+`).FindAllString(string(body), -1)
 		if len(builders) != 1 || builders[0] != want {
 			t.Fatalf("unexpected Go builder: %v; want %s", builders, want)
 		}
-		if !strings.Contains(string(body), "# ref: golang:1.27.4-alpine") {
+		if !strings.Contains(string(body), "# ref: golang:1.27.5-alpine") {
 			t.Error("Go builder reference comment must match the patched compiler")
 		}
 	})
@@ -65,7 +65,7 @@ func TestPatchedGoToolchainContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(body), "| Go | 1.27.4 (golangci-lint, go test, govulncheck) |") {
+		if !strings.Contains(string(body), "| Go | 1.27.5 (golangci-lint, go test, govulncheck) |") {
 			t.Error("documented tested Go compiler must match CI")
 		}
 	})
