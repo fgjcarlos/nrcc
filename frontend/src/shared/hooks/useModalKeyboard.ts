@@ -42,8 +42,8 @@ let nextLayerToken = 0;
 /**
  * Stacking of the modal surfaces that use this hook, and the single source of
  * truth for it: each overlay renders `style={{ zIndex }}` from this map — the
- * mobile drawer (Layout.tsx), the command palette (CommandPalette.tsx) and the
- * shared Dialog (Dialog.tsx). Higher renders closer to the viewer.
+ * mobile drawer (Layout.tsx), the command palette (CommandPalette.tsx), the
+ * shared Dialog (Dialog.tsx) and the ReviewChangesPanel drawer. Higher renders closer to the viewer.
  */
 export const MODAL_LAYER_Z_INDEX = {
   drawer: 50,

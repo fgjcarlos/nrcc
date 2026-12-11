@@ -1,8 +1,10 @@
-import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
+import { useId, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, FileWarning, RotateCw, X } from 'lucide-react';
 import { useT } from '@/i18n';
 import { StatusChip } from '@/shared/components/ui/StatusChip';
+import { MODAL_LAYER_Z_INDEX, useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
+import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import type {
   ConfigurationDiff,
   RestartSeverity,
@@ -133,67 +135,23 @@ export function ReviewChangesPanel({
   const noticeId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   const groups = useMemo(
     () => groupByRestart(entries ?? pendingEntries(fields)),
     [entries, fields]
   );
 
-  // Move focus into the drawer when it opens; restore on close.
-  useEffect(() => {
-    if (!isOpen) return;
-    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-    const focusTimer = window.setTimeout(() => {
-      cancelButtonRef.current?.focus();
-    }, 0);
-    return () => {
-      window.clearTimeout(focusTimer);
-      const previouslyFocused = previouslyFocusedRef.current;
-      previouslyFocusedRef.current = null;
-      if (previouslyFocused?.isConnected) previouslyFocused.focus();
-    };
-  }, [isOpen]);
-
-  // Esc cancels + focus trap while open.
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // A dialog stacked on top of the drawer owns the keyboard.
-      const target = e.target as Element | null;
-      if (!panelRef.current?.contains(target) && target?.closest?.('[role="dialog"]')) return;
-      if (e.key === 'Escape' && !isPending) {
-        e.preventDefault();
-        onCancel();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-      const panel = panelRef.current;
-      if (!panel) return;
-      const focusable = Array.from(
-        panel.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-        )
-      );
-      if (focusable.length === 0) {
-        e.preventDefault();
-        panel.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !panel.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !panel.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isPending, onCancel]);
+  // Shared layer stack (#1177): one Escape closes one layer, Ctrl+K never
+  // opens the palette under the drawer, focus is trapped and restored.
+  useModalKeyboard({
+    isOpen,
+    containerRef: panelRef,
+    onEscape: onCancel,
+    initialFocusRef: cancelButtonRef,
+    escapeDisabled: isPending,
+    layerZIndex: MODAL_LAYER_Z_INDEX.dialog,
+  });
+  useScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -201,7 +159,8 @@ export function ReviewChangesPanel({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex justify-end sm:items-stretch items-end"
+      className="fixed inset-0 flex justify-end sm:items-stretch items-end"
+      style={{ zIndex: MODAL_LAYER_Z_INDEX.dialog }}
       data-testid="review-changes-panel-portal"
     >
       {/* Backdrop */}
