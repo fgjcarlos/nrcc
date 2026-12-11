@@ -30,10 +30,10 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 COPY frontend/ ./
 RUN pnpm build
 
-# ref: golang:1.27.4-alpine — pinned to digest for supply-chain integrity.
+# ref: golang:1.27.5-alpine — pinned to digest for supply-chain integrity.
 # Dependabot (docker ecosystem, weekly) bumps the digest when upstream
 # changes. See issue #593 and auditoria/devops-security.md §2.1.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS go-builder
 # VERSION is embedded in the binary (main.Version) and mirrored by the
 # OCI org.opencontainers.image.version label in the runtime stage. The
 # default keeps local builds on the "dev" version.
