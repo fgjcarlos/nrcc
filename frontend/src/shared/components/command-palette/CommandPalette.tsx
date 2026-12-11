@@ -145,18 +145,19 @@ export function CommandPalette() {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (!((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) return;
       event.preventDefault();
-      // Do not open under a modal that is already on screen (a Dialog renders
-      // at z-[100], above the palette's z-[70]): the palette would register as
-      // the open-order top-most layer and one Escape would dismiss it while
-      // the visible dialog needed a second press. A drawer at z-50 stays a
-      // legitimate stack, so the palette still opens over it.
-      if (!isOpen && hasOpenModalLayerAbove(MODAL_LAYER_Z_INDEX.palette)) return;
+      // Ignore the shortcut while a modal renders above the palette (a Dialog
+      // sits above it in MODAL_LAYER_Z_INDEX). Opening would register the
+      // palette as the open-order top-most layer, so one Escape would dismiss
+      // it while the visible dialog needed a second press; closing would
+      // restore focus out of the visible dialog. A drawer sits below, so the
+      // palette still opens over it.
+      if (hasOpenModalLayerAbove(MODAL_LAYER_Z_INDEX.palette)) return;
       setIsOpen((current) => !current);
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
+  }, []);
 
   // Focus the search on open, trap Tab, close on Escape, return focus.
   useModalKeyboard({
@@ -243,7 +244,7 @@ export function CommandPalette() {
       </button>
 
       {isOpen && (
-        <div className="motion-scrim fixed inset-0 z-[70] bg-[color-mix(in_srgb,var(--ds-rail-bg)_55%,transparent)] p-4" role="presentation" onMouseDown={closePalette}>
+        <div style={{ zIndex: MODAL_LAYER_Z_INDEX.palette }} className="motion-scrim fixed inset-0 bg-[color-mix(in_srgb,var(--ds-rail-bg)_55%,transparent)] p-4" role="presentation" onMouseDown={closePalette}>
           <div
             ref={dialogRef}
             role="dialog"

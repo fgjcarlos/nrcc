@@ -22,7 +22,7 @@ function NavDrawer({ onClose }: { onClose: () => void }) {
   });
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0" style={{ zIndex: MODAL_LAYER_Z_INDEX.drawer }}>
       <div
         className="motion-scrim absolute inset-0 bg-[color-mix(in_srgb,var(--ds-rail-bg)_55%,transparent)]"
         aria-hidden="true"
