@@ -10,7 +10,7 @@ import { Button } from './Button';
 const SheetCloseContext = createContext<() => void>(() => {});
 
 /** Closes the enclosing Sheet through its unsaved-changes guard (use for Cancel). */
-export function useSheetClose() {
+function useSheetClose() {
   return useContext(SheetCloseContext);
 }
 

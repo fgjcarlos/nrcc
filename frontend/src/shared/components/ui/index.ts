@@ -18,4 +18,4 @@ export type { StatTileProps } from './StatTile';
 export { Sparkline } from './Sparkline';
 export { levelFor, sparklinePaths, LEVEL_COLOR } from './sparklineMath';
 export type { StatLevel } from './sparklineMath';
-export { Sheet, SheetBody, SheetCancel, SheetFooter, useSheetClose, type SheetProps } from './Sheet';
+export { Sheet, SheetBody, SheetCancel, SheetFooter, type SheetProps } from './Sheet';
