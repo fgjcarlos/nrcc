@@ -82,5 +82,24 @@
   "includedInstalledAtBoot": "NRCC instaló este paquete al arrancar.",
   "includedFailed": "NRCC no pudo instalar este paquete: {{error}}",
   "includedOptedOut": "Desinstalaste este paquete. NRCC no lo reinstala; instálalo desde la búsqueda de npm para recuperarlo.",
-  "uninstallDefaultDescription": "npm elimina {{name}} del directorio de usuario de Node-RED y Node-RED se reinicia cuando NRCC lo ejecuta. Los flujos que usan sus nodos dejan de funcionar. NRCC no lo reinstalará al arrancar."
+  "uninstallDefaultDescription": "npm elimina {{name}} del directorio de usuario de Node-RED y Node-RED se reinicia cuando NRCC lo ejecuta. Los flujos que usan sus nodos dejan de funcionar. NRCC no lo reinstalará al arrancar.",
+  "updates": {
+    "title_one": "{{count}} actualización disponible",
+    "title_other": "{{count}} actualizaciones disponibles",
+    "hint": "Versiones más recientes en npm de paquetes del directorio de usuario de Node-RED. Actualizar reinicia Node-RED.",
+    "versions": "{{installed}} → {{latest}}",
+    "whatsNew": "Novedades",
+    "update": "Actualizar a {{version}}",
+    "updating": "Actualizando…",
+    "updatePackage": "Actualizar {{name}} a {{version}}",
+    "updated": "{{name}} actualizado a {{version}}",
+    "updatedWithWarning": "{{name}} actualizado a {{version}}, pero Node-RED no se reinició bien. Revisa los logs del runtime.",
+    "updateFailed": "La actualización falló.",
+    "loadingNotes": "Cargando notas de la versión…",
+    "notesFailed": "No se pudieron cargar las notas de la versión.",
+    "noNotes": "Este paquete no publica notas de versión en GitHub.",
+    "noBody": "Esta versión no tiene descripción.",
+    "readMore": "Leer las notas completas",
+    "fullChangelog": "Changelog completo"
+  }
 }

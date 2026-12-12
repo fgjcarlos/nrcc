@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useT } from '@/i18n';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { resticBackupService } from '@/features/backups/services/resticBackupService';
+import { libraryService } from '@/features/libraries/services';
+import { queryKeys } from '@/shared/lib/queryKeys';
 import { useDashboardActions, useDashboardData } from '../hooks';
 import {
   attentionItems,
@@ -51,9 +53,18 @@ export function DashboardView() {
     refetchInterval: 60_000,
   });
 
+  // Libraries is an admin page, so only admins get the nudge.
+  const { data: libraryUpdates } = useQuery({
+    queryKey: queryKeys.libraries.updates,
+    queryFn: libraryService.getUpdates,
+    enabled: isAdmin,
+    staleTime: 10 * 60_000,
+  });
+  const updateCount = libraryUpdates?.filter((u) => u.updateAvailable).length;
+
   const posture = postureFromConfig(config);
   const status = runtimeKey(runtime?.status ?? (host?.nodeRed.running ? 'running' : undefined));
-  const items = attentionItems({ host, runtime, posture, backups, now });
+  const items = attentionItems({ host, runtime, posture, backups, libraryUpdates: updateCount, now });
   const latest = backups?.latestBackup?.createdAt;
 
   return (
@@ -74,6 +85,7 @@ export function DashboardView() {
           values={{
             age: latest ? formatRelative(latest, i18n.language, now) : undefined,
             error: backups?.scheduler?.lastError,
+            count: updateCount,
           }}
         />
         <BackupPanel backups={backups} days={backupDays(backupList, backups?.recentEvents, now)} restic={restic} now={now} />

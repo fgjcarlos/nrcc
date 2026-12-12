@@ -22,5 +22,5 @@ Requested by the user on 2026-12-12 while testing the fresh build on the VPS.
 ## Tasks
 
 - [x] A1 Backend: `GET /api/libraries/updates`, `GET /api/libraries/{name}/changelog`, `POST /api/libraries/{name}/update` + OpenAPI + tests
-- [ ] A2 Frontend: Libraries page shows "update available", What's new panel, Update button (admin)
-- [ ] A3 Overview: attention item "N packages can be updated" linking to Libraries
+- [x] A2 Frontend: Libraries page shows "update available", What's new panel, Update button (admin)
+- [x] A3 Overview: attention item "N packages can be updated" linking to Libraries

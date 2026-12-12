@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/shared/components/feedback';
 import { Button, Input, Table } from '@/shared/components/ui';
 import { useLibrariesData } from '@/features/libraries/hooks/useLibrariesData';
 import { useLibrariesActions } from '@/features/libraries/hooks/useLibrariesActions';
+import { LibraryUpdatesSection } from './LibraryUpdatesSection';
 import { LocalLibrariesSection } from '@/features/libraries/components/LocalLibrariesSection';
 import { useT } from '@/i18n';
 
@@ -152,6 +153,8 @@ export function LibrariesView() {
 
       {/* One sheet: sections separated by hairline rules, no nested cards. */}
       <div className="divide-y divide-ds-border-subtle">
+        <LibraryUpdatesSection />
+
         <IncludedPackagesSection
           packages={defaultPackages}
           onUninstall={setPendingUninstall}
