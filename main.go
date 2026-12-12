@@ -109,8 +109,8 @@ func runServer() {
 		ui.Error(fmt.Sprintf("Interrupted apply recovery: %v", err))
 	}
 
-	// Roll back a restore that died while publishing its staged tree
-	//, for the same reason: dataDir must never be read as a
+	// Roll back a restore that died while publishing its staged tree,
+	// for the same reason: dataDir must never be read as a
 	// mix of the old and the new set.
 	// A failed rollback leaves a mixed tree, so boot stops here; the journal
 	// stays on disk for the next attempt.

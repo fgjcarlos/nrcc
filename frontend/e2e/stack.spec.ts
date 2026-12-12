@@ -739,7 +739,7 @@ test('dashboard labels container-scoped resource metrics returned by the API', a
   const response = await nrcc.get('/api/system/info', { headers })
   await expect(response).toBeOK()
   const payload = await response.json() as {
-    data?: { resourceScope?: string; memory?: { available?: boolean; total?: number; free?: number; used?: number } }
+    data?: { resourceScope?: string; cpu?: { available?: boolean }; memory?: { available?: boolean; total?: number; free?: number; used?: number } }
   }
   expect(payload.data?.resourceScope).toBe('container')
   const memory = payload.data?.memory
@@ -757,10 +757,10 @@ test('dashboard labels container-scoped resource metrics returned by the API', a
   }
 
   await login(page)
-  const resourceMetrics = page.getByTestId('resource-metrics')
-  await expect(resourceMetrics).toContainText('Container scope')
-  // T8: an unavailable metric is labelled, not dashed.
-  if (!memory?.available) await expect(resourceMetrics).toContainText('Not reported')
+  // The CPU tile names the scope its figures come from.
+  if (payload.data?.cpu?.available) await expect(page.getByTestId('stat-cpu')).toContainText('· container')
+  // An unavailable metric is labelled, not dashed.
+  if (!memory?.available) await expect(page.getByTestId('stat-memory')).toContainText('Not reported')
 })
 
 test('environment action reaches a live Node-RED flow after its restart', async ({ page }) => {
