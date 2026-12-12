@@ -82,5 +82,24 @@
   "includedInstalledAtBoot": "NRCC installed this package at startup.",
   "includedFailed": "NRCC could not install this package: {{error}}",
   "includedOptedOut": "You uninstalled this package. NRCC does not reinstall it; install it from npm search to bring it back.",
-  "uninstallDefaultDescription": "npm removes {{name}} from the Node-RED user directory and Node-RED restarts when NRCC runs it. Flows that use its nodes stop working. NRCC will not reinstall it at startup."
+  "uninstallDefaultDescription": "npm removes {{name}} from the Node-RED user directory and Node-RED restarts when NRCC runs it. Flows that use its nodes stop working. NRCC will not reinstall it at startup.",
+  "updates": {
+    "title_one": "{{count}} update available",
+    "title_other": "{{count}} updates available",
+    "hint": "Newer releases on npm for packages in the Node-RED user directory. Updating restarts Node-RED.",
+    "versions": "{{installed}} → {{latest}}",
+    "whatsNew": "What's new",
+    "update": "Update to {{version}}",
+    "updating": "Updating…",
+    "updatePackage": "Update {{name}} to {{version}}",
+    "updated": "{{name}} updated to {{version}}",
+    "updatedWithWarning": "{{name}} updated to {{version}}, but Node-RED did not restart cleanly. Check the runtime logs.",
+    "updateFailed": "The update failed.",
+    "loadingNotes": "Loading release notes…",
+    "notesFailed": "Could not load the release notes.",
+    "noNotes": "This package publishes no release notes on GitHub.",
+    "noBody": "No description for this release.",
+    "readMore": "Read the full notes",
+    "fullChangelog": "Full changelog"
+  }
 }

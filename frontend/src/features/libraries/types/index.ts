@@ -40,3 +40,40 @@ export interface DefaultPackage {
   lastOutcome?: 'installed' | 'present' | 'opted-out' | 'failed';
   lastError?: string;
 }
+
+/** An installed package compared with the npm registry. */
+export interface LibraryUpdate {
+  name: string;
+  installed: string;
+  /** Empty when the registry lookup failed. */
+  latest: string;
+  updateAvailable: boolean;
+  homepage?: string;
+  repository?: string;
+}
+
+/** One release between the installed and the latest version. */
+export interface ReleaseNote {
+  version: string;
+  title?: string;
+  publishedAt?: string;
+  url: string;
+  /** Plain Markdown text, trimmed. */
+  body?: string;
+  truncated?: boolean;
+}
+
+export interface LibraryChangelog {
+  name: string;
+  installed: string;
+  latest: string;
+  notes: ReleaseNote[];
+  changelogUrl: string;
+}
+
+export interface LibraryUpdateResult {
+  name: string;
+  version: string;
+  /** Set when the package installed but Node-RED did not restart cleanly. */
+  warning?: string;
+}

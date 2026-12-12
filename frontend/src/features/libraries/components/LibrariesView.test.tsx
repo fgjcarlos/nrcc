@@ -9,6 +9,7 @@ import { LibrariesView } from './LibrariesView';
 vi.mock('@/features/libraries/hooks/useLibrariesData');
 vi.mock('@/features/libraries/hooks/useLibrariesActions');
 vi.mock('./LocalLibrariesSection', () => ({ LocalLibrariesSection: () => null }));
+vi.mock('./LibraryUpdatesSection', () => ({ LibraryUpdatesSection: () => null }));
 
 const dashboard: InstalledLibrary = {
   name: '@flowfuse/node-red-dashboard',
