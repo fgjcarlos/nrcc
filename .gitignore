@@ -1,0 +1,67 @@
+bin/
+dist/
+data/
+tmp/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+*.env
+!.env.example
+*.log
+.DS_Store
+*.swp
+*.swo
+
+# Binaries (nrcc-* catches stray local builds: nrcc-final, nrcc-test, nrcc-linux-*, ...)
+nrcc
+nrcc.exe
+nrcc-*
+# Allow the docs-site brand assets (NRCC mark + favicon + a11y test) that
+# legitimately use the `nrcc-` prefix as a semantic name. Anything that
+# remains caught above is a stray build artifact.
+!docs/assets/nrcc-mark.svg
+!docs/assets/nrcc-mark.test.mjs
+
+# npm lockfiles are banned — pnpm-only policy (pnpm-lock.yaml is the source of truth)
+package-lock.json
+
+# AI agent / IDE tool configs (local environment only)
+.claude/
+.cline/
+.codebuddy/
+.continue/
+.junie/
+.kiro/
+
+# Local agent tooling state is never tracked.
+.agents/
+.atl/
+.pi/
+.impeccable/
+.sdd/
+skills-lock.json
+
+# pnpm content-addressable store created on the host by `pnpm install`
+# (root-owned when produced inside the docker dev container — do not track).
+.pnpm-store/
+frontend/.pnpm-store/
+
+# Pi subagent runtime scratch (per-session, never tracked).
+.pi-subagents/
+
+# Host-private compose overrides and one-off backup snapshots must
+# never leak into a PR — use explicit `git add <path>` only.
+docker-compose.override.yml
+docker-compose.*.yml
+*.bak-*
+*.bak
+
+# Playwright output directories (HTML report is CI-only; test-results is
+# written locally on any failure — keep these out of git status).
+frontend/playwright-report/
+frontend/playwright-report-stack/
+frontend/test-results/
+frontend/blob-report/
+
+# Python bytecode (scripts/release tests)
+__pycache__/

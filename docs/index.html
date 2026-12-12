@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>NRCC — Node-RED Control Center</title>
+    <meta
+      name="description"
+      content="Configure, watch and back up one Node-RED 5 instance from a single binary: safe settings.js changes with automatic rollback, live health, scheduled backups and MFA."
+    />
+    <link rel="canonical" href="https://fgjcarlos.github.io/nrcc/" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="assets/pages.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="NRCC — Node-RED Control Center" />
+    <meta
+      property="og:description"
+      content="Configure, watch and back up one Node-RED 5 instance from a single binary."
+    />
+    <meta property="og:url" content="https://fgjcarlos.github.io/nrcc/" />
+    <meta property="og:image" content="https://fgjcarlos.github.io/nrcc/assets/screenshots/overview-dark.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header class="bar">
+      <a class="brand" href="./" aria-label="NRCC home">
+        <img src="assets/nrcc-mark.svg" alt="" width="28" height="28" />
+        <span>NRCC</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#docs">Docs</a>
+        <a href="https://github.com/fgjcarlos/nrcc">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <h1>Run Node-RED without editing <code>settings.js</code> by hand.</h1>
+        <p class="lede">
+          NRCC sits next to one Node-RED 5 instance. It shows how the instance is doing,
+          changes its settings safely, keeps backups you can restore, and controls who gets in.
+          One binary, one web UI, nothing else to run.
+        </p>
+        <div class="actions">
+          <a class="btn btn-solid" href="#install">Install</a>
+          <a class="btn btn-ghost" href="https://github.com/fgjcarlos/nrcc">Source on GitHub</a>
+        </div>
+      </section>
+
+      <figure class="shot">
+        <picture>
+          <source srcset="assets/screenshots/overview-dark.webp" media="(prefers-color-scheme: dark)" />
+          <img
+            src="assets/screenshots/overview-light.webp"
+            width="1440"
+            height="1000"
+            alt="The NRCC overview: CPU, memory, disk and restart tiles with sparklines, a list of items that need attention, backup history, security checks and recent activity."
+          />
+        </picture>
+      </figure>
+
+      <section id="features" aria-labelledby="features-title">
+        <h2 id="features-title">What it does</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>Overview</h3>
+            <p>
+              CPU, memory, disk and restarts with a one-hour trend. A short list of what needs
+              attention, each with a button to the page that fixes it.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Configuration</h3>
+            <p>
+              Typed Node-RED settings with a redacted diff before every change. NRCC takes a
+              backup, applies, and rolls back on its own if Node-RED does not come back.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Backups</h3>
+            <p>
+              Scheduled local snapshots of flows, credentials, settings and nodes, restored as
+              one unit. Optional encrypted off-host copies with Restic.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Node-RED</h3>
+            <p>
+              Host and runtime status, live logs, restarts, palette packages, local JavaScript
+              libraries and Node-RED updates.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Access</h3>
+            <p>
+              NRCC users with admin and viewer roles and optional TOTP MFA. Node-RED
+              <code>adminAuth</code>, HTTP node and static file authentication.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Small machines</h3>
+            <p>
+              Runs on <code>amd64</code> and <code>arm64</code>. <code>EDGE_MODE=true</code>
+              shrinks in-memory buffers for Raspberry Pi and NAS boxes.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Install</h2>
+        <p>Docker Compose, one stack per Node-RED:</p>
+        <pre><code>git clone https://github.com/fgjcarlos/nrcc.git &amp;&amp; cd nrcc
+cp .env.example .env
+echo "JWT_SECRET=$(openssl rand -base64 48)"          &gt;&gt; .env
+echo "NRCC_ENCRYPTION_KEY=$(openssl rand -base64 48)" &gt;&gt; .env
+docker compose up -d</code></pre>
+        <p>
+          Open <code>http://localhost:3001</code> and create the administrator with the one-time
+          setup token:
+        </p>
+        <pre><code>docker compose exec -u node-red nrcc cat /data/.nrcc-setup-token</code></pre>
+        <p class="note">
+          Ports bind to <code>127.0.0.1</code>. For remote access, put a reverse proxy with HTTPS
+          or a VPN in front.
+        </p>
+      </section>
+
+      <section id="limits" aria-labelledby="limits-title">
+        <h2 id="limits-title">What it does not do</h2>
+        <ul class="plain">
+          <li><strong>Edit flows.</strong> Use the Node-RED editor for that.</li>
+          <li>
+            <strong>Manage several Node-RED instances.</strong> Each NRCC supervises exactly one;
+            run a second stack for a second instance.
+          </li>
+          <li>
+            <strong>Touch the Docker socket.</strong> NRCC never controls sibling containers.
+          </li>
+          <li>
+            <strong>Edit Node-RED 4 or unknown future majors.</strong> They are shown read-only
+            with migration guidance.
+          </li>
+        </ul>
+      </section>
+
+      <section id="docs" aria-labelledby="docs-title">
+        <h2 id="docs-title">Documentation</h2>
+        <ul class="links">
+          <li><a href="https://github.com/fgjcarlos/nrcc#readme">README</a> — install, configuration and data layout</li>
+          <li><a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/configuration/env-contract.md">Environment variables</a></li>
+          <li><a href="https://github.com/fgjcarlos/nrcc/blob/main/docs/openapi.yaml">HTTP API (OpenAPI)</a></li>
+          <li><a href="https://github.com/fgjcarlos/nrcc/tree/main/docs/adr">Architecture decisions</a></li>
+          <li><a href="https://github.com/fgjcarlos/nrcc/blob/main/SECURITY.md">Security policy</a></li>
+          <li><a href="https://github.com/fgjcarlos/nrcc/blob/main/CHANGELOG.md">Changelog</a></li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="bar foot">
+      <span>Apache 2.0</span>
+      <nav aria-label="Project">
+        <a href="https://github.com/fgjcarlos/nrcc/releases">Releases</a>
+        <a href="https://github.com/fgjcarlos/nrcc/issues">Issues</a>
+        <a href="https://github.com/fgjcarlos/nrcc/blob/main/CONTRIBUTING.md">Contributing</a>
+      </nav>
+    </footer>
+  </body>
+</html>

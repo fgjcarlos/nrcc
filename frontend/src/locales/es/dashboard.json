@@ -1,0 +1,173 @@
+{
+  "restart": {
+    "title": "¿Reiniciar Node-RED?",
+    "description": "Node-RED se detendrá y volverá a arrancar. Los flujos activos se interrumpirán brevemente.",
+    "confirm": "Sí, reiniciar",
+    "cancel": "Cancelar"
+  },
+  "restart.title": "¿Reiniciar Node-RED?",
+  "restart.description": "Node-RED se detendrá y volverá a arrancar. Los flujos activos se interrumpirán brevemente.",
+  "restart.confirm": "Sí, reiniciar",
+  "actions": {
+    "unknownError": "Error desconocido",
+    "restartSuccessTitle": "Node-RED reiniciado",
+    "restartSuccessMessage": "El proceso ha arrancado correctamente.",
+    "restartErrorTitle": "No se pudo reiniciar Node-RED",
+    "startSuccessTitle": "Node-RED iniciado",
+    "startSuccessMessage": "El proceso ha arrancado correctamente.",
+    "startErrorTitle": "No se pudo iniciar Node-RED",
+    "stopSuccessTitle": "Node-RED detenido",
+    "stopSuccessMessage": "El proceso se ha detenido correctamente.",
+    "stopErrorTitle": "No se pudo detener Node-RED"
+  },
+  "overview": "Resumen",
+  "board": {
+    "header": {
+      "actionsLabel": "Acciones de Node-RED",
+      "statusAria": "Estado de Node-RED: {{state}}",
+      "version": "Node-RED {{version}}",
+      "uptime": "activo {{uptime}}",
+      "restart": "Reiniciar",
+      "restarting": "Reiniciando…",
+      "openEditor": "Abrir editor",
+      "statuses": {
+        "running": "En marcha",
+        "stopped": "Detenido",
+        "error": "Error",
+        "detected": "Detectado",
+        "unknown": "Sin datos"
+      }
+    },
+    "stats": {
+      "label": "Uso de recursos",
+      "cpu": "CPU",
+      "memory": "Memoria",
+      "disk": "Disco",
+      "restarts": "Reinicios",
+      "cores_one": "{{count}} núcleo",
+      "cores_other": "{{count}} núcleos",
+      "ofTotal": "{{used}} de {{total}}",
+      "restartsDetail_one": "Últimas 24 h · {{count}} en total",
+      "restartsDetail_other": "Últimas 24 h · {{count}} en total",
+      "scopeContainer": "contenedor",
+      "scopeHost": "host",
+      "unavailable": "Sin datos",
+      "warn": "Alto",
+      "alarm": "Crítico"
+    },
+    "panel": {
+      "viewAll": "Ver todo"
+    },
+    "attention": {
+      "title": "Necesita atención",
+      "empty": "Nada requiere tu atención ahora.",
+      "severity": {
+        "alarm": "Crítico",
+        "warn": "Aviso"
+      },
+      "items": {
+        "hostNotReady": {
+          "title": "El host no puede ejecutar Node-RED",
+          "body": "Revisa Node.js, la instalación de Node-RED y que settings.js se pueda escribir.",
+          "action": "Abrir host"
+        },
+        "runtimeDown": {
+          "title": "Node-RED no está en marcha",
+          "body": "Los flujos no se ejecutan. Revisa los logs y vuelve a arrancarlo.",
+          "action": "Abrir host"
+        },
+        "adminAuth": {
+          "title": "El editor no tiene contraseña",
+          "body": "Cualquiera que llegue al editor puede cambiar y desplegar flujos.",
+          "action": "Proteger el editor"
+        },
+        "noBackup": {
+          "title": "Aún no hay ningún respaldo",
+          "body": "Si el disco falla ahora, se pierden los flujos y las credenciales.",
+          "action": "Crear un respaldo"
+        },
+        "staleBackup": {
+          "title": "El último respaldo fue {{age}}",
+          "body": "Los cambios posteriores se perderían al restaurar.",
+          "action": "Abrir respaldos"
+        },
+        "schedulerOff": {
+          "title": "Los respaldos automáticos están desactivados",
+          "body": "Solo habrá respaldos cuando alguien se acuerde de hacerlos.",
+          "action": "Programar respaldos"
+        },
+        "lastRunFailed": {
+          "title": "Falló el último respaldo automático",
+          "body": "{{error}}",
+          "action": "Abrir respaldos"
+        },
+        "https": {
+          "title": "HTTPS no es obligatorio",
+          "body": "Las contraseñas y los flujos pueden viajar sin cifrar por la red.",
+          "action": "Revisar"
+        }
+      }
+    },
+    "backups": {
+      "title": "Respaldos",
+      "strip": "Últimos 14 días",
+      "dayAria": "{{day}}: {{state}}",
+      "days": {
+        "ok": "con respaldo",
+        "failed": "ejecución fallida",
+        "none": "sin respaldo"
+      },
+      "restoreTo": "Puedes restaurar al estado de {{age}}.",
+      "restoreNone": "Aún no hay nada que restaurar.",
+      "notReported": "No hay datos de respaldos.",
+      "latest": "Último restaurable",
+      "next": "Próxima ejecución",
+      "notScheduled": "Sin programar",
+      "offHost": "Copia fuera del host",
+      "offHostOff": "Desactivada",
+      "snapshots_one": "{{count}} snapshot",
+      "snapshots_other": "{{count}} snapshots",
+      "space": "Espacio",
+      "count_one": "{{count}} respaldo",
+      "count_other": "{{count}} respaldos"
+    },
+    "security": {
+      "title": "Seguridad",
+      "checks": {
+        "adminAuth": "Contraseña del editor",
+        "httpNodeAuth": "Autenticación de nodos HTTP",
+        "httpStaticAuth": "Autenticación de estáticos",
+        "requireHttps": "HTTPS obligatorio"
+      },
+      "on": "Activa",
+      "off": "Desactivada",
+      "notReported": "Sin datos",
+      "overall": {
+        "lockedDown": "Protegido",
+        "partial": "Parcial",
+        "exposed": "Expuesto"
+      }
+    },
+    "activity": {
+      "title": "Actividad reciente",
+      "empty": "Aún no hay actividad registrada.",
+      "status": {
+        "success": "Correcto",
+        "error": "Fallido",
+        "info": "Info"
+      },
+      "types": {
+        "manual-create": "Respaldo manual",
+        "auto-create": "Respaldo automático",
+        "pre-restore-create": "Respaldo de seguridad antes de restaurar",
+        "restore": "Restauración",
+        "delete": "Respaldo eliminado",
+        "prune": "Respaldos antiguos depurados",
+        "scheduler-config": "Programación cambiada",
+        "scheduler-run": "Ejecución programada",
+        "scheduler-error": "Falló la ejecución programada",
+        "restart": "Node-RED reiniciado"
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+# nrcc — single compose, single Dockerfile.
+#
+# One service, one nrcc + one Node-RED process. To run more stacks on
+# the same host, copy this file and remap ports + volume name.
+#
+#   docker compose up -d            # run the released image
+#   docker compose up -d --build    # build from this checkout (contributors)
+#   open http://localhost:3001 (nrcc UI) and http://localhost:1880 (Node-RED)
+#
+# NRCC_IMAGE_TAG selects the released image (no `v` prefix, e.g. 1.2.3) and
+# defaults to `latest`, the newest stable release. Release candidates never
+# publish `latest`: set NRCC_IMAGE_TAG to the exact version to run one.
+# Upgrade with `docker compose pull && docker compose up -d`.
+#
+# Set JWT_SECRET via .env or host env; if absent nrcc generates one in /data.
+#
+# Host .env values only reach the container through the environment block
+# below. Every documented operational setting is forwarded as
+# "${NAME:-}": an unset host value arrives empty and the binary keeps its
+# default. In-container ports and paths are pinned; settings the one-container
+# stack intentionally does not take from the host (NRCC_MANAGE_NODE_RED,
+# NRCC_BACKUP_*, NRCC_RESTIC_*, NPM_BIN, NRCC_IMAGE, NODE_RED_PORT) are listed
+# with their reason in docs/configuration/env-contract.md. Changing any value
+# needs `docker compose up -d` to recreate the container.
+#
+# Ports are bound to 127.0.0.1 (loopback) by default. To expose to the
+# LAN, change the host binding to "0.0.0.0" or remove the prefix.
+#
+# For remote access without exposing the ports to the LAN, put a VPN or a
+# reverse proxy in front of the loopback-bound ports (for example
+# `tailscale serve` on the host).
+services:
+  nrcc:
+    image: ghcr.io/fgjcarlos/nrcc:${NRCC_IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Leave headroom for the HTTP drain and the managed Node-RED stop.
+    stop_grace_period: 15s
+    ports:
+      - "127.0.0.1:${NRCC_HOST_PORT:-3001}:3001"   # nrcc web UI + API
+      - "127.0.0.1:${NODE_RED_HOST_PORT:-1880}:1880"   # Node-RED editor
+    environment:
+      # Pinned by the one-container image layout.
+      PORT: "3001"
+      DATA_DIR: "/data"
+      NODE_RED_CMD: "node-red"
+      NODE_RED_USER_DIR: "/data"
+      NODE_RED_SETTINGS: "/data/settings.js"
+      JWT_SECRET: "${JWT_SECRET:-}"
+      # Operational settings forwarded from the host .env.
+      NRCC_CORS_ORIGINS: "${NRCC_CORS_ORIGINS:-}"
+      NRCC_CORS_UNSAFE_WILDCARD: "${NRCC_CORS_UNSAFE_WILDCARD:-}"
+      NRCC_TRUSTED_PROXIES: "${NRCC_TRUSTED_PROXIES:-}"
+      NRCC_TLS: "${NRCC_TLS:-}"
+      EDGE_MODE: "${EDGE_MODE:-}"
+      NRCC_METRICS_PUBLIC: "${NRCC_METRICS_PUBLIC:-}"
+      # First-run admin: opt-in setup window and unattended bootstrap.
+      NRCC_SETUP_WINDOW: "${NRCC_SETUP_WINDOW:-}"
+      NRCC_ADMIN_USERNAME: "${NRCC_ADMIN_USERNAME:-}"
+      NRCC_ADMIN_PASSWORD: "${NRCC_ADMIN_PASSWORD:-}"
+      NRCC_BULK_MAX_ENTRIES: "${NRCC_BULK_MAX_ENTRIES:-}"
+      NRCC_BULK_MAX_ENTRY_BYTES: "${NRCC_BULK_MAX_ENTRY_BYTES:-}"
+      NRCC_APPLY_READINESS_TIMEOUT: "${NRCC_APPLY_READINESS_TIMEOUT:-}"
+      # The encryption key is required — without it, "encrypted"
+      # env vars are silently written to config.json in plaintext while
+      # still being labelled Encrypted: true. The :? form aborts compose
+      # startup with a readable error if the variable is unset instead
+      # of letting the stack boot in a degraded state. Generate one with
+      # `openssl rand -hex 32` and put it in .env before `docker compose up`.
+      NRCC_ENCRYPTION_KEY: "${NRCC_ENCRYPTION_KEY:?NRCC_ENCRYPTION_KEY must be set}"
+    volumes:
+      - nrcc_data:/data
+      - nrcc_backups:/data/backups
+      - nrcc_node_modules:/data/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # Hardening — single-user container, no new privileges, capped resources.
+    # read_only is intentionally omitted: the entrypoint chmods /data and the
+    # persisted jwt_secret file needs a writable rootfs.
+    init: true
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    # The entrypoint needs CAP_CHOWN only while it repairs root-owned named
+    # volumes under /data. BusyBox `su -- node-red` then needs CAP_SETGID
+    # (for setgroups() to attach node-red's supplementary groups) and
+    # CAP_SETUID (for setuid() to actually drop to uid 1000). With
+    # cap_drop: ALL alone, the entrypoint exits 1 on first boot with
+    # `su: can't set groups: Operation not permitted` (or `su: setuid:`
+    # once CAP_SETGID is added) and Docker restarts the container in a
+    # loop. `su` clears all permitted/effective/inheritable/ambient caps when
+    # it hands off to uid 1000; acceptance verifies the long-running nrcc
+    # process retains none. Do not add capabilities to the nrcc executable.
+    cap_add:
+      - CAP_CHOWN
+      - CAP_SETGID
+      - CAP_SETUID
+    # Do not set RLIMIT_NPROC here. Linux accounts it by real host UID,
+    # not by Compose project/container. The node-red user is UID 1000, so
+    # a busy host can exhaust a seemingly generous limit before BusyBox su
+    # execs /bin/sh, causing EAGAIN: "Resource temporarily unavailable".
+    # pids_limit is the container-scoped process limit.
+    pids_limit: 512
+    mem_limit: 512m
+    cpus: "1.0"
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+
+volumes:
+  nrcc_data:
+  nrcc_backups:
+  nrcc_node_modules:

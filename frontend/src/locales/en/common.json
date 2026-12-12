@@ -1,0 +1,143 @@
+{
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "typeToConfirmDelete": "Type \"{{identifier}}\" to confirm",
+  "confirmAction": "Confirm Action",
+  "processing": "Processing...",
+  "loading": "Loading...",
+  "errorOccurred": "An error occurred",
+  "tryAgain": "Try again",
+  "tryAgainLater": "Please try again later",
+  "noItemsYet": "No items yet",
+  "layout": {
+    "skipToContent": "Skip to main content",
+    "mainNavigation": "Main navigation",
+    "openNavigation": "Open main navigation",
+    "closeNavigation": "Close main navigation",
+    "collapseNavigation": "Collapse navigation",
+    "expandNavigation": "Expand navigation",
+    "sectionNavigation": "Section navigation"
+  },
+  "delete": "Delete",
+  "add": "Add",
+  "saving": "Saving...",
+  "saved": "Saved",
+  "typeToConfirm": "Type \"{{word}}\" to confirm",
+  "previousPage": "Previous",
+  "nextPage": "Next",
+  "pageOf": "Page {{current}} of {{total}}",
+  "saveChanges": "Save changes",
+  "save": "Save",
+  "edit": "Edit",
+  "close": "Close",
+  "closeDialog": "Close dialog",
+  "open": "Open",
+  "back": "Back",
+  "yes": "Yes",
+  "no": "No",
+  "search": "Search",
+  "filter": "Filter",
+  "all": "All",
+  "none": "None",
+  "refresh": "Refresh",
+  "retry": "Retry",
+  "languageSelector": "Language selector",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeSystem": "System",
+  "loadingWithLabel": "Loading {{label}}",
+  "unableToLoad": "Unable to load {{label}}",
+  "routeLoadFailed": "This route failed to load. You can retry without leaving the current page.",
+  "preparingSection": "Preparing this section...",
+  "somethingWentWrong": "Something went wrong",
+  "reloadPage": "Reload Page",
+  "defaultErrorFallback": "An error occurred. Please reload the page.",
+  "productShortName": "Command Center",
+  "productFullName": "Node-RED Control Center",
+  "signedInAs": "Signed in as",
+  "openUserMenu": "Open user menu",
+  "profile": "Profile",
+  "currentPasswordLabel": "Current password",
+  "currentPasswordRequired": "Enter your current password.",
+  "signingOut": "Signing out…",
+  "signOut": "Sign out",
+  "commandPalette": "Command palette",
+  "commandPaletteShortcut": "⌘/Ctrl K",
+  "searchCommands": "Search commands",
+  "noMatchingCommands": "No matching commands",
+  "appChrome": {
+    "nodeRedVersionLabel": "Node-RED",
+    "nodeRedVersionUnknown": "unknown",
+    "nodeRedVersionAria": "Detected Node-RED version {{version}}",
+    "compatModeEditable": "Editable",
+    "compatModeReadOnly": "Read-only",
+    "compatModeUnknown": "Mode pending",
+    "compatModeAria": "Configuration mode: {{state}}",
+    "compatModeAriaWithReason": "Configuration mode: {{state}}. {{reason}}",
+    "edgeModeEnabled": "Edge mode: on",
+    "edgeModeDisabled": "Edge mode: off",
+    "edgeModeAria": "Edge deployment mode {{state}}",
+    "runtimeChecking": "Checking runtime…",
+    "runtimeUnknown": "Status unknown",
+    "runtimeDetails": "Runtime details"
+  },
+  "themeToggleLabel": "Theme: {{theme}}",
+  "locale": {
+    "active": "Active: {{code}}",
+    "switchTo": "Switch to {{code}}"
+  },
+  "palette": {
+    "searchPlaceholder": "Search routes and actions…",
+    "goTo": "Go to {{page}}",
+    "kind": {
+      "navigation": "navigation",
+      "service": "service",
+      "external": "external"
+    },
+    "executed": "Command executed",
+    "failed": "Command failed",
+    "failedFallback": "Unable to complete the command.",
+    "describe": {
+      "overview": "Open runtime health, host metrics, and quick actions.",
+      "configuration": "Open Node-RED configuration settings.",
+      "updates": "Check and apply authorized NRCC updates.",
+      "libraries": "Manage authorized Node-RED libraries.",
+      "bootstrap": "Open host prerequisites and setup status.",
+      "environment": "Manage runtime environment values.",
+      "backups": "Open backup history, restore options, and schedule settings.",
+      "profile": "Open your account profile.",
+      "users": "Manage NRCC users and roles.",
+      "security": "Review editor, HTTP node and HTTPS protection.",
+      "logs": "Follow the live Node-RED log."
+    },
+    "restart": {
+      "title": "Restart Node-RED",
+      "description": "Restart the Node-RED runtime service.",
+      "confirm": "Restart Node-RED now? Active flows may be briefly interrupted."
+    },
+    "start": {
+      "title": "Start Node-RED",
+      "description": "Start the Node-RED runtime service.",
+      "confirm": "Start Node-RED now?"
+    },
+    "stop": {
+      "title": "Stop Node-RED",
+      "description": "Stop the Node-RED runtime service.",
+      "confirm": "Stop Node-RED now? Automation flows will stop running."
+    },
+    "backupNow": {
+      "title": "Backup Now",
+      "description": "Create a manual backup immediately.",
+      "confirm": "Create a manual backup now?"
+    },
+    "openEditor": {
+      "title": "Open Node-RED Editor",
+      "description": "Open the local Node-RED editor in a new tab."
+    }
+  },
+  "nav": {
+    "settings": "Node-RED settings",
+    "nodeRed": "Node-RED",
+    "admin": "Admin"
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "restart": {
+    "title": "Restart Node-RED?",
+    "description": "Node-RED will stop and start again. Active flows will be briefly interrupted.",
+    "confirm": "Yes, restart",
+    "cancel": "Cancel"
+  },
+  "restart.title": "Restart Node-RED?",
+  "restart.description": "Node-RED will stop and start again. Active flows will be briefly interrupted.",
+  "restart.confirm": "Yes, restart",
+  "actions": {
+    "unknownError": "Unknown error",
+    "restartSuccessTitle": "Node-RED restarted",
+    "restartSuccessMessage": "The process started successfully.",
+    "restartErrorTitle": "Could not restart Node-RED",
+    "startSuccessTitle": "Node-RED started",
+    "startSuccessMessage": "The process started successfully.",
+    "startErrorTitle": "Could not start Node-RED",
+    "stopSuccessTitle": "Node-RED stopped",
+    "stopSuccessMessage": "The process stopped successfully.",
+    "stopErrorTitle": "Could not stop Node-RED"
+  },
+  "overview": "Overview",
+  "board": {
+    "header": {
+      "actionsLabel": "Node-RED actions",
+      "statusAria": "Node-RED status: {{state}}",
+      "version": "Node-RED {{version}}",
+      "uptime": "up {{uptime}}",
+      "restart": "Restart",
+      "restarting": "Restarting…",
+      "openEditor": "Open editor",
+      "statuses": {
+        "running": "Running",
+        "stopped": "Stopped",
+        "error": "Error",
+        "detected": "Detected",
+        "unknown": "Not reported"
+      }
+    },
+    "stats": {
+      "label": "Resource usage",
+      "cpu": "CPU",
+      "memory": "Memory",
+      "disk": "Disk",
+      "restarts": "Restarts",
+      "cores_one": "{{count}} core",
+      "cores_other": "{{count}} cores",
+      "ofTotal": "{{used}} of {{total}}",
+      "restartsDetail_one": "Last 24 h · {{count}} in total",
+      "restartsDetail_other": "Last 24 h · {{count}} in total",
+      "scopeContainer": "container",
+      "scopeHost": "host",
+      "unavailable": "Not reported",
+      "warn": "High",
+      "alarm": "Critical"
+    },
+    "panel": {
+      "viewAll": "View all"
+    },
+    "attention": {
+      "title": "Needs attention",
+      "empty": "Nothing needs you right now.",
+      "severity": {
+        "alarm": "Critical",
+        "warn": "Warning"
+      },
+      "items": {
+        "hostNotReady": {
+          "title": "The host cannot run Node-RED",
+          "body": "Check Node.js, the Node-RED install and that settings.js is writable.",
+          "action": "Open host"
+        },
+        "runtimeDown": {
+          "title": "Node-RED is not running",
+          "body": "Flows are not executing. Check the logs, then start it again.",
+          "action": "Open host"
+        },
+        "adminAuth": {
+          "title": "The editor has no password",
+          "body": "Anyone who reaches the editor can change and deploy flows.",
+          "action": "Protect the editor"
+        },
+        "noBackup": {
+          "title": "There is no backup yet",
+          "body": "If the disk fails now, flows and credentials are lost.",
+          "action": "Create a backup"
+        },
+        "staleBackup": {
+          "title": "The last backup was {{age}}",
+          "body": "Changes made since then would be lost on restore.",
+          "action": "Open backups"
+        },
+        "schedulerOff": {
+          "title": "Automatic backups are off",
+          "body": "Backups only happen when someone remembers to make one.",
+          "action": "Schedule backups"
+        },
+        "lastRunFailed": {
+          "title": "The last automatic backup failed",
+          "body": "{{error}}",
+          "action": "Open backups"
+        },
+        "https": {
+          "title": "HTTPS is not enforced",
+          "body": "Passwords and flows can travel in clear text on the network.",
+          "action": "Review"
+        }
+      }
+    },
+    "backups": {
+      "title": "Backups",
+      "strip": "Last 14 days",
+      "dayAria": "{{day}}: {{state}}",
+      "days": {
+        "ok": "backed up",
+        "failed": "failed run",
+        "none": "no backup"
+      },
+      "restoreTo": "You can restore to the state from {{age}}.",
+      "restoreNone": "Nothing to restore yet.",
+      "notReported": "Backups are not reported.",
+      "latest": "Latest restorable",
+      "next": "Next run",
+      "notScheduled": "Not scheduled",
+      "offHost": "Off-host copy",
+      "offHostOff": "Off",
+      "snapshots_one": "{{count}} snapshot",
+      "snapshots_other": "{{count}} snapshots",
+      "space": "Space",
+      "count_one": "{{count}} backup",
+      "count_other": "{{count}} backups"
+    },
+    "security": {
+      "title": "Security",
+      "checks": {
+        "adminAuth": "Editor password",
+        "httpNodeAuth": "HTTP node auth",
+        "httpStaticAuth": "Static files auth",
+        "requireHttps": "HTTPS required"
+      },
+      "on": "On",
+      "off": "Off",
+      "notReported": "Not reported",
+      "overall": {
+        "lockedDown": "Locked down",
+        "partial": "Partial",
+        "exposed": "Exposed"
+      }
+    },
+    "activity": {
+      "title": "Recent activity",
+      "empty": "Nothing recorded yet.",
+      "status": {
+        "success": "OK",
+        "error": "Failed",
+        "info": "Info"
+      },
+      "types": {
+        "manual-create": "Manual backup",
+        "auto-create": "Automatic backup",
+        "pre-restore-create": "Safety backup before restore",
+        "restore": "Restore",
+        "delete": "Backup deleted",
+        "prune": "Old backups pruned",
+        "scheduler-config": "Schedule changed",
+        "scheduler-run": "Scheduled run",
+        "scheduler-error": "Scheduled run failed",
+        "restart": "Node-RED restarted"
+      }
+    }
+  }
+}

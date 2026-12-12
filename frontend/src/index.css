@@ -1,0 +1,1181 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+@source inline("action-btn-danger");
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* Semantic text utilities (#965). `text-X` reads --text-color-X before
+   --color-X, so text gets the readable --ds-on-tint-X token while bg-,
+   border- and daisyUI solid fills keep --color-X (white button labels). */
+@theme inline {
+  --text-color-primary: var(--ds-on-tint-primary);
+  --text-color-error: var(--ds-on-tint-error);
+  --text-color-success: var(--ds-on-tint-success);
+  --text-color-warning: var(--ds-on-tint-warning);
+  --text-color-info: var(--ds-on-tint-info);
+  --text-color-accent: var(--ds-on-tint-accent);
+}
+
+/* Motion grammar (DESIGN.md Motion): one exponential ease-out curve, a
+   150ms state change and a 180ms overlay entrance. Every Tailwind
+   transition-* utility and the ease-out utility resolve to it. */
+:root {
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-state: 150ms;
+  --motion-overlay: 180ms;
+}
+
+@theme inline {
+  --default-transition-duration: var(--motion-state);
+  --default-transition-timing-function: var(--motion-ease);
+  --ease-out: var(--motion-ease);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BASE LAYER
+   Visual world: the Tessera look. Graphite (dark) or cool white (light)
+   grounds, quiet hairlines, rounded tiles, one teal accent for action
+   and selection; green, amber and red speak only for state.
+   ═══════════════════════════════════════════════════════════════ */
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  /* Keyboard focus fallback (WCAG 2.4.7). Zero specificity and
+     the base layer let any component focus style (rings, outlines in the
+     utilities/components layers) take precedence; controls without one
+     get a solid accent outline instead of the browser default. */
+  :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--ds-accent-primary);
+    outline-offset: 2px;
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     daisyUI v5 custom theme variables
+     daisyUI v5 only resolves --color-* vars for built-in themes.
+     Custom themes must declare them explicitly here.
+     ══════════════════════════════════════════════════════════════ */
+
+  /* ── Dark Mode (corporateDark): drawing negative ─────────── */
+  [data-theme="corporateDark"] {
+    color-scheme: dark;
+
+    --color-base-100:          #0a0c0f;
+    --color-base-200:          #121519;
+    --color-base-300:          #191d22;
+    --color-base-content:      #e7e9ec;
+
+    --color-primary:           #2dd4bf;
+    --color-primary-content:   #042f2b;
+
+    --color-secondary:         #191d22;
+    --color-secondary-content: #c2c7ce;
+
+    --color-accent:            #2dd4bf;
+    --color-accent-content:    #042f2b;
+
+    --color-neutral:           #07090b;
+    --color-neutral-content:   #e7e9ec;
+
+    --color-info:              #38bdf8;
+    --color-info-content:      #04202e;
+    --color-success:           #34d399;
+    --color-success-content:   #022c1e;
+    --color-warning:           #fbbf24;
+    --color-warning-content:   #2b1d02;
+    --color-error:             #f87171;
+    --color-error-content:     #2c0707;
+
+    /* Grounds: page, sunken, surface, raised (elevated and overlay) */
+    --ds-bg-void:              #0a0c0f;
+    --ds-bg-base:              #07090b;
+    --ds-bg-surface:           #121519;
+    --ds-bg-elevated:          #191d22;
+    --ds-bg-overlay:           #191d22;
+    /* Hairline dividers (decorative) and control borders (≥3:1, 1.4.11) */
+    --ds-border-subtle:        #23272d;
+    --ds-border-default:       #2a2f36;
+    --ds-border-strong:        #5f6670;
+    --ds-text-primary:         #e7e9ec;
+    --ds-text-secondary:       #c2c7ce;
+    --ds-text-muted:           #8a929d;
+
+    /* Semantic text: labels on translucent semantic tints and text-X
+       on plain surfaces (#965); the solid fills keep --color-X */
+    --ds-on-tint-primary:      #5eead4;
+    --ds-on-tint-success:      #34d399;
+    --ds-on-tint-info:         #7dd3fc;
+    --ds-on-tint-warning:      #fbbf24;
+    --ds-on-tint-error:        #fca5a5;
+    --ds-on-tint-accent:       #5eead4;
+
+    /* Button Hover State Tokens */
+    --ds-brand-hover:          #5eead4;
+
+    /* Tailwind ds-* utility palette (tailwind.config.js) */
+    --ds-brand-primary:        #2dd4bf;
+    --ds-brand-dim:            #0f3a36;
+    --ds-accent-primary:       #2dd4bf;
+    --ds-accent-hover:         #5eead4;
+    --ds-accent-dim:           #0f3a36;
+    --ds-text-tertiary:        #8a929d;
+    --ds-success:              #34d399;
+    --ds-warning:              #fbbf24;
+    --ds-danger:               #f87171;
+    --ds-info:                 #38bdf8;
+
+    /* Conductor fills and the ink navigation rail */
+    --ds-verified-fill:        #34d399;
+    --ds-rail-bg:              #07090b;
+    --ds-rail-text:            #e7e9ec;
+    --ds-rail-text-muted:      #a3aab4; /* 8.2:1 on the rail */
+    --ds-rail-accent:          #2dd4bf; /* 8.0:1 on the rail, 6.1:1 on selected */
+    --ds-rail-selected:        #14272a;
+    --ds-rail-hover:           #12161a;
+    --ds-rail-hairline:        #1b1f24;
+    /* Elevation: hairline border plus at most this shadow */
+    --ds-shadow-raised:        0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+    /* Modal scrim: the dark ink rail at 72%, never a new hue */
+    --ds-scrim:                color-mix(in srgb, var(--ds-rail-bg) 72%, transparent);
+
+    --radius-selector: 6px;
+    --radius-field:    8px;
+    --radius-box:      14px;
+    --size-selector:   .25rem;
+    --size-field:      .25rem;
+    --border:          1px;
+    --depth:           1;
+    --noise:           0;
+  }
+
+  /* ── Light Mode (corporateLight): drawing white ──────────── */
+  [data-theme="corporateLight"] {
+    color-scheme: light;
+
+    --color-base-100:          #f4f5f7;
+    --color-base-200:          #eceef2;
+    --color-base-300:          #eceef2;
+    --color-base-content:      #0f1729;
+
+    --color-primary:           #0f766e;
+    --color-primary-content:   #ffffff;
+
+    --color-secondary:         #eceef2;
+    --color-secondary-content: #344054;
+
+    --color-accent:            #0f766e;
+    --color-accent-content:    #ffffff;
+
+    --color-neutral:           #0f1729;
+    --color-neutral-content:   #e7e9ec;
+
+    --color-info:              #0369a1;
+    --color-info-content:      #ffffff;
+    --color-success:           #047857;
+    --color-success-content:   #ffffff;
+    --color-warning:           #d97706;
+    --color-warning-content:   #0f1729;
+    --color-error:             #dc2626;
+    --color-error-content:     #ffffff;
+
+    /* Grounds: page, sunken, surface, raised (elevated and overlay) */
+    --ds-bg-void:              #f4f5f7;
+    --ds-bg-base:              #eceef2;
+    --ds-bg-surface:           #ffffff;
+    --ds-bg-elevated:          #ffffff;
+    --ds-bg-overlay:           #ffffff;
+    /* Hairline dividers (decorative) and control borders (≥3:1, 1.4.11;
+       #838891 is #8a8f98 nudged to clear 3:1 on the sunken ground) */
+    --ds-border-subtle:        #e3e6eb;
+    --ds-border-default:       #e3e6eb;
+    --ds-border-strong:        #7a8494;
+    --ds-text-primary:         #0f1729;
+    --ds-text-secondary:       #344054;
+    --ds-text-muted:           #5f6b7c;
+
+    /* Semantic text: labels on translucent semantic tints and text-X
+       on plain surfaces (#965); the solid fills keep --color-X.
+       Primary, success and error text sit a few percent toward ink so
+       chip labels keep 4.5:1 on their 18% tint over the sunken ground. */
+    --ds-on-tint-primary:      #115e59;
+    --ds-on-tint-success:      #065f46;
+    --ds-on-tint-info:         #075985;
+    --ds-on-tint-warning:      #92400e;
+    --ds-on-tint-error:        #991b1b;
+    --ds-on-tint-accent:       #115e59;
+
+    /* Button Hover State Tokens */
+    --ds-brand-hover:          #115e59;
+
+    /* Tailwind ds-* utility palette (tailwind.config.js) */
+    --ds-brand-primary:        #0f766e;
+    --ds-brand-dim:            #ccfbf1;
+    --ds-accent-primary:       #0f766e;
+    --ds-accent-hover:         #115e59;
+    --ds-accent-dim:           #ccfbf1;
+    --ds-text-tertiary:        #5f6b7c;
+    --ds-success:              #047857;
+    --ds-warning:              #92400e;
+    --ds-danger:               #b91c1c;
+    --ds-info:                 #0369a1;
+
+    /* Conductor fills and the ink navigation rail */
+    --ds-verified-fill:        #059669;
+    --ds-rail-bg:              #ffffff;
+    --ds-rail-text:            #0f1729;
+    --ds-rail-text-muted:      #5f6b7c; /* 7.4:1 on the rail */
+    --ds-rail-accent:          #0f766e; /* 7.3:1 on the rail, 5.3:1 on selected */
+    --ds-rail-selected:        #e6f4f2;
+    --ds-rail-hover:           #f1f3f6;
+    --ds-rail-hairline:        #e3e6eb;
+    /* Elevation: hairline border plus at most this shadow */
+    --ds-shadow-raised:        0 1px 2px rgb(15 23 42 / 0.05), 0 1px 1px rgb(15 23 42 / 0.03);
+    /* Modal scrim: ink at 32%, never a new hue */
+    --ds-scrim:                color-mix(in srgb, var(--ds-text-primary) 32%, transparent);
+
+    --radius-selector: 6px;
+    --radius-field:    8px;
+    --radius-box:      14px;
+    --size-selector:   .25rem;
+    --size-field:      .25rem;
+    --border:          1px;
+    --depth:           1;
+    --noise:           0;
+  }
+
+  [data-theme="corporateDark"] body,
+  [data-theme="corporateLight"] body {
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    font-family: 'Inter Variable', system-ui, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Browser surfaces carry the palette too (selection, caret,
+     scrollbars, tabular numerals in data). */
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
+    color: var(--ds-text-primary);
+  }
+
+  html {
+    scrollbar-color: var(--ds-border-strong) transparent;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-primary);
+  }
+
+  /* Body copy never leaves one word alone on its last line (DESIGN.md
+     Typography). Base layer, so a truncate or whitespace-nowrap utility
+     on a single-line paragraph still wins. */
+  p {
+    text-wrap: pretty;
+  }
+
+  table,
+  code,
+  kbd,
+  samp,
+  pre {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   COMPONENT LAYER — Theme-aware classes
+   Elevation is a hairline border plus at most --ds-shadow-raised;
+   no gradients, glows or glass blur.
+   ═══════════════════════════════════════════════════════════════ */
+
+@layer components {
+  /* Tessera tile: the one raised surface of the overview board. */
+  .tile {
+    background-color: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-subtle);
+    border-radius: var(--radius-box);
+    box-shadow: var(--ds-shadow-raised);
+  }
+
+  /* Figures: tabular numerals so values do not jitter as they update. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum', 'cv11', 'ss01';
+  }
+
+
+  /* ── App Shell ───────────────────────────────────────────── */
+  .app-shell {
+    background: var(--color-base-100);
+  }
+
+  /* ── Main Navigation Shell ───────────────────────────────── */
+  .app-topbar-shell {
+    border-color: var(--ds-border-default);
+    background: var(--ds-bg-surface);
+  }
+
+  /* Ink navigation rail (DESIGN.md): ink in light, near-black in dark.
+     The light conductor blue fails 3:1 on ink, so the rail selects and
+     focuses with its own accent. */
+  .app-sidebar-shell {
+    border-color: var(--ds-rail-hairline);
+    background: var(--ds-rail-bg);
+    color: var(--ds-rail-text);
+  }
+
+  .rail-hairline {
+    border-color: var(--ds-rail-hairline);
+  }
+
+  .rail-muted {
+    color: var(--ds-rail-text-muted);
+  }
+
+  .rail-control {
+    color: var(--ds-rail-text-muted);
+  }
+
+  .rail-control:hover {
+    background: var(--ds-rail-hover);
+    color: var(--ds-rail-text);
+  }
+
+  .rail-control:focus-visible {
+    outline: 2px solid var(--ds-rail-accent);
+    outline-offset: 2px;
+  }
+
+  .topbar-signal-icon {
+    border-color: var(--ds-border-strong);
+    background: color-mix(in srgb, var(--color-primary) 10%, var(--ds-bg-surface));
+  }
+
+  .api-status-chip,
+  .theme-toggle-shell {
+    border-color: var(--ds-border-strong);
+    background: var(--ds-bg-surface);
+  }
+
+  .theme-toggle-shell:hover {
+    background: color-mix(in srgb, var(--color-primary) 10%, var(--ds-bg-surface));
+  }
+
+  .sidebar-nav-link-active,
+  .sidebar-nav-link-active:hover {
+    background: var(--ds-rail-selected);
+    color: var(--ds-rail-text);
+    box-shadow: inset 2px 0 0 var(--ds-rail-accent);
+  }
+
+  .sidebar-nav-link-active svg {
+    color: var(--ds-rail-accent);
+  }
+
+  /* ── Panels and cards: flat sheet, hairline, minimal shadow ─ */
+  .glass-panel,
+  .surface-panel,
+  .surface-card {
+    background: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-default);
+    border-radius: var(--radius-box);
+    box-shadow: var(--ds-shadow-raised);
+  }
+
+  /* ── Auth Shell ─────────────────────────────────────────── */
+  .auth-shell {
+    background: var(--color-base-100);
+  }
+
+  /* ── Ghost Divider ──────────────────────────────────────── */
+  .ghost-divider {
+    border-color: var(--ds-border-default);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     SEMANTIC COMPONENT CLASSES — Theme-adaptive
+     Replaces hardcoded bg-white/*, bg-slate-950/* across components
+     ═══════════════════════════════════════════════════════════════ */
+
+  /* ── Modal Overlay ─────────────────────────────────────────── */
+  .modal-overlay {
+    @apply fixed inset-0 z-50 flex h-dvh w-screen items-center justify-center overflow-hidden p-4;
+    isolation: isolate;
+  }
+
+  /* Scrim colour per theme: --ds-scrim (DESIGN.md Colors, Neutral). */
+  .modal-overlay {
+    background-color: var(--ds-scrim);
+  }
+
+  /* ── Action buttons: the one button spec (DESIGN.md Buttons) ──
+     <Button> renders these classes (constants/buttonVariants.ts) and
+     raw daisyUI .btn reaches the same values through its variables
+     (BUTTON OVERRIDES below). 4px field radius, 14px label, 36px
+     minimum target; inline-flex keeps an icon on the label's line. */
+  .action-btn-primary,
+  .action-btn-solid,
+  .action-btn-secondary,
+  .action-btn-danger,
+  .action-btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 text-sm transition-colors;
+    min-height: 2.25rem;
+    cursor: pointer;
+    background: var(--ds-bg-surface);
+    border: 1px solid transparent;
+    border-radius: var(--radius-field);
+  }
+
+  .action-btn-primary:focus-visible,
+  .action-btn-solid:focus-visible,
+  .action-btn-secondary:focus-visible,
+  .action-btn-danger:focus-visible,
+  .action-btn-ghost:focus-visible {
+    outline: 2px solid var(--ds-accent-primary);
+    outline-offset: 2px;
+  }
+
+  .action-btn-primary:disabled,
+  .action-btn-solid:disabled,
+  .action-btn-secondary:disabled,
+  .action-btn-danger:disabled,
+  .action-btn-ghost:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  /* Primary (action): sheet ground, conductor-blue edge and label. */
+  .action-btn-primary {
+    font-weight: 500;
+    color: var(--ds-on-tint-primary);
+    border-color: var(--color-primary);
+  }
+
+  .action-btn-primary:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-primary) 10%, var(--ds-bg-surface));
+  }
+
+  /* Solid primary: conductor-blue fill; the label is --color-primary-content
+     (white in light, drawing-sunken in dark), never a hard-coded white. */
+  .action-btn-solid {
+    font-weight: 600;
+    color: var(--color-primary-content);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  .action-btn-solid:hover:not(:disabled) {
+    background-color: var(--ds-brand-hover);
+    border-color: var(--ds-brand-hover);
+  }
+
+  .action-btn-secondary {
+    color: var(--color-base-content);
+    border-color: var(--ds-border-strong);
+  }
+
+  .action-btn-secondary:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--ds-text-primary) 6%, var(--ds-bg-surface));
+  }
+
+  /* Danger: destructive actions only (The Red Is Rare Rule). */
+  .action-btn-danger {
+    font-weight: 500;
+    color: var(--ds-on-tint-error);
+    border-color: var(--color-error);
+  }
+
+  .action-btn-danger:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-error) 10%, var(--ds-bg-surface));
+  }
+
+  .action-btn-ghost {
+    @apply px-3;
+    color: var(--color-base-content);
+    background: transparent;
+  }
+
+  .action-btn-ghost:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--ds-text-muted) 10%, transparent);
+  }
+
+  /* ── Table Row Hover ───────────────────────────────────────── */
+  .table-row-hover {
+    @apply transition-colors;
+  }
+
+  .table-row-hover:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  }
+
+  /* ── Table Header Subtle ───────────────────────────────────── */
+  .table-header-subtle {
+    background-color: var(--color-base-200);
+  }
+
+  /* ── Data table (<Table>, DESIGN.md Tabular Data Rule) ──────
+     Hairline row rules, 12px sentence-case headers on the sunken
+     ground, 14px cells, tabular numerals, dense rows. The table lies
+     flat on the page sheet between two hairline rules; it is never a
+     second card inside the sheet. */
+  .ds-table-wrap {
+    overflow-x: auto;
+    border-block: 1px solid var(--ds-border-default);
+  }
+
+  .ds-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-base-content);
+  }
+
+  .ds-table th {
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--ds-text-secondary);
+    background: var(--ds-bg-base);
+    border-bottom: 1px solid var(--ds-border-default);
+  }
+
+  .ds-table td {
+    height: 2.5rem;
+    padding: 0.375rem 0.75rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--ds-border-default);
+  }
+
+  .ds-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .ds-table tbody tr:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  }
+
+  /* Stacked: below sm each row is a labelled block of label/value lines,
+     separated from the next by a hairline rule (the Users page pattern). */
+  @media (max-width: 639.98px) {
+    .ds-table-wrap[data-stacked] {
+      overflow: visible;
+      border-block: 0;
+    }
+
+    .ds-table-wrap[data-stacked] thead {
+      @apply sr-only;
+    }
+
+    .ds-table-wrap[data-stacked] :is(table, tbody, tr) {
+      display: block;
+    }
+
+    .ds-table-wrap[data-stacked] tr {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--ds-border-default);
+    }
+
+    .ds-table-wrap[data-stacked] td {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.75rem;
+      align-items: center;
+      height: auto;
+      min-height: 2.25rem;
+      padding: 0.25rem 0;
+      overflow-wrap: anywhere;
+      text-align: start;
+    }
+
+    .ds-table-wrap[data-stacked] td,
+    .ds-table-wrap[data-stacked] tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .ds-table-wrap[data-stacked] td > * {
+      min-width: 0;
+    }
+
+    .ds-table-wrap[data-stacked] td::before {
+      content: attr(data-label);
+      text-align: start;
+      flex: 0 0 35%;
+      min-width: 5.5rem;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      color: var(--ds-text-secondary);
+    }
+  }
+
+  /* ── Skeleton Line: the sunken ground (DESIGN.md Neutral) ──── */
+  .skeleton-dark {
+    background-color: var(--ds-bg-base);
+  }
+
+  /* ── Modal Inner Panel (ConfirmationDialog) ────────────────── */
+  .modal-inner {
+    background-color: var(--color-base-200);
+  }
+
+  /* ── Image Overlay (ImageUpload hover) ─────────────────────── */
+  .image-overlay {
+    @apply absolute inset-0 flex items-center justify-center gap-2 opacity-0 transition-opacity group-hover:opacity-100;
+    background-color: color-mix(in srgb, var(--ds-rail-bg) 55%, transparent);
+  }
+
+  .image-overlay-btn {
+    @apply p-2 transition-colors;
+    border-radius: var(--radius-field);
+    background-color: var(--ds-bg-elevated);
+    color: var(--ds-text-primary);
+  }
+
+  .image-overlay-btn:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 18%, var(--ds-bg-elevated));
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   UTILITY LAYER — Typography scale
+   ═══════════════════════════════════════════════════════════════ */
+
+@layer utilities {
+  .text-display {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .text-headline {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    margin-top: 3rem;
+  }
+
+  .text-title {
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .text-body-secondary {
+    line-height: 1.6;
+    color: var(--ds-text-muted);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BUTTON OVERRIDES — raw daisyUI .btn on the one button spec
+   daisyUI sits in a sublayer of utilities, so these stay unlayered.
+   They set daisyUI's own variables (--btn-bg, --btn-fg, --btn-border,
+   --size, --fontsize) rather than the properties, so a call site's
+   utilities still win and the values match the .action-btn-* classes.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Base = secondary: sheet ground, control-border edge, ink label. */
+[data-theme] .btn {
+  --btn-bg: var(--ds-bg-surface);
+  --btn-fg: var(--color-base-content);
+  --btn-border: var(--ds-border-strong);
+  --fontsize: 0.875rem;
+  font-weight: 400;
+  box-shadow: none;
+  transition-duration: var(--motion-state);
+  transition-timing-function: var(--motion-ease);
+}
+
+/* md is 36px; daisyUI's own size classes keep their 24/32px targets. */
+[data-theme] .btn:where(:not(.btn-xs, .btn-sm, .btn-md, .btn-lg, .btn-xl)) {
+  --size: 2.25rem;
+}
+
+/* xs keeps a 24px target but the 12px label size (no fourth size). */
+[data-theme] .btn-xs {
+  --fontsize: 0.75rem;
+}
+
+[data-theme] .btn:hover:not(:disabled) {
+  --btn-bg: color-mix(in srgb, var(--ds-text-primary) 6%, var(--ds-bg-surface));
+  --btn-border: var(--ds-border-strong);
+}
+
+/* Solid primary: conductor-blue fill, --color-primary-content label. */
+[data-theme] .btn-primary {
+  --btn-bg: var(--color-primary);
+  --btn-fg: var(--color-primary-content);
+  --btn-border: var(--color-primary);
+  font-weight: 600;
+}
+
+[data-theme] .btn-primary:hover:not(:disabled) {
+  --btn-bg: var(--ds-brand-hover);
+  --btn-border: var(--ds-brand-hover);
+}
+
+[data-theme] .btn-ghost {
+  --btn-bg: transparent;
+  --btn-border: transparent;
+}
+
+[data-theme] .btn-ghost:hover:not(:disabled) {
+  --btn-bg: color-mix(in srgb, var(--ds-text-muted) 10%, transparent);
+  --btn-border: transparent;
+}
+
+/* Danger: destructive actions only, red edge and label on the sheet. */
+[data-theme] .btn-error {
+  --btn-fg: var(--ds-on-tint-error);
+  --btn-border: var(--color-error);
+  font-weight: 500;
+}
+
+[data-theme] .btn-error:hover:not(:disabled) {
+  --btn-bg: color-mix(in srgb, var(--color-error) 10%, var(--ds-bg-surface));
+  --btn-border: var(--color-error);
+}
+
+[data-theme] .btn:focus-visible {
+  outline: 2px solid var(--ds-accent-primary);
+  outline-offset: 2px;
+}
+
+/* daisyUI blanks disabled buttons; the spec dims them instead. */
+[data-theme] .btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled="true"]) {
+  opacity: 0.5;
+}
+
+[data-theme] .btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled="true"]):not(.btn-success) {
+  background-color: var(--btn-bg);
+  color: var(--btn-fg);
+  border-color: var(--btn-border);
+}
+
+/* ── Success (one call site): dark uses a tint, light a solid fill ── */
+[data-theme="corporateDark"] .btn-success {
+  @apply border-0 text-white font-medium;
+  background-color: color-mix(in srgb, var(--color-success) 28%, transparent);
+}
+
+[data-theme="corporateDark"] .btn-success:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-success) 40%, transparent);
+}
+
+[data-theme="corporateLight"] .btn-success {
+  @apply border-0 font-medium;
+  color: var(--color-success-content);
+  background-color: var(--color-success);
+}
+
+[data-theme="corporateLight"] .btn-success:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-success) 85%, var(--ds-text-primary));
+}
+
+.btn-success {
+  @apply transition-colors;
+}
+
+.btn-success:active:not(:disabled) {
+  @apply opacity-75;
+}
+
+/* Icon spin animation for loading states */
+@keyframes spin-smooth {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: spin-smooth 1s linear infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   UTILITY CLASSES — Theme-aware
+   ═══════════════════════════════════════════════════════════════ */
+
+.bg-card {
+  background-color: var(--ds-bg-surface) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   DAISYUI OVERRIDES — Theme-aware (No-Line Rule)
+   ═══════════════════════════════════════════════════════════════ */
+
+/* .border-border, .border-base-300: unlayered, so they already beat
+   every utility; no !important, so the text-control rule below wins. */
+.border-border,
+.border-base-300 {
+  border-color: var(--ds-border-default);
+}
+
+/* .text-base-content — handled natively by daisyUI CSS variables (--bc).
+   Do NOT override here; manual !important rules break the variable system. */
+
+
+/* Navbar, sidebar */
+.navbar,
+aside.bg-base-100 {
+  background-color: var(--ds-bg-surface) !important;
+  border-color: var(--ds-border-default) !important;
+}
+
+/* ── Card: flat sheet with a hairline ─────────────────────── */
+[data-theme] .card {
+  border-radius: var(--radius-box);
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border-default) !important;
+  box-shadow: var(--ds-shadow-raised);
+}
+
+/* Menu items */
+.menu :where(li > a),
+.menu :where(li > button) {
+  border-radius: var(--radius-field);
+  color: color-mix(in srgb, var(--color-base-content) 72%, transparent);
+  font-weight: 600;
+  min-height: 2.65rem;
+}
+
+.menu :where(li > a).active,
+.menu :where(li > a):hover,
+.menu :where(li > button):hover {
+  background-color: color-mix(in srgb, var(--color-primary) 8%, transparent) !important;
+  color: var(--color-base-content) !important;
+}
+
+.menu :where(li > a).active {
+  box-shadow: inset 2px 0 0 var(--color-primary);
+}
+
+/* ── Badges: hairline chip; semantic chips on an 18% tint ──── */
+.badge {
+  border-color: transparent;
+}
+
+[data-theme] .badge {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border-default);
+}
+
+[data-theme] .badge-primary {
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  color: var(--ds-on-tint-primary);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+[data-theme] .badge-success {
+  background: color-mix(in srgb, var(--color-success) 18%, transparent);
+  color: var(--ds-on-tint-success);
+  border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
+}
+
+[data-theme] .badge-warning {
+  background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+  color: var(--ds-on-tint-warning);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent);
+}
+
+[data-theme] .badge-error {
+  background: color-mix(in srgb, var(--color-error) 18%, transparent);
+  color: var(--ds-on-tint-error);
+  border: 1px solid color-mix(in srgb, var(--color-error) 35%, transparent);
+}
+
+.divider {
+  border-color: var(--ds-border-default) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TOGGLE SWITCH — control border off, conductor blue on
+   ═══════════════════════════════════════════════════════════════ */
+
+[data-theme="corporateDark"] .toggle {
+  border-color: var(--ds-border-strong) !important;
+  background-color: color-mix(in srgb, var(--ds-text-muted) 18%, transparent) !important;
+}
+
+[data-theme="corporateDark"] .toggle:checked {
+  background-color: var(--color-primary) !important;
+  border-color: var(--color-primary) !important;
+}
+
+[data-theme="corporateDark"] .toggle-primary {
+  --tglbg: color-mix(in srgb, var(--ds-text-muted) 18%, transparent);
+  --tgl-content-bg: var(--color-primary);
+}
+
+[data-theme="corporateDark"] .toggle-primary:checked {
+  --tglbg: var(--color-primary);
+  --tgl-content-bg: var(--color-primary-content);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LOG PANELS & DATA TABLES — theme-aware row text and hover
+   ═══════════════════════════════════════════════════════════════ */
+
+[data-theme] tr,
+[data-theme] .log-row {
+  @apply transition-colors;
+}
+
+[data-theme="corporateDark"] tr,
+[data-theme="corporateDark"] .log-row {
+  color: var(--ds-text-secondary);
+}
+
+[data-theme="corporateLight"] tr,
+[data-theme="corporateLight"] .log-row {
+  color: var(--ds-text-primary);
+}
+
+[data-theme] tr:hover,
+[data-theme] .log-row:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 5%, transparent);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   INPUT, TEXTAREA & SELECT — one control boundary (DESIGN.md Inputs)
+   Unlayered on purpose: it must beat call-site utilities such as
+   rounded-xl and border-0 on raw and .glass-panel inputs, so the
+   shared <Input>/<Select>/<Textarea> and every raw field draw the same
+   1px control border (≥3:1, WCAG 1.4.11) at the 4px field radius.
+   ═══════════════════════════════════════════════════════════════ */
+
+[data-theme] :is(input, textarea, select) {
+  background-color: var(--ds-bg-elevated);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-text-primary);
+}
+
+[data-theme] input::placeholder,
+[data-theme] textarea::placeholder {
+  color: var(--ds-text-muted);
+}
+
+/* Text-like controls only: selectors keep their 2px daisyUI shape, and
+   .input-bare opts out for a field drawn into its container (palette). */
+[data-theme] :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="image"])):not(.input-bare) {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--radius-field);
+  transition: border-color var(--motion-state) var(--motion-ease), box-shadow var(--motion-state) var(--motion-ease);
+}
+
+[data-theme] :is(input, textarea, select):hover:not(:focus, :disabled, [readonly], [aria-invalid="true"]) {
+  border-color: var(--ds-text-muted);
+}
+
+[data-theme] :is(input, textarea, select):focus {
+  border-color: var(--color-primary);
+}
+
+[data-theme] :is(input, textarea, select):not(.input-bare):focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 24%, transparent);
+}
+
+[data-theme] :is(input, textarea, select):not(.input-bare):focus-visible {
+  outline: 2px solid var(--ds-accent-primary);
+  outline-offset: 2px;
+}
+
+/* Invalid outranks focus: the edge and glow stay critical while typing. */
+[data-theme] :is(input, textarea, select)[aria-invalid="true"]:not(.input-bare) {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 24%, transparent);
+}
+
+[data-theme] :is(input, textarea, select):disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Read-only: the sunken ground; the edge stays so the field still reads as one. */
+[data-theme] :is(input, textarea)[readonly] {
+  background-color: var(--ds-bg-base);
+}
+
+/* Focus tint kept for the configuration select (FormFields); the text-control
+   rule above already draws it. */
+.input-focus-glow:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 24%, transparent);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TABLE & THEAD STYLING — hairline rows on the sunken header
+   Legacy raw tables only: the shared <Table> (.ds-table, components
+   layer) is excluded so utilities on its cells keep working.
+   ═══════════════════════════════════════════════════════════════ */
+
+[data-theme] table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+[data-theme="corporateDark"] table:not(.ds-table),
+[data-theme="corporateDark"] table:not(.ds-table) tbody td {
+  color: var(--ds-text-secondary);
+}
+
+[data-theme="corporateLight"] table:not(.ds-table),
+[data-theme="corporateLight"] table:not(.ds-table) tbody td {
+  color: var(--ds-text-primary);
+}
+
+[data-theme] table:not(.ds-table) thead {
+  background: var(--color-base-200);
+  border-bottom: 1px solid var(--ds-border-default);
+}
+
+[data-theme] table:not(.ds-table) thead th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ds-text-muted);
+}
+
+[data-theme] table:not(.ds-table) tbody tr {
+  border-bottom: 1px solid var(--ds-border-default);
+  transition: background-color var(--motion-state) var(--motion-ease);
+}
+
+[data-theme] table:not(.ds-table) tbody tr:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+[data-theme] table:not(.ds-table) tbody td {
+  padding: 0.75rem 1rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FOCUS RING
+   Reusable ds-focus-ring utility. Combines a 2px surface-coloured
+   halo with a 4px accent ring, satisfying WCAG 2.1 SC 2.4.7
+   "Focus Visible" with ≥3:1 contrast against any neighbour. The
+   box-shadow token is defined alongside the colour palette in
+   tailwind.config.js so dark and light themes resolve through the
+   same utility.
+   ═══════════════════════════════════════════════════════════════ */
+
+.ds-focus-ring:focus-visible,
+.ds-focus-ring:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ds-bg-base), 0 0 0 4px var(--ds-accent-primary);
+}
+
+/* Change circuit contact blade (T9): closing a contact is the one authored
+   motion on the configuration surface. Contacts close in sequence. */
+.circuit-blade {
+  transform-box: view-box;
+  transform-origin: 10.5px 15px;
+  transition: transform var(--motion-state) var(--motion-ease);
+  transition-delay: calc(var(--contact-i, 0) * 60ms);
+}
+
+.circuit-blade[data-open="true"] {
+  transform: rotate(-30deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circuit-blade {
+    transition: none;
+  }
+}
+
+/* Overlay entrance (dialog, drawer, palette): opacity plus a small
+   translate, from an already-laid-out position. Exit is instant.
+   --overlay-from sets the direction (default: 4px up from below). */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    translate: var(--overlay-from, 0 4px);
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.motion-overlay {
+  animation: overlay-in var(--motion-overlay) var(--motion-ease) both;
+}
+
+.motion-scrim {
+  animation: scrim-in var(--motion-state) var(--motion-ease) both;
+}
+
+/* Touch targets (DESIGN.md Layout): below md every button and text
+   control is at least 44px tall. Unlayered so a call site's min-h-*
+   utility only takes effect from md up. */
+@media (width < 48rem) {
+  :is(.action-btn-primary, .action-btn-solid, .action-btn-secondary, .action-btn-danger, .action-btn-ghost),
+  [data-theme] :is(select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"])):not(.input-bare) {
+    min-height: 2.75rem;
+  }
+
+  [data-theme] .btn {
+    --size: 2.75rem;
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════════════
+   REDUCED MOTION
+   WCAG 2.1 SC 2.3.3 (Animation from Interactions) + SC 2.2.2 (Pause,
+   Stop, Hide). One global rule at the end of the cascade so it wins
+   over per-component utilities. Kills:
+
+     * every Tailwind transition-* utility (transition: none)
+     * every Tailwind animate-* utility (animation: none)
+     * the spin-smooth @keyframes (animation-name: none)
+     * every CSS transition shorthand declaration that survives
+     * every transition and animation delay, including the inline
+       --contact-i stagger of the change circuit
+
+   Focus rings, text rendering and colour contrast are unaffected —
+   the rule only suppresses movement, not visual state.
+   ══════════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Tailwind's animate-pulse / animate-spin / animate-none utilities
+     rely on CSS @keyframes whose names are referenced via
+     animation-name: <name>. Resetting animation-name to none stops
+     the visual effect while preserving animation-duration as the
+     accessibility-safe 0.001ms sentinel above. */
+  .animate-pulse,
+  .animate-spin,
+  .animate-ping {
+    animation-name: none !important;
+  }
+}
