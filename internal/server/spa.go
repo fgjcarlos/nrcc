@@ -24,6 +24,12 @@ func SPAHandler(fsys embed.FS) http.Handler {
 		})
 	}
 
+	return spaFileHandler(sub)
+}
+
+// spaFileHandler serves the built SPA from sub, falling back to index.html
+// for client-side routes.
+func spaFileHandler(sub fs.FS) http.Handler {
 	fileServer := http.FileServer(http.FS(sub))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +40,7 @@ func SPAHandler(fsys embed.FS) http.Handler {
 		f, err := sub.Open(path)
 		if err == nil {
 			_ = f.Close()
+			setSPACacheHeaders(w, path)
 			fileServer.ServeHTTP(w, r)
 			return
 		}
@@ -49,6 +56,18 @@ func SPAHandler(fsys embed.FS) http.Handler {
 		// Fallback to index.html for SPA routing
 		r2 := r.WithContext(r.Context())
 		r2.URL.Path = "/"
+		setSPACacheHeaders(w, "")
 		fileServer.ServeHTTP(w, r2)
 	})
+}
+
+// setSPACacheHeaders makes the browser revalidate index.html on every load,
+// so an upgraded binary is picked up at once, while the content-hashed files
+// under assets/ are cached for a year: a new build gives them new names.
+func setSPACacheHeaders(w http.ResponseWriter, path string) {
+	if strings.HasPrefix(path, "assets/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
 }
