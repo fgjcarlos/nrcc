@@ -139,5 +139,12 @@
     "settings": "Node-RED settings",
     "nodeRed": "Node-RED",
     "admin": "Admin"
+  },
+  "closePanel": "Close panel",
+  "unsavedChanges": {
+    "title": "Unsaved changes",
+    "body": "You have unsaved changes.",
+    "keep": "Keep editing",
+    "discard": "Discard"
   }
 }

@@ -139,5 +139,12 @@
     "settings": "Ajustes de Node-RED",
     "nodeRed": "Node-RED",
     "admin": "Admin"
+  },
+  "closePanel": "Cerrar panel",
+  "unsavedChanges": {
+    "title": "Cambios sin guardar",
+    "body": "Tienes cambios sin guardar.",
+    "keep": "Seguir editando",
+    "discard": "Descartar"
   }
 }

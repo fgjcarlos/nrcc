@@ -11,6 +11,11 @@ export function FieldShell({ field, label, children }: { field: Field; label?: s
         </label>
       )}
       {children}
+      {field.hint && (
+        <p id={field.hintId} className="text-xs text-ds-text-muted">
+          {field.hint}
+        </p>
+      )}
       {field.message && (
         <p id={field.errorId} className="text-xs text-error">
           {field.message}
