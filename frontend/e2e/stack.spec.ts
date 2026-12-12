@@ -223,6 +223,12 @@ async function login(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
 }
 
+// Environment variables is a page of the Configuration section.
+async function openEnvironmentPage(page: Page): Promise<void> {
+  await page.getByTestId('app-sidebar').getByRole('link', { name: 'Configuration' }).click()
+  await page.getByRole('navigation', { name: 'Section navigation' }).getByRole('link', { name: 'Environment variables', exact: true }).click()
+}
+
 async function seedProbeFlow(): Promise<void> {
   await expect.poll(async () => {
     try {
@@ -766,7 +772,7 @@ test('dashboard labels container-scoped resource metrics returned by the API', a
 test('environment action reaches a live Node-RED flow after its restart', async ({ page }) => {
   await seedProbeFlow()
   await login(page)
-  await page.getByRole('link', { name: 'Environment variables', exact: true }).click()
+  await openEnvironmentPage(page)
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByPlaceholder('MY_VARIABLE').fill('NRCC_E2E_PROBE')
   await page.getByTestId('env-var-value-field').locator('input').fill('propagated-through-node-red')
@@ -794,7 +800,7 @@ test('environment action reaches a live Node-RED flow after its restart', async 
 test('environment page shows Node-RED drift without importing, and Adopt takes it over', async ({ page }) => {
   await seedProbeFlow()
   await login(page)
-  await page.getByRole('link', { name: 'Environment variables', exact: true }).click()
+  await openEnvironmentPage(page)
 
   // Opening the page only reads: the entry is listed as Node-RED drift.
   await expect(page.getByText('NODE_RED_E2E_IMPORTED')).toBeVisible()
