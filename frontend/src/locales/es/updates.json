@@ -54,7 +54,6 @@
   "date": "Fecha",
   "fromVersion": "Desde la versión",
   "backup": "Copia",
-  "checkCompleted": "Comprobación completada",
   "checkFailed": "Error al buscar actualizaciones",
   "updatedTo": "Actualización a {{version}} iniciada",
   "applyFailed": "Error al aplicar la actualización",
@@ -69,5 +68,7 @@
   "hoursAgo_one": "hace {{count}} hora",
   "hoursAgo_other": "hace {{count}} horas",
   "daysAgo_one": "hace {{count}} día",
-  "daysAgo_other": "hace {{count}} días"
+  "daysAgo_other": "hace {{count}} días",
+  "checkFoundUpdate": "Node-RED {{version}} está disponible",
+  "checkUpToDate": "Node-RED {{version}} está al día"
 }

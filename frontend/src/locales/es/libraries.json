@@ -59,8 +59,7 @@
   "localLoadFailed": "No se pudieron cargar las bibliotecas locales.",
   "localLoadHint": "Intenta recargar las bibliotecas locales administradas.",
   "localEmpty": "No hay bibliotecas locales registradas",
-  "localEmptyHint": "Sube un archivo JavaScript, un archivo ZIP o un directorio abajo.",
-  "localUploadTitle": "Registrar o reemplazar una biblioteca local",
+  "localEmptyHint": "Añade un fichero JavaScript, un ZIP o un directorio.",
   "localSingleFile": "Subir archivo JavaScript",
   "localZipFile": "Subir archivo ZIP",
   "localDirectory": "Subir directorio",
@@ -68,7 +67,6 @@
   "localRegister": "Registrar biblioteca local",
   "localReplace": "Reemplazar biblioteca local",
   "localUploading": "Subiendo…",
-  "localUploadSucceeded": "Biblioteca local registrada correctamente.",
   "localUploadFailed": "No se pudo registrar la biblioteca local.",
   "localRemove": "Eliminar {{alias}}",
   "localRemoveAction": "Eliminar",
@@ -101,5 +99,13 @@
     "noBody": "Esta versión no tiene descripción.",
     "readMore": "Leer las notas completas",
     "fullChangelog": "Changelog completo"
-  }
+  },
+  "localAdd": "Añadir librería local",
+  "localAddTitle": "Añadir una librería local",
+  "localReplaceTitle": "Reemplazar {{alias}}",
+  "localReplaceOne": "Reemplazar {{alias}}",
+  "localReplaceAction": "Reemplazar",
+  "localSheetDescription": "Sube un fichero JavaScript, un ZIP o un directorio. Node-RED aplica el cambio y se reinicia.",
+  "localRegistered": "{{alias}} registrada.",
+  "localRemoved": "{{alias}} eliminada."
 }

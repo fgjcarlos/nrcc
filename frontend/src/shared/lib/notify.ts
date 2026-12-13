@@ -12,6 +12,7 @@ export const notify = {
   error: (error: unknown, fallback: string) => {
     const detail = error === undefined ? '' : errorMessage(error);
     const generic = !detail || /^Request failed with status code \d+$/.test(detail) || detail === 'Network Error';
-    toast.error(generic ? fallback : fallback === detail ? detail : `${fallback}: ${detail}`);
+    // A fallback written as a sentence loses its full stop before the colon.
+    toast.error(generic ? fallback : fallback === detail ? detail : `${fallback.replace(/[.。]$/, '')}: ${detail}`);
   },
 };
