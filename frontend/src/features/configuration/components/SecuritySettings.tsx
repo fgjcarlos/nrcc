@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { InputField, ToggleField, FieldLabel } from './FormFields';
 import { FieldStatusChip } from './FieldStatusChip';
 import { Textarea } from '@/shared/components/ui';
@@ -19,11 +20,22 @@ interface SecuritySettingsProps {
   fieldErrors?: Partial<Record<keyof NodeRedConfigFormData, FieldDiff['validation']>>;
 }
 
+const TLS_FIELDS = ['httpsKey', 'httpsCert', 'httpsCA', 'httpsPort', 'httpsPassphrase'] as const;
+
 // credentialSecret rotation, TLS `https` block, and
 // requireHttps redirect. Rotation confirmation lives in
 // ConfigurationView (save time). Hidden when editable=false.
 export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: SecuritySettingsProps) {
   const { t } = useT();
+  // The TLS listener stays folded while nothing is configured: a plain-HTTP
+  // install sees one line and a button, not five empty path fields. It
+  // opens on its own when a value is set, HTTPS is required, or a TLS field
+  // fails validation, so a configured or broken listener is never hidden.
+  const [tlsOpened, setTlsOpened] = useState(false);
+  const showTls =
+    tlsOpened ||
+    Boolean(settings.requireHttps) ||
+    TLS_FIELDS.some((field) => Boolean(settings[field]) || fieldErrors?.[field]?.state === 'invalid');
   // The flat model keeps methods as a comma separated string; rewriting it
   // from the current tokens preserves any method the UI does not offer.
   const methods = (settings.httpNodeCorsMethods ?? DEFAULT_HTTP_NODE_CORS_METHODS.join(','))
@@ -41,13 +53,13 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:credentialEncryption')}</h4>
         <div className="space-y-1">
           <InputField
-            label="Credential Secret"
+            label={t('configuration:fields.credentialSecret.label')}
             field="credentialSecret"
             value={settings.credentialSecret ?? ''}
             onChange={(v) => onUpdate('credentialSecret', v as string)}
             type="password"
-            placeholder="Leave blank to keep current value"
-            help="Leave blank to keep the current value. Enter a new passphrase to rotate credentials — existing encrypted credentials must be re-entered after a rotation, and Node-RED must be restarted."
+            placeholder={t('configuration:fields.credentialSecret.placeholder')}
+            help={t('configuration:fields.credentialSecret.help')}
             disabled={disabled}
             error={fieldErrors?.credentialSecret?.state === 'invalid'}
           />
@@ -62,11 +74,11 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:httpsRedirect')}</h4>
         <div className="space-y-1">
           <ToggleField
-            label="Require HTTPS"
+            label={t('configuration:fields.requireHttps.label')}
             field="requireHttps"
             value={settings.requireHttps ?? false}
             onChange={(v) => onUpdate('requireHttps', v)}
-            help="Redirect plain HTTP traffic to the HTTPS listener. Requires the TLS block below and a Node-RED restart."
+            help={t('configuration:fields.requireHttps.help')}
             disabled={disabled}
           />
           <FieldStatusChip
@@ -80,81 +92,96 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
           fs.readFileSync(<path>) — certificate bytes never embedded. */}
       <div>
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:tlsHttpsListener')}</h4>
-        <p className="mb-3 text-xs text-ds-text-muted">
-          On-disk paths to PEM-encoded files. Node-RED reads each entry through fs.readFileSync at startup; the file must remain readable by the Node-RED process and Node-RED must be restarted for changes to take effect.
-        </p>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="space-y-1">
-            <InputField
-              label="Private Key Path"
-              field="httpsKey"
-              value={settings.httpsKey ?? ''}
-              onChange={(v) => onUpdate('httpsKey', v as string)}
-              placeholder="/etc/node-red/key.pem"
-              help="Path to the PEM-encoded private key."
+        {!showTls ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-ds-text-muted">{t('configuration:tls.notConfigured')}</p>
+            <button
+              type="button"
+              onClick={() => setTlsOpened(true)}
               disabled={disabled}
-              error={fieldErrors?.httpsKey?.state === 'invalid'}
-            />
-            <FieldStatusChip validation={fieldErrors?.httpsKey ?? { state: 'valid' }} fieldKey="httpsKey" />
+              data-testid="tls-configure"
+              className="action-btn-secondary shrink-0"
+            >
+              {t('configuration:tls.configure')}
+            </button>
           </div>
-          <div className="space-y-1">
-            <InputField
-              label="Certificate Path"
-              field="httpsCert"
-              value={settings.httpsCert ?? ''}
-              onChange={(v) => onUpdate('httpsCert', v as string)}
-              placeholder="/etc/node-red/cert.pem"
-              help="Path to the PEM-encoded server certificate."
-              disabled={disabled}
-              error={fieldErrors?.httpsCert?.state === 'invalid'}
-            />
-            <FieldStatusChip validation={fieldErrors?.httpsCert ?? { state: 'valid' }} fieldKey="httpsCert" />
-          </div>
-          <div className="space-y-1">
-            <InputField
-              label="CA Bundle Path"
-              field="httpsCA"
-              value={settings.httpsCA ?? ''}
-              onChange={(v) => onUpdate('httpsCA', v as string)}
-              placeholder="/etc/node-red/ca.pem"
-              help="Optional path to the PEM-encoded CA bundle for client certificate verification."
-              disabled={disabled}
-              error={fieldErrors?.httpsCA?.state === 'invalid'}
-            />
-            <FieldStatusChip validation={fieldErrors?.httpsCA ?? { state: 'valid' }} fieldKey="httpsCA" />
-          </div>
-          <div className="space-y-1">
-            <InputField
-              label="HTTPS Port"
-              field="httpsPort"
-              value={settings.httpsPort ?? 0}
-              onChange={(v) => onUpdate('httpsPort', v as number)}
-              type="number"
-              placeholder="1880"
-              help="Port for the HTTPS listener. Defaults to uiPort when zero."
-              disabled={disabled}
-              error={fieldErrors?.httpsPort?.state === 'invalid'}
-            />
-            <FieldStatusChip validation={fieldErrors?.httpsPort ?? { state: 'valid' }} fieldKey="httpsPort" />
-          </div>
-          <div className="md:col-span-2 space-y-1">
-            <InputField
-              label="Private Key Passphrase"
-              field="httpsPassphrase"
-              value={settings.httpsPassphrase ?? ''}
-              onChange={(v) => onUpdate('httpsPassphrase', v as string)}
-              type="password"
-              placeholder="Leave blank for unencrypted keys"
-              help="Optional passphrase for an encrypted private key. Leave blank to keep the current value."
-              disabled={disabled}
-              error={fieldErrors?.httpsPassphrase?.state === 'invalid'}
-            />
-            <FieldStatusChip
-              validation={fieldErrors?.httpsPassphrase ?? { state: 'valid' }}
-              fieldKey="httpsPassphrase"
-            />
-          </div>
-        </div>
+        ) : (
+          <>
+            <p className="mb-3 text-xs text-ds-text-muted">{t('configuration:tls.description')}</p>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-1">
+                <InputField
+                  label={t('configuration:fields.httpsKey.label')}
+                  field="httpsKey"
+                  value={settings.httpsKey ?? ''}
+                  onChange={(v) => onUpdate('httpsKey', v as string)}
+                  placeholder="/etc/node-red/key.pem"
+                  help={t('configuration:fields.httpsKey.help')}
+                  disabled={disabled}
+                  error={fieldErrors?.httpsKey?.state === 'invalid'}
+                />
+                <FieldStatusChip validation={fieldErrors?.httpsKey ?? { state: 'valid' }} fieldKey="httpsKey" />
+              </div>
+              <div className="space-y-1">
+                <InputField
+                  label={t('configuration:fields.httpsCert.label')}
+                  field="httpsCert"
+                  value={settings.httpsCert ?? ''}
+                  onChange={(v) => onUpdate('httpsCert', v as string)}
+                  placeholder="/etc/node-red/cert.pem"
+                  help={t('configuration:fields.httpsCert.help')}
+                  disabled={disabled}
+                  error={fieldErrors?.httpsCert?.state === 'invalid'}
+                />
+                <FieldStatusChip validation={fieldErrors?.httpsCert ?? { state: 'valid' }} fieldKey="httpsCert" />
+              </div>
+              <div className="space-y-1">
+                <InputField
+                  label={t('configuration:fields.httpsCA.label')}
+                  field="httpsCA"
+                  value={settings.httpsCA ?? ''}
+                  onChange={(v) => onUpdate('httpsCA', v as string)}
+                  placeholder="/etc/node-red/ca.pem"
+                  help={t('configuration:fields.httpsCA.help')}
+                  disabled={disabled}
+                  error={fieldErrors?.httpsCA?.state === 'invalid'}
+                />
+                <FieldStatusChip validation={fieldErrors?.httpsCA ?? { state: 'valid' }} fieldKey="httpsCA" />
+              </div>
+              <div className="space-y-1">
+                <InputField
+                  label={t('configuration:fields.httpsPort.label')}
+                  field="httpsPort"
+                  value={settings.httpsPort ?? 0}
+                  onChange={(v) => onUpdate('httpsPort', v as number)}
+                  type="number"
+                  placeholder="1880"
+                  help={t('configuration:fields.httpsPort.help')}
+                  disabled={disabled}
+                  error={fieldErrors?.httpsPort?.state === 'invalid'}
+                />
+                <FieldStatusChip validation={fieldErrors?.httpsPort ?? { state: 'valid' }} fieldKey="httpsPort" />
+              </div>
+              <div className="md:col-span-2 space-y-1">
+                <InputField
+                  label={t('configuration:fields.httpsPassphrase.label')}
+                  field="httpsPassphrase"
+                  value={settings.httpsPassphrase ?? ''}
+                  onChange={(v) => onUpdate('httpsPassphrase', v as string)}
+                  type="password"
+                  placeholder={t('configuration:fields.httpsPassphrase.placeholder')}
+                  help={t('configuration:fields.httpsPassphrase.help')}
+                  disabled={disabled}
+                  error={fieldErrors?.httpsPassphrase?.state === 'invalid'}
+                />
+                <FieldStatusChip
+                  validation={fieldErrors?.httpsPassphrase ?? { state: 'valid' }}
+                  fieldKey="httpsPassphrase"
+                />
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* CORS for http-in endpoints. An unsupported

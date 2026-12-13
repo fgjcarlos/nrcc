@@ -269,5 +269,140 @@
     "review_one": "Review {{count}} change",
     "review_other": "Review {{count}} changes",
     "reviewNone": "No changes to review"
-  }
+  },
+  "fields": {
+    "uiPort": {
+      "label": "UI Port",
+      "help": "Port for the editor UI"
+    },
+    "uiHost": {
+      "label": "UI Host",
+      "help": "Interface to listen on"
+    },
+    "httpAdminRoot": {
+      "label": "Admin Root",
+      "help": "Root URL for the editor"
+    },
+    "httpNodeRoot": {
+      "label": "Node Root",
+      "help": "Root URL for node HTTP endpoints"
+    },
+    "disableEditor": {
+      "label": "Disable Editor",
+      "help": "Prevent the editor UI from being served"
+    },
+    "editorPageTitle": {
+      "label": "Page Title"
+    },
+    "editorPageFavicon": {
+      "label": "Favicon",
+      "help": "Recommended: 32x32 or 64x64 .ico"
+    },
+    "editorHeaderTitle": {
+      "label": "Header Title"
+    },
+    "editorHeaderUrl": {
+      "label": "Header URL"
+    },
+    "editorHeaderImage": {
+      "label": "Header Image",
+      "help": "Recommended: 150x50 PNG/JPG"
+    },
+    "editorPaletteEditable": {
+      "label": "Allow Node Installation",
+      "help": "Allow users to install nodes from the palette"
+    },
+    "editorPaletteCatalogues": {
+      "label": "Node Catalogues (one per line)"
+    },
+    "editorCodeLib": {
+      "label": "Editor Library"
+    },
+    "editorCodeTheme": {
+      "label": "Theme"
+    },
+    "editorCodeFontSize": {
+      "label": "Font Size"
+    },
+    "editorUserMenu": {
+      "label": "Show User Menu"
+    },
+    "editorTours": {
+      "label": "Enable Welcome Tours"
+    },
+    "editorProjectsEnabled": {
+      "label": "Enable Projects in Editor"
+    },
+    "editorLoginImage": {
+      "label": "Login Background Image",
+      "help": "Recommended: 1920x1080 PNG/JPG"
+    },
+    "editorLogoutRedirect": {
+      "label": "Logout Redirect URL",
+      "help": "URL to redirect after logout"
+    },
+    "loggingConsoleLevel": {
+      "label": "Console Level"
+    },
+    "loggingConsoleMetrics": {
+      "label": "Console Metrics",
+      "help": "Log flow execution metrics"
+    },
+    "loggingInternalLevel": {
+      "label": "Internal Level"
+    },
+    "loggingInternalMetrics": {
+      "label": "Internal Metrics",
+      "help": "Log runtime metrics"
+    },
+    "credentialSecret": {
+      "label": "Credential Secret",
+      "help": "Leave blank to keep the current value. Enter a new passphrase to rotate credentials — existing encrypted credentials must be re-entered after a rotation, and Node-RED must be restarted.",
+      "placeholder": "Leave blank to keep current value"
+    },
+    "requireHttps": {
+      "label": "Require HTTPS",
+      "help": "Redirect plain HTTP traffic to the HTTPS listener. Requires the TLS listener and a Node-RED restart."
+    },
+    "httpsKey": {
+      "label": "Private Key Path",
+      "help": "Path to the PEM-encoded private key."
+    },
+    "httpsCert": {
+      "label": "Certificate Path",
+      "help": "Path to the PEM-encoded server certificate."
+    },
+    "httpsCA": {
+      "label": "CA Bundle Path",
+      "help": "Optional path to the PEM-encoded CA bundle for client certificate verification."
+    },
+    "httpsPort": {
+      "label": "HTTPS Port",
+      "help": "Port for the HTTPS listener. Defaults to uiPort when zero."
+    },
+    "httpsPassphrase": {
+      "label": "Private Key Passphrase",
+      "help": "Optional passphrase for an encrypted private key. Leave blank to keep the current value.",
+      "placeholder": "Leave blank for unencrypted keys"
+    }
+  },
+  "sections": {
+    "header": "Header",
+    "palette": "Palette",
+    "misc": "Miscellaneous"
+  },
+  "tls": {
+    "description": "On-disk paths to PEM-encoded files. Node-RED reads each file at startup; the files must stay readable by the Node-RED process, and Node-RED must be restarted for changes to take effect.",
+    "notConfigured": "Node-RED serves plain HTTP. Add a certificate to serve the editor and flows over HTTPS.",
+    "configure": "Configure HTTPS"
+  },
+  "image": {
+    "notImage": "Choose an image file (PNG, JPG, GIF…)",
+    "tooLarge": "The image must be under 2 MB (this one is {{size}} MB)",
+    "uploaded": "Uploaded {{filename}}",
+    "uploadFailed": "Could not upload the image",
+    "replace": "Replace {{label}}",
+    "remove": "Remove {{label}}"
+  },
+  "rawSaved": "settings.js saved"
 }

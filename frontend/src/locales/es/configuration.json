@@ -269,5 +269,140 @@
     "review_one": "Revisar {{count}} cambio",
     "review_other": "Revisar {{count}} cambios",
     "reviewNone": "No hay cambios que revisar"
-  }
+  },
+  "fields": {
+    "uiPort": {
+      "label": "Puerto de la UI",
+      "help": "Puerto del editor"
+    },
+    "uiHost": {
+      "label": "Host de la UI",
+      "help": "Interfaz en la que escucha"
+    },
+    "httpAdminRoot": {
+      "label": "Ruta del editor",
+      "help": "URL raíz del editor"
+    },
+    "httpNodeRoot": {
+      "label": "Ruta de los nodos",
+      "help": "URL raíz de los endpoints HTTP de los nodos"
+    },
+    "disableEditor": {
+      "label": "Desactivar el editor",
+      "help": "Node-RED deja de servir el editor"
+    },
+    "editorPageTitle": {
+      "label": "Título de la página"
+    },
+    "editorPageFavicon": {
+      "label": "Favicon",
+      "help": "Recomendado: .ico de 32x32 o 64x64"
+    },
+    "editorHeaderTitle": {
+      "label": "Título de la cabecera"
+    },
+    "editorHeaderUrl": {
+      "label": "URL de la cabecera"
+    },
+    "editorHeaderImage": {
+      "label": "Imagen de la cabecera",
+      "help": "Recomendado: PNG/JPG de 150x50"
+    },
+    "editorPaletteEditable": {
+      "label": "Permitir instalar nodos",
+      "help": "Los usuarios pueden instalar nodos desde la paleta"
+    },
+    "editorPaletteCatalogues": {
+      "label": "Catálogos de nodos (uno por línea)"
+    },
+    "editorCodeLib": {
+      "label": "Librería del editor"
+    },
+    "editorCodeTheme": {
+      "label": "Tema"
+    },
+    "editorCodeFontSize": {
+      "label": "Tamaño de letra"
+    },
+    "editorUserMenu": {
+      "label": "Mostrar el menú de usuario"
+    },
+    "editorTours": {
+      "label": "Activar las visitas guiadas"
+    },
+    "editorProjectsEnabled": {
+      "label": "Activar proyectos en el editor"
+    },
+    "editorLoginImage": {
+      "label": "Imagen de fondo del login",
+      "help": "Recomendado: PNG/JPG de 1920x1080"
+    },
+    "editorLogoutRedirect": {
+      "label": "URL tras cerrar sesión",
+      "help": "URL a la que se redirige al cerrar sesión"
+    },
+    "loggingConsoleLevel": {
+      "label": "Nivel de consola"
+    },
+    "loggingConsoleMetrics": {
+      "label": "Métricas en consola",
+      "help": "Registra métricas de ejecución de los flujos"
+    },
+    "loggingInternalLevel": {
+      "label": "Nivel interno"
+    },
+    "loggingInternalMetrics": {
+      "label": "Métricas internas",
+      "help": "Registra métricas del runtime"
+    },
+    "credentialSecret": {
+      "label": "Secreto de credenciales",
+      "help": "Déjalo vacío para mantener el valor actual. Escribe una frase nueva para rotarlo: después habrá que volver a introducir las credenciales cifradas y reiniciar Node-RED.",
+      "placeholder": "Vacío mantiene el valor actual"
+    },
+    "requireHttps": {
+      "label": "Exigir HTTPS",
+      "help": "Redirige el tráfico HTTP al listener HTTPS. Necesita el listener TLS y reiniciar Node-RED."
+    },
+    "httpsKey": {
+      "label": "Ruta de la clave privada",
+      "help": "Ruta a la clave privada en PEM."
+    },
+    "httpsCert": {
+      "label": "Ruta del certificado",
+      "help": "Ruta al certificado del servidor en PEM."
+    },
+    "httpsCA": {
+      "label": "Ruta del bundle de CA",
+      "help": "Opcional: ruta al bundle de CA en PEM para verificar certificados de cliente."
+    },
+    "httpsPort": {
+      "label": "Puerto HTTPS",
+      "help": "Puerto del listener HTTPS. Con 0 usa uiPort."
+    },
+    "httpsPassphrase": {
+      "label": "Frase de la clave privada",
+      "help": "Opcional, para una clave privada cifrada. Vacío mantiene el valor actual.",
+      "placeholder": "Vacío si la clave no está cifrada"
+    }
+  },
+  "sections": {
+    "header": "Cabecera",
+    "palette": "Paleta",
+    "misc": "Otros"
+  },
+  "tls": {
+    "description": "Rutas en disco a ficheros PEM. Node-RED lee cada fichero al arrancar; deben seguir siendo legibles por el proceso de Node-RED, y hay que reiniciarlo para aplicar los cambios.",
+    "notConfigured": "Node-RED sirve HTTP sin cifrar. Añade un certificado para servir el editor y los flujos por HTTPS.",
+    "configure": "Configurar HTTPS"
+  },
+  "image": {
+    "notImage": "Elige un fichero de imagen (PNG, JPG, GIF…)",
+    "tooLarge": "La imagen debe pesar menos de 2 MB (esta pesa {{size}} MB)",
+    "uploaded": "{{filename}} subida",
+    "uploadFailed": "No se pudo subir la imagen",
+    "replace": "Cambiar {{label}}",
+    "remove": "Quitar {{label}}"
+  },
+  "rawSaved": "settings.js guardado"
 }

@@ -29,9 +29,9 @@ Driver: the operator sees whole forms whether a feature is on or off
 - [x] Backups › Schedule and Retention: two always-open forms with Save
       buttons at the bottom of the page. → summary ("Daily at 02:00 ·
       keep 10/30/5") + Edit sheet.
-- [ ] Configuration › TLS & Secrets: key/cert/CA fields shown whatever
+- [x] Configuration › TLS & Secrets: key/cert/CA fields shown whatever
       "Require HTTPS" says; CORS fields likewise. → reveal or sheet.
-- [ ] Configuration › Logging: the console and internal handlers each
+- [x] Configuration › Logging: the console and internal handlers each
       show "Enable Metrics" / audit with identical labels; only the small
       heading tells them apart.
 - [x] Security › each auth surface: inline "Edit ▾" disclosure pushes the
@@ -48,12 +48,12 @@ Driver: the operator sees whole forms whether a feature is on or off
       message.
 - [ ] Local libraries upload/remove: inline text only, no toast.
 - [ ] Updates check/apply: inline sections only.
-- [ ] `useConfigurationActions`: hard-coded English toast
+- [x] `useConfigurationActions`: hard-coded English toast
       ("settings.js saved").
 - [x] Profile password: error inline, success unclear.
 
 ### F3 — Copy and i18n
-- [ ] 31 hard-coded English `label="…"` in feature components
+- [x] 31 hard-coded English `label="…"` in feature components
       (Configuration: "Disable Editor", "Require HTTPS", "Private Key
       Path", "Allow Node Installation", …): untranslated in Spanish.
 
@@ -70,6 +70,6 @@ Driver: the operator sees whole forms whether a feature is on or off
 2. [x] Restic → summary + sheet (the reported case).
 3. [x] Backups schedule and retention → summary + sheet.
 4. [x] Security surfaces and Profile → sheet.
-5. Configuration: conditional TLS/CORS fields, Logging labels, i18n of
+5. [x] Configuration: conditional TLS/CORS fields, Logging labels, i18n of
    the 31 labels.
-6. Remaining feedback gaps (libraries local, updates, settings.js toast).
+6. Remaining feedback gaps (libraries local, updates).

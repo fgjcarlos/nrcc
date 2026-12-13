@@ -22,7 +22,7 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
           <p className="mb-2 text-xs text-ds-text-muted">{configuredConsoleLevel ? `${t('configuration:configuredLevel')}: ${configuredConsoleLevel}` : t('configuration:levelNotSet')}</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <SelectField
-              label="Console Level"
+              label={t('configuration:fields.loggingConsoleLevel.label')}
               field="loggingConsoleLevel"
               value={settings.loggingConsoleLevel}
               onChange={(v) => onUpdate('loggingConsoleLevel', v)}
@@ -30,11 +30,11 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
               disabled={disabled}
             />
             <ToggleField
-              label="Enable Metrics"
+              label={t('configuration:fields.loggingConsoleMetrics.label')}
               field="loggingConsoleMetrics"
               value={settings.loggingConsoleMetrics}
               onChange={(v) => onUpdate('loggingConsoleMetrics', v)}
-              help="Log flow execution metrics"
+              help={t('configuration:fields.loggingConsoleMetrics.help')}
               disabled={disabled}
             />
             <ToggleField
@@ -61,7 +61,7 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:internalHandler')}</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <SelectField
-              label="Internal Level"
+              label={t('configuration:fields.loggingInternalLevel.label')}
               field="loggingInternalLevel"
               value={settings.loggingInternalLevel}
               onChange={(v) => onUpdate('loggingInternalLevel', v)}
@@ -69,11 +69,11 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
               disabled={disabled}
             />
             <ToggleField
-              label="Enable Metrics"
+              label={t('configuration:fields.loggingInternalMetrics.label')}
               field="loggingInternalMetrics"
               value={settings.loggingInternalMetrics}
               onChange={(v) => onUpdate('loggingInternalMetrics', v)}
-              help="Log runtime metrics"
+              help={t('configuration:fields.loggingInternalMetrics.help')}
               disabled={disabled}
             />
             <ToggleField
