@@ -26,7 +26,7 @@ Driver: the operator sees whole forms whether a feature is on or off
       disabled. Restore confirm is an inline div posing as a dialog.
       → summary row + "Set up Restic" sheet; Initialize/Test inside the
       sheet; restore through the shared Dialog.
-- [ ] Backups › Schedule and Retention: two always-open forms with Save
+- [x] Backups › Schedule and Retention: two always-open forms with Save
       buttons at the bottom of the page. → summary ("Daily at 02:00 ·
       keep 10/30/5") + Edit sheet.
 - [ ] Configuration › TLS & Secrets: key/cert/CA fields shown whatever
@@ -42,7 +42,7 @@ Driver: the operator sees whole forms whether a feature is on or off
 
 ### F2 — Feedback missing or inconsistent
 - [ ] Three styles coexist: toasts, inline `role=status` lines, and a
-      small green "Saved" (Backups schedule). → toasts for results, inline
+      small green "Saved" (Backups schedule — fixed). → toasts for results, inline
       only for field validation.
 - [x] Restic actions show a generic "Action failed" and drop the server
       message.
@@ -68,7 +68,7 @@ Driver: the operator sees whole forms whether a feature is on or off
    full-screen) + `notify` helper (success / warning / error with server
    message). Tests.
 2. [x] Restic → summary + sheet (the reported case).
-3. Backups schedule and retention → summary + sheet.
+3. [x] Backups schedule and retention → summary + sheet.
 4. Security surfaces and Profile → sheet.
 5. Configuration: conditional TLS/CORS fields, Logging labels, i18n of
    the 31 labels.

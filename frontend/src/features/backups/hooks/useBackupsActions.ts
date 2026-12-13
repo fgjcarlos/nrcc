@@ -17,6 +17,7 @@ export function useBackupsActions() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.backups.config });
       await queryClient.invalidateQueries({ queryKey: queryKeys.backups.status });
       await queryClient.invalidateQueries({ queryKey: queryKeys.backups.observability });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.backups.storage });
       toast.success(t('backups:configurationSaved'));
       return savedConfig;
     },
@@ -82,25 +83,10 @@ export function useBackupsActions() {
      },
   });
 
-  // Retention policy mutation. Uses the full config endpoint because
-  // PATCH /storage/retention applies one value to all three retention kinds.
-  const retentionMutation = useMutation({
-    mutationFn: backupService.saveConfig,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.backups.config });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.backups.storage });
-      toast.success(t('backups:retentionPolicySaved'));
-    },
-     onError: (error) => {
-       toast.error(getErrorMessage(error, t('backups:couldNotSaveRetentionPolicy')));
-     },
-  });
-
   return {
     saveConfigMutation,
     createMutation,
     restoreMutation,
     deleteMutation,
-    retentionMutation,
   };
 }

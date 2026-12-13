@@ -123,14 +123,12 @@
     "desc": "How many backups of each type to keep. When a new backup is taken, the oldest of that type beyond this count are deleted.",
     "manual": "Manual backups",
     "auto": "Automatic backups",
-    "preRestore": "Pre-restore snapshots",
-    "save": "Save retention"
+    "preRestore": "Pre-restore snapshots"
   },
   "configurationSaved": "Backup schedule saved",
   "backupCreated": "Backup created",
   "backupRestored": "Backup restored",
   "backupDeleted": "Backup deleted",
-  "retentionPolicySaved": "Retention saved",
   "preRestoreBackupNotice": "Pre-restore snapshot taken: {{id}}",
   "backupIdentifierInvalid": "The backup has no valid identifier",
   "backupCronRequired": "Enter a cron expression for a one-off schedule",
@@ -139,7 +137,6 @@
   "couldNotCreateBackup": "Could not create the backup",
   "couldNotRestoreBackup": "Could not restore the backup",
   "couldNotDeleteBackup": "Could not delete the backup",
-  "couldNotSaveRetentionPolicy": "Could not save the retention",
   "couldNotSaveBackupConfiguration": "Could not save the backup schedule",
   "restic": {
     "title": "Off-host backups (Restic)",
@@ -229,5 +226,19 @@
       "local_backup_failed": "Local backup failed first"
     },
     "restoreSnapshot": "Restore snapshot {{id}}"
+  },
+  "automatic": {
+    "title": "Automatic backups",
+    "desc": "How often NRCC takes a backup on its own, and how many of each kind it keeps.",
+    "edit": "Edit",
+    "states": {
+      "scheduled": "Scheduled",
+      "unscheduled": "Off",
+      "failed": "Last run failed"
+    },
+    "sheetDesc": "Changes apply from the next run. Retention also prunes existing backups when the next one is taken.",
+    "retentionSummary": "{{manual}} manual · {{auto}} automatic · {{preRestore}} pre-restore",
+    "save": "Save",
+    "retentionInvalid": "A whole number from 1 to 3650."
   }
 }
