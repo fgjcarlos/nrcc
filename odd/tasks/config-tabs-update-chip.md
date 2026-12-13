@@ -9,11 +9,17 @@ and add a global update indicator per 04-avisos-actualizacion.html. Artboards 02
 - S2: The configuration header shows compact stat cards like the overview page ("No tiene tantos divs chulos como en resumen"): Node-RED version, config source, editable/read-only + revision, pending changes.
 - S3: A header chip signals pending updates for both Node-RED and libraries: "Que marque que hay una actualización pendiente, tanto de no de red ... pero de las bibliotecas y librerías. Eso sí que debería aparecer arriba, con un chip o algo." Clicking lists each source and links to its page.
 - S4: Badges with counts in the sidebar (Node-RED section) and in the Node-RED sub-navigation (Bibliotecas, Actualizaciones). Admin only (those pages are admin-only).
+- S5: Tabs and the active panel sit inside one card; the change circuit is a compact card in a right column (steps + Review/Discard) from ~1024px (lg), per artboard 01. User: "Para mi sigue igual, no se corresponde con los wireframes".
+- S6: Each form tab shows a count badge of its pending changes (e.g. "Básico 2"), and a visual divider separates form tabs (Básico, TLS, Logging, Tema) from tool tabs (Presets, settings.js), per artboard 01.
+- S7: Configuration status tiles are compact (value ~18px, lower height) instead of the overview StatTile size, per artboard 01.
+- S8: Configuration form fields render as rows: label (with settings key) on the left, input in the middle, field status chip (pending / restart) on the right; stacked on narrow screens. Per artboard 01.
 
 ## Tasks
 
 - T1 (S1, S2) inline — config page tabs + stat cards — commit: 5d59433
 - T2 (S3, S4) inline — unified update chip + nav badges — commit: 73f03b7
+- T3 (S5, S6, S7) worker — card layout, side circuit, tab badges + divider, compact tiles — commit: pending
+- T4 (S8) worker — form fields as rows — commit: pending
 
 ## Log
 
@@ -27,3 +33,4 @@ and add a global update indicator per 04-avisos-actualizacion.html. Artboards 02
 - L8: PR https://github.com/fgjcarlos/nrcc/pull/19 opened; VPS container nrcc-nrcc-1 rebuilt from the branch (healthy, new bundle served on :3001). go test ./... ok; vitest 872 passed/1 skipped; typecheck, lint (0 errors), i18n:check ok after 78a5ea2.
 - L9: CI on PR #19 green (12/12) after 38de0f8 fixed the a11y e2e that still clicked the removed settings.js disclosure; local a11y spec 24/24.
 - L10: User screenshot at ~1220px showed tiles 2x2 and circuit strip above tabs (below xl). Fixed in ffb61d0: tiles 4 cols from md, circuit after the form in DOM, tab labels localized (configuration:tabs.*). Layout-order test RED on old code, GREEN now. VPS redeployed (index-BGHOGrK4.js); CI 12/12 green.
+- L11: "Para mi sigue igual, no se corresponde con los wireframes: http://100.68.15.2:8080/1eGLKglVu7FSPelw7A4ijl2JPoRRiLaF/d/ajustes-node-red/" — user selected all four fidelity fixes: "Tarjeta + circuito compacto a la derecha", "Badge de cambios en tabs + divisor", "Tarjetas de estado compactas", "Campos en filas (etiqueta | input | chip)". Added S5-S8, T3, T4.
