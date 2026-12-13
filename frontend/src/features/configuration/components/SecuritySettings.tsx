@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { InputField, ToggleField, FieldLabel } from './FormFields';
+import { FieldList, FieldRow, InputField, ToggleField, FieldLabel } from './FormFields';
 import { FieldStatusChip } from './FieldStatusChip';
 import { Textarea } from '@/shared/components/ui';
 import { DEFAULT_HTTP_NODE_CORS_METHODS, HTTP_NODE_CORS_METHODS } from '@/shared/types';
@@ -51,41 +51,31 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
     <div className="space-y-6">
       <div>
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:credentialEncryption')}</h4>
-        <div className="space-y-1">
-          <InputField
-            label={t('configuration:fields.credentialSecret.label')}
-            field="credentialSecret"
-            value={settings.credentialSecret ?? ''}
-            onChange={(v) => onUpdate('credentialSecret', v as string)}
-            type="password"
-            placeholder={t('configuration:fields.credentialSecret.placeholder')}
-            help={t('configuration:fields.credentialSecret.help')}
-            disabled={disabled}
-            error={fieldErrors?.credentialSecret?.state === 'invalid'}
-          />
-          <FieldStatusChip
-            validation={fieldErrors?.credentialSecret ?? { state: 'valid' }}
-            fieldKey="credentialSecret"
-          />
-        </div>
+        <InputField
+          label={t('configuration:fields.credentialSecret.label')}
+          field="credentialSecret"
+          value={settings.credentialSecret ?? ''}
+          onChange={(v) => onUpdate('credentialSecret', v as string)}
+          type="password"
+          placeholder={t('configuration:fields.credentialSecret.placeholder')}
+          help={t('configuration:fields.credentialSecret.help')}
+          disabled={disabled}
+          error={fieldErrors?.credentialSecret?.state === 'invalid'}
+          status={<FieldStatusChip validation={fieldErrors?.credentialSecret ?? { state: 'valid' }} fieldKey="credentialSecret" />}
+        />
       </div>
 
       <div>
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:httpsRedirect')}</h4>
-        <div className="space-y-1">
-          <ToggleField
-            label={t('configuration:fields.requireHttps.label')}
-            field="requireHttps"
-            value={settings.requireHttps ?? false}
-            onChange={(v) => onUpdate('requireHttps', v)}
-            help={t('configuration:fields.requireHttps.help')}
-            disabled={disabled}
-          />
-          <FieldStatusChip
-            validation={fieldErrors?.requireHttps ?? { state: 'valid' }}
-            fieldKey="requireHttps"
-          />
-        </div>
+        <ToggleField
+          label={t('configuration:fields.requireHttps.label')}
+          field="requireHttps"
+          value={settings.requireHttps ?? false}
+          onChange={(v) => onUpdate('requireHttps', v)}
+          help={t('configuration:fields.requireHttps.help')}
+          disabled={disabled}
+          status={<FieldStatusChip validation={fieldErrors?.requireHttps ?? { state: 'valid' }} fieldKey="requireHttps" />}
+        />
       </div>
 
       {/* TLS settings. Each input is an on-disk path rendered as
@@ -108,78 +98,65 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
         ) : (
           <>
             <p className="mb-3 text-xs text-ds-text-muted">{t('configuration:tls.description')}</p>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-1">
-                <InputField
-                  label={t('configuration:fields.httpsKey.label')}
-                  field="httpsKey"
-                  value={settings.httpsKey ?? ''}
-                  onChange={(v) => onUpdate('httpsKey', v as string)}
-                  placeholder="/etc/node-red/key.pem"
-                  help={t('configuration:fields.httpsKey.help')}
-                  disabled={disabled}
-                  error={fieldErrors?.httpsKey?.state === 'invalid'}
-                />
-                <FieldStatusChip validation={fieldErrors?.httpsKey ?? { state: 'valid' }} fieldKey="httpsKey" />
-              </div>
-              <div className="space-y-1">
-                <InputField
-                  label={t('configuration:fields.httpsCert.label')}
-                  field="httpsCert"
-                  value={settings.httpsCert ?? ''}
-                  onChange={(v) => onUpdate('httpsCert', v as string)}
-                  placeholder="/etc/node-red/cert.pem"
-                  help={t('configuration:fields.httpsCert.help')}
-                  disabled={disabled}
-                  error={fieldErrors?.httpsCert?.state === 'invalid'}
-                />
-                <FieldStatusChip validation={fieldErrors?.httpsCert ?? { state: 'valid' }} fieldKey="httpsCert" />
-              </div>
-              <div className="space-y-1">
-                <InputField
-                  label={t('configuration:fields.httpsCA.label')}
-                  field="httpsCA"
-                  value={settings.httpsCA ?? ''}
-                  onChange={(v) => onUpdate('httpsCA', v as string)}
-                  placeholder="/etc/node-red/ca.pem"
-                  help={t('configuration:fields.httpsCA.help')}
-                  disabled={disabled}
-                  error={fieldErrors?.httpsCA?.state === 'invalid'}
-                />
-                <FieldStatusChip validation={fieldErrors?.httpsCA ?? { state: 'valid' }} fieldKey="httpsCA" />
-              </div>
-              <div className="space-y-1">
-                <InputField
-                  label={t('configuration:fields.httpsPort.label')}
-                  field="httpsPort"
-                  value={settings.httpsPort ?? 0}
-                  onChange={(v) => onUpdate('httpsPort', v as number)}
-                  type="number"
-                  placeholder="1880"
-                  help={t('configuration:fields.httpsPort.help')}
-                  disabled={disabled}
-                  error={fieldErrors?.httpsPort?.state === 'invalid'}
-                />
-                <FieldStatusChip validation={fieldErrors?.httpsPort ?? { state: 'valid' }} fieldKey="httpsPort" />
-              </div>
-              <div className="md:col-span-2 space-y-1">
-                <InputField
-                  label={t('configuration:fields.httpsPassphrase.label')}
-                  field="httpsPassphrase"
-                  value={settings.httpsPassphrase ?? ''}
-                  onChange={(v) => onUpdate('httpsPassphrase', v as string)}
-                  type="password"
-                  placeholder={t('configuration:fields.httpsPassphrase.placeholder')}
-                  help={t('configuration:fields.httpsPassphrase.help')}
-                  disabled={disabled}
-                  error={fieldErrors?.httpsPassphrase?.state === 'invalid'}
-                />
-                <FieldStatusChip
-                  validation={fieldErrors?.httpsPassphrase ?? { state: 'valid' }}
-                  fieldKey="httpsPassphrase"
-                />
-              </div>
-            </div>
+            <FieldList>
+              <InputField
+                label={t('configuration:fields.httpsKey.label')}
+                field="httpsKey"
+                value={settings.httpsKey ?? ''}
+                onChange={(v) => onUpdate('httpsKey', v as string)}
+                placeholder="/etc/node-red/key.pem"
+                help={t('configuration:fields.httpsKey.help')}
+                disabled={disabled}
+                error={fieldErrors?.httpsKey?.state === 'invalid'}
+                status={<FieldStatusChip validation={fieldErrors?.httpsKey ?? { state: 'valid' }} fieldKey="httpsKey" />}
+              />
+              <InputField
+                label={t('configuration:fields.httpsCert.label')}
+                field="httpsCert"
+                value={settings.httpsCert ?? ''}
+                onChange={(v) => onUpdate('httpsCert', v as string)}
+                placeholder="/etc/node-red/cert.pem"
+                help={t('configuration:fields.httpsCert.help')}
+                disabled={disabled}
+                error={fieldErrors?.httpsCert?.state === 'invalid'}
+                status={<FieldStatusChip validation={fieldErrors?.httpsCert ?? { state: 'valid' }} fieldKey="httpsCert" />}
+              />
+              <InputField
+                label={t('configuration:fields.httpsCA.label')}
+                field="httpsCA"
+                value={settings.httpsCA ?? ''}
+                onChange={(v) => onUpdate('httpsCA', v as string)}
+                placeholder="/etc/node-red/ca.pem"
+                help={t('configuration:fields.httpsCA.help')}
+                disabled={disabled}
+                error={fieldErrors?.httpsCA?.state === 'invalid'}
+                status={<FieldStatusChip validation={fieldErrors?.httpsCA ?? { state: 'valid' }} fieldKey="httpsCA" />}
+              />
+              <InputField
+                label={t('configuration:fields.httpsPort.label')}
+                field="httpsPort"
+                value={settings.httpsPort ?? 0}
+                onChange={(v) => onUpdate('httpsPort', v as number)}
+                type="number"
+                placeholder="1880"
+                help={t('configuration:fields.httpsPort.help')}
+                disabled={disabled}
+                error={fieldErrors?.httpsPort?.state === 'invalid'}
+                status={<FieldStatusChip validation={fieldErrors?.httpsPort ?? { state: 'valid' }} fieldKey="httpsPort" />}
+              />
+              <InputField
+                label={t('configuration:fields.httpsPassphrase.label')}
+                field="httpsPassphrase"
+                value={settings.httpsPassphrase ?? ''}
+                onChange={(v) => onUpdate('httpsPassphrase', v as string)}
+                type="password"
+                placeholder={t('configuration:fields.httpsPassphrase.placeholder')}
+                help={t('configuration:fields.httpsPassphrase.help')}
+                disabled={disabled}
+                error={fieldErrors?.httpsPassphrase?.state === 'invalid'}
+                status={<FieldStatusChip validation={fieldErrors?.httpsPassphrase ?? { state: 'valid' }} fieldKey="httpsPassphrase" />}
+              />
+            </FieldList>
           </>
         )}
       </div>
@@ -202,74 +179,73 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
         ) : (
           <div className="space-y-3">
             <p className="text-xs text-ds-text-muted">{t('configuration:httpNodeCors.description')}</p>
-            <ToggleField
-              label={t('configuration:httpNodeCors.enable')}
-              field="httpNodeCorsEnabled"
-              value={settings.httpNodeCorsEnabled ?? false}
-              onChange={(v) => onUpdate('httpNodeCorsEnabled', v)}
-              help={t('configuration:httpNodeCors.enableHelp')}
-              disabled={disabled}
-            />
-            {settings.httpNodeCorsEnabled && (
-              <div className="space-y-4">
-                <div className="space-y-1">
-                  <FieldLabel label={t('configuration:httpNodeCors.origins')} settingKey="httpNodeCors.origin" htmlFor="cfg-httpNodeCorsOrigins" />
-                  <Textarea
-                    id="cfg-httpNodeCorsOrigins"
-                    value={settings.httpNodeCorsOrigins ?? ''}
-                    onChange={(e) => onUpdate('httpNodeCorsOrigins', e.target.value)}
-                    placeholder={t('configuration:httpNodeCors.originsPlaceholder')}
+            <FieldList>
+              <ToggleField
+                label={t('configuration:httpNodeCors.enable')}
+                field="httpNodeCorsEnabled"
+                value={settings.httpNodeCorsEnabled ?? false}
+                onChange={(v) => onUpdate('httpNodeCorsEnabled', v)}
+                help={t('configuration:httpNodeCors.enableHelp')}
+                disabled={disabled}
+              />
+              {settings.httpNodeCorsEnabled && (
+                <>
+                  <FieldRow label={<FieldLabel label={t('configuration:httpNodeCors.origins')} settingKey="httpNodeCors.origin" htmlFor="cfg-httpNodeCorsOrigins" />}>
+                    <Textarea
+                      id="cfg-httpNodeCorsOrigins"
+                      value={settings.httpNodeCorsOrigins ?? ''}
+                      onChange={(e) => onUpdate('httpNodeCorsOrigins', e.target.value)}
+                      placeholder={t('configuration:httpNodeCors.originsPlaceholder')}
+                      disabled={disabled}
+                      rows={3}
+                    />
+                    <p className="text-xs text-ds-text-muted">{t('configuration:httpNodeCors.originsHelp')}</p>
+                  </FieldRow>
+
+                  <FieldRow label={<span id="cfg-httpNodeCorsMethods-label" className="text-xs text-ds-text-secondary">{t('configuration:httpNodeCors.methods')}</span>}>
+                    <div role="group" aria-labelledby="cfg-httpNodeCorsMethods-label" className="flex flex-wrap gap-x-4 gap-y-1">
+                      {HTTP_NODE_CORS_METHODS.map((method) => (
+                        <label key={method} className="flex items-center gap-1.5 text-xs text-ds-text-secondary">
+                          <input
+                            type="checkbox"
+                            checked={methods.includes(method)}
+                            onChange={() => toggleMethod(method)}
+                            disabled={disabled}
+                          />
+                          {method}
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-ds-text-muted">{t('configuration:httpNodeCors.methodsHelp')}</p>
+                  </FieldRow>
+
+                  <ToggleField
+                    label={t('configuration:httpNodeCors.credentials')}
+                    field="httpNodeCorsCredentials"
+                    value={settings.httpNodeCorsCredentials ?? false}
+                    onChange={(v) => onUpdate('httpNodeCorsCredentials', v)}
+                    help={t('configuration:httpNodeCors.credentialsHelp')}
                     disabled={disabled}
-                    rows={3}
                   />
-                  <p className="text-xs text-ds-text-muted">{t('configuration:httpNodeCors.originsHelp')}</p>
-                </div>
 
-                <fieldset className="space-y-1">
-                  <legend className="text-xs text-ds-text-secondary">{t('configuration:httpNodeCors.methods')}</legend>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1">
-                    {HTTP_NODE_CORS_METHODS.map((method) => (
-                      <label key={method} className="flex items-center gap-1.5 text-xs text-ds-text-secondary">
-                        <input
-                          type="checkbox"
-                          checked={methods.includes(method)}
-                          onChange={() => toggleMethod(method)}
-                          disabled={disabled}
-                        />
-                        {method}
-                      </label>
-                    ))}
-                  </div>
-                  <p className="text-xs text-ds-text-muted">{t('configuration:httpNodeCors.methodsHelp')}</p>
-                </fieldset>
-
-                <ToggleField
-                  label={t('configuration:httpNodeCors.credentials')}
-                  field="httpNodeCorsCredentials"
-                  value={settings.httpNodeCorsCredentials ?? false}
-                  onChange={(v) => onUpdate('httpNodeCorsCredentials', v)}
-                  help={t('configuration:httpNodeCors.credentialsHelp')}
-                  disabled={disabled}
-                />
-
-                <InputField
-                  label={t('configuration:httpNodeCors.allowedHeaders')}
-                  field="httpNodeCorsAllowedHeaders"
-                  value={settings.httpNodeCorsAllowedHeaders ?? ''}
-                  onChange={(v) => onUpdate('httpNodeCorsAllowedHeaders', v as string)}
-                  placeholder={t('configuration:httpNodeCors.allowedHeadersPlaceholder')}
-                  help={t('configuration:httpNodeCors.allowedHeadersHelp')}
-                  disabled={disabled}
-                />
-
-                {origins.includes('*') && (
-                  <p role="alert" className="rounded-box border border-ds-warning/40 bg-ds-warning/10 px-3 py-2 text-sm text-ds-on-tint-warning">
-                    {settings.httpNodeCorsCredentials
-                      ? t('configuration:httpNodeCors.wildcardCredentialsWarning')
-                      : t('configuration:httpNodeCors.wildcardWarning')}
-                  </p>
-                )}
-              </div>
+                  <InputField
+                    label={t('configuration:httpNodeCors.allowedHeaders')}
+                    field="httpNodeCorsAllowedHeaders"
+                    value={settings.httpNodeCorsAllowedHeaders ?? ''}
+                    onChange={(v) => onUpdate('httpNodeCorsAllowedHeaders', v as string)}
+                    placeholder={t('configuration:httpNodeCors.allowedHeadersPlaceholder')}
+                    help={t('configuration:httpNodeCors.allowedHeadersHelp')}
+                    disabled={disabled}
+                  />
+                </>
+              )}
+            </FieldList>
+            {settings.httpNodeCorsEnabled && origins.includes('*') && (
+              <p role="alert" className="rounded-box border border-ds-warning/40 bg-ds-warning/10 px-3 py-2 text-sm text-ds-on-tint-warning">
+                {settings.httpNodeCorsCredentials
+                  ? t('configuration:httpNodeCors.wildcardCredentialsWarning')
+                  : t('configuration:httpNodeCors.wildcardWarning')}
+              </p>
             )}
           </div>
         )}

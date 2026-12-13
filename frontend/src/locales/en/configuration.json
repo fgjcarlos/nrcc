@@ -8,7 +8,6 @@
   "advanced": {
     "title": "Advanced settings.js",
     "description": "Edit the live settings.js file detected by nrcc. A backup is created automatically before saving.",
-    "disclosure": "Show the settings.js editor",
     "lastBackup": "Last backup: {{path}}",
     "unlockToEdit": "Unlock to edit settings.js",
     "unlockDialogTitle": "Edit Node-RED settings.js directly",
@@ -404,5 +403,22 @@
     "replace": "Replace {{label}}",
     "remove": "Remove {{label}}"
   },
-  "rawSaved": "settings.js saved"
+  "rawSaved": "settings.js saved",
+  "stats": {
+    "label": "Configuration status",
+    "editing": "Editing",
+    "pending": "Pending changes",
+    "restartDetail_one": "{{count}} needs a restart",
+    "restartDetail_other": "{{count}} need a restart"
+  },
+  "tabs": {
+    "basic": "Basic",
+    "tls": "TLS & Secrets",
+    "logging": "Logging",
+    "editor": "Editor Theme",
+    "presets": "Presets",
+    "raw": "settings.js",
+    "pending_one": "{{count}} pending change",
+    "pending_other": "{{count}} pending changes"
+  }
 }

@@ -8,7 +8,6 @@
   "advanced": {
     "title": "Ajustes avanzados de settings.js",
     "description": "Edita el archivo settings.js detectado por nrcc. Se crea un respaldo automáticamente antes de guardar.",
-    "disclosure": "Mostrar el editor de settings.js",
     "lastBackup": "Último respaldo: {{path}}",
     "unlockToEdit": "Desbloquear para editar settings.js",
     "unlockDialogTitle": "Editar Node-RED settings.js directamente",
@@ -404,5 +403,22 @@
     "replace": "Cambiar {{label}}",
     "remove": "Quitar {{label}}"
   },
-  "rawSaved": "settings.js guardado"
+  "rawSaved": "settings.js guardado",
+  "stats": {
+    "label": "Estado de la configuración",
+    "editing": "Edición",
+    "pending": "Cambios pendientes",
+    "restartDetail_one": "{{count}} requiere reinicio",
+    "restartDetail_other": "{{count}} requieren reinicio"
+  },
+  "tabs": {
+    "basic": "Básico",
+    "tls": "TLS y secretos",
+    "logging": "Logging",
+    "editor": "Tema del editor",
+    "presets": "Presets",
+    "raw": "settings.js",
+    "pending_one": "{{count}} cambio pendiente",
+    "pending_other": "{{count}} cambios pendientes"
+  }
 }

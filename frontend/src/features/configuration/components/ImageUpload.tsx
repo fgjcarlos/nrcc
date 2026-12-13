@@ -5,7 +5,7 @@ import { fileService } from '@/features/configuration/services';
 import { cn } from '@/shared/lib';
 import { useT } from '@/i18n';
 import type { NodeRedConfigFormData } from '@/shared/types';
-import { FieldLabel } from './FormFields';
+import { FieldLabel, FieldRow } from './FormFields';
 import { SETTINGS_KEYS } from '../lib/fieldLabels';
 
 interface ImageUploadProps {
@@ -80,9 +80,7 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
   };
 
   return (
-    <div className="space-y-2">
-      <FieldLabel label={label} settingKey={field ? SETTINGS_KEYS[field] : undefined} />
-      
+    <FieldRow label={<FieldLabel label={label} settingKey={field ? SETTINGS_KEYS[field] : undefined} />}>
       {preview ? (
         <div className="relative group overflow-hidden rounded-box border border-border">
           <img
@@ -147,6 +145,6 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
       />
       
       {help && <p className="text-xs text-ds-text-muted">{help}</p>}
-    </div>
+    </FieldRow>
   );
 }

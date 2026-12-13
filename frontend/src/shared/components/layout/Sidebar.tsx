@@ -13,9 +13,11 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useT } from '@/i18n';
 import { NrccMark } from '@/shared/components/NrccMark';
 import { UserMenu } from './UserMenu';
+import { usePendingUpdates } from '@/features/updates/hooks/usePendingUpdates';
+import { CountBadge } from '@/shared/components/ui';
 import { SECTIONS, type SectionId } from '@/shared/constants/routes';
 
-type NavItemDef = { to: string; prefix: string; labelKey: string; icon: ComponentType<{ className?: string }> };
+type NavItemDef = { to: string; prefix: string; labelKey: string; icon: ComponentType<{ className?: string }>; badgeCount?: number };
 
 const SECTION_ICONS: Record<SectionId, ComponentType<{ className?: string }>> = {
   overview: LayoutGrid,
@@ -30,6 +32,8 @@ function NavItem({ item, iconOnly, onNavigate }: { item: NavItemDef; iconOnly: b
   const { t } = useT();
   const { pathname } = useLocation();
   const label = t(item.labelKey);
+  const badgeCount = item.badgeCount ?? 0;
+  const badgeLabel = t('updates:badge', { count: badgeCount });
   // A section stays active on every one of its pages.
   const isActive = pathname === item.prefix || pathname.startsWith(`${item.prefix}/`);
   return (
@@ -38,16 +42,17 @@ function NavItem({ item, iconOnly, onNavigate }: { item: NavItemDef; iconOnly: b
         to={item.to}
         onClick={onNavigate}
         title={iconOnly ? label : undefined}
-        aria-label={iconOnly ? label : undefined}
+        aria-label={iconOnly ? (badgeCount > 0 ? `${label}, ${badgeLabel}` : label) : undefined}
         aria-current={isActive ? 'page' : undefined}
         className={cn(
-          'rail-control flex min-h-11 items-center gap-3 rounded-field px-3 text-sm font-medium transition-colors duration-150',
+          'rail-control relative flex min-h-11 items-center gap-3 rounded-field px-3 text-sm font-medium transition-colors duration-150',
           iconOnly && 'justify-center px-0',
           isActive && 'sidebar-nav-link-active font-semibold',
         )}
       >
         <item.icon className="h-5 w-5 shrink-0 stroke-[1.8]" aria-hidden="true" />
         {!iconOnly && <span className="truncate">{label}</span>}
+        <CountBadge count={badgeCount} label={badgeLabel} className={iconOnly ? 'absolute right-1 top-1 h-4 min-w-4 px-1 text-[10px]' : 'ml-auto'} />
       </Link>
     </li>
   );
@@ -72,6 +77,7 @@ export function Sidebar({ mode = 'rail', onClose, collapsed = false }: SidebarPr
   const navigate = useNavigate();
   const { t } = useT();
   const isAdmin = user?.role === 'admin';
+  const pending = usePendingUpdates();
   const isDrawer = mode === 'drawer';
 
   const iconOnly = collapsed && !isDrawer;
@@ -109,7 +115,7 @@ export function Sidebar({ mode = 'rail', onClose, collapsed = false }: SidebarPr
           {SECTIONS.filter((section) => isAdmin || !section.adminOnly).map((section) => (
             <NavItem
               key={section.id}
-              item={{ to: section.to, prefix: section.prefix, labelKey: section.labelKey, icon: SECTION_ICONS[section.id] }}
+              item={{ to: section.to, prefix: section.prefix, labelKey: section.labelKey, icon: SECTION_ICONS[section.id], badgeCount: section.id === 'nodeRed' ? pending.total : 0 }}
               iconOnly={iconOnly}
               onNavigate={onClose}
             />

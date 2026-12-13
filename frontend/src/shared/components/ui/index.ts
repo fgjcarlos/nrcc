@@ -19,3 +19,4 @@ export { Sparkline } from './Sparkline';
 export { levelFor, sparklinePaths, LEVEL_COLOR } from './sparklineMath';
 export type { StatLevel } from './sparklineMath';
 export { Sheet, SheetBody, SheetCancel, SheetFooter, type SheetProps } from './Sheet';
+export { CountBadge, type CountBadgeProps } from './CountBadge';

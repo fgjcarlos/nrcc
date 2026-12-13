@@ -16,21 +16,22 @@ import { ReviewChangesPanel } from './ReviewChangesPanel';
 import { ChangeCircuit } from './ChangeCircuit';
 import { applyErrorCode, deriveCircuit, type ApplyRun } from '../lib/changeCircuit';
 import { SETTINGS_KEYS } from '../lib/fieldLabels';
+import { pendingCountsByTab } from '../lib/sectionFields';
 
 /** Form field names to the settings.js keys shown as circuit designators. */
 const settingsKeys = (fields: string[]) =>
   fields.map((f) => SETTINGS_KEYS[f as keyof NodeRedConfigFormData] ?? f);
 
 import {
-  Server, Shield, Activity, Palette,
-  Save, Lock, LockOpen, ChevronDown
+  Server, Shield, Activity, Palette, Package, FileCode,
+  Save, Lock, LockOpen
 } from 'lucide-react';
 import { useConfigurationData, useConfigurationActions, useConfigurationDiff, useConfigurationSave, fieldValidationMap } from '../hooks';
 import { useT } from '@/i18n';
 import type { HostStatusWithCodes } from '@/features/bootstrap/types';
 import { ConfirmationDialog } from '@/shared/components/ConfirmationDialog';
 import { LoadingBoundary } from '@/shared/components/feedback';
-import { TabPanel, Tabs } from '@/shared/components/ui';
+import { StatTile, TabPanel, Tabs } from '@/shared/components/ui';
 
 // ============================================
 // Sections Configuration
@@ -57,6 +58,9 @@ const SECTIONS: Section[] = [
   { id: 'tls', label: 'TLS & Secrets', icon: Shield, component: SecuritySettings },
   { id: 'logging', label: 'Logging', icon: Activity, component: LoggingSettings },
   { id: 'editor', label: 'Editor Theme', icon: Palette, component: EditorThemeSettings },
+  // Tools outside the change circuit: rendered by the view itself, one panel at a time.
+  { id: 'presets', label: 'Presets', icon: Package },
+  { id: 'raw', label: 'settings.js', icon: FileCode },
 ];
 
 // ============================================
@@ -357,6 +361,7 @@ export function ConfigurationView() {
       ? errorMessage(actions.saveRawSettingsMutation.error)
       : null;
   const revision = data.settingsDoc?.revision?.fingerprint;
+  const tabCounts = pendingCountsByTab(diff.fields);
   const restartCount = Object.values(diff.fields).filter((f) => f.pending && f.restart === 'hard').length;
   // Localize each backend recommendation by its stable code (shared with Host & environment); unknown codes keep the backend text.
   const host = data.hostStatus as HostStatusWithCodes | undefined;
@@ -364,6 +369,106 @@ export function ConfigurationView() {
     const key = `bootstrap:recommendation.${host?.recommendationCodes?.[index]}`;
     return host?.recommendationCodes?.[index] && i18n.exists(key) ? t(key) : message;
   });
+  // Raw settings.js editor (gated): its own tab, outside the change circuit.
+  const rawEditor = (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <h2 id={rawSettingsHeadingId} className="text-sm font-semibold text-ds-text-primary">
+            {t('configuration:advanced.title')}
+          </h2>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ds-text-primary">
+            {t('configuration:advanced.directEdit')}
+          </p>
+          <p className="text-sm text-ds-text-secondary">
+            {t('configuration:advanced.description')}
+          </p>
+        </div>
+        {data.settingsDoc?.backupPath && (
+          <span className="min-w-0 break-all text-xs text-ds-text-muted">
+            {t('configuration:advanced.lastBackup', { path: data.settingsDoc.backupPath })}
+          </span>
+        )}
+      </div>
+
+        <div className="space-y-4">
+          {/* Locked is the safe default, so the banner is neutral ink with the
+              unlock control beside its text. A leading control-border rule,
+              not a box: it sits flat on the sheet (DESIGN.md Lock banner). */}
+          {!rawEditorUnlocked && (
+            <div
+              data-testid="raw-settings-locked-banner"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-[var(--ds-border-strong)] py-1 pl-3 text-sm text-ds-text-secondary"
+            >
+              <Lock className="h-4 w-4 shrink-0 text-ds-text-primary" aria-hidden="true" />
+              <span className="min-w-0 flex-[1_1_14rem]">{t('configuration:advanced.lockedBadge')}</span>
+              <button
+                type="button"
+                onClick={() => setUnlockDialogOpen(true)}
+                disabled={!data.settingsDoc?.writable || actions.saveRawSettingsMutation.isPending}
+                data-testid="raw-settings-unlock-btn"
+                className="action-btn-secondary min-h-9 text-sm"
+              >
+                <LockOpen className="h-4 w-4" aria-hidden="true" />
+                {t('configuration:advanced.unlockToEdit')}
+              </button>
+            </div>
+          )}
+
+          <textarea
+            value={rawSettingsContent}
+            onChange={(event) => {
+              if (!rawEditorUnlocked) return;
+              setRawSettingsContent(event.target.value);
+              setRawParseError(null);
+              if (actions.saveRawSettingsMutation.error) actions.saveRawSettingsMutation.reset();
+            }}
+            readOnly={!rawEditorUnlocked}
+            aria-readonly={!rawEditorUnlocked}
+            aria-labelledby={rawSettingsHeadingId}
+            aria-invalid={rawError ? true : undefined}
+            aria-describedby={rawError ? rawErrorId : undefined}
+            // Sized to the source: one row per line between 8 and 24, then scroll.
+            rows={Math.min(Math.max(rawSettingsContent.split('\n').length, 8), 24)}
+            className={cn(
+              'w-full resize-y overflow-auto rounded-box border border-border p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary',
+              rawEditorUnlocked ? 'bg-base-100 text-base-content' : 'cursor-not-allowed bg-ds-bg-base text-ds-text-secondary'
+            )}
+            spellCheck={false}
+          />
+          {rawError && (
+            <p id={rawErrorId} role="alert" className="text-sm text-ds-on-tint-error" data-testid="raw-settings-error">
+              {rawError}
+            </p>
+          )}
+
+          {rawEditorUnlocked && (
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleCancelRawEdit}
+                disabled={actions.saveRawSettingsMutation.isPending}
+                data-testid="raw-settings-cancel-btn"
+                className="action-btn-secondary"
+              >
+                {t('configuration:advanced.cancelEdit')}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSaveRawSettingsLocked(rawSettingsContent)}
+                disabled={!data.settingsDoc?.writable || actions.saveRawSettingsMutation.isPending}
+                data-testid="raw-settings-save-btn"
+                className="action-btn-primary"
+              >
+                <Save className="w-4 h-4" />
+                {actions.saveRawSettingsMutation.isPending ? t('configuration:advanced.savingRaw') : t('configuration:advanced.saveRaw')}
+              </button>
+            </div>
+          )}
+        </div>
+    </div>
+  );
+
   const configViewState = data.configLoading
     ? { status: 'pending' as const }
     : data.configError
@@ -391,54 +496,96 @@ export function ConfigurationView() {
             </span>
           )
         }
-        status={
-          data.hostStatus && (
-            <p className="text-sm text-ds-text-secondary" data-testid="configuration-runtime-status">
-              <span className="font-mono tabular-nums">
-                {`Node-RED ${data.hostStatus.configuration?.runtimeVersion || data.hostStatus.nodeRed.version || t('common:unknown')}`}
-              </span>
-              {' · '}
-              <strong className={cn('font-semibold', readOnly ? 'text-ds-on-tint-warning' : 'text-ds-on-tint-success')}>
-                {readOnly ? t('configuration:readOnly') : t('configuration:editable')}
-              </strong>
-            </p>
-          )
-        }
       >
-        {data.hostStatus && (
-          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ds-text-secondary">
-            <div className="flex gap-1">
-              <dt>{t('configuration:host.installationDetected')}:</dt>
-              <dd className="font-semibold text-ds-text-primary">
-                {data.hostStatus.nodeRed.mode}
-                {data.hostStatus.nodeRed.detected ? '' : ` ${t('configuration:host.nodeRedNotDetected')}`}
-              </dd>
-            </div>
-            <div className="flex gap-1">
-              <dt>{t('configuration:configSourceLabel')}:</dt>
-              <dd className="font-semibold text-ds-text-primary">
-                {data.hostStatus.configuration?.source || data.hostStatus.settings.source}
-              </dd>
-            </div>
-            {data.hostStatus.configuration?.reason && (
-              <div className="flex gap-1">
-                <dt>{t('configuration:editingLabel')}:</dt>
-                <dd>{data.hostStatus.configuration.reason}</dd>
-              </div>
-            )}
-          </dl>
+        {data.hostStatus?.configuration?.reason && (
+          <p className="text-xs text-ds-text-secondary">
+            {t('configuration:editingLabel')}: {data.hostStatus.configuration.reason}
+          </p>
         )}
         {recommendations.map((recommendation, index) => (
           <p key={index} className="text-xs text-ds-text-secondary">{recommendation}</p>
         ))}
       </ConfigurationHeader>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-6">
-      {/* T9 change circuit: first in reading order so it sits above the
-          form as a strip below xl; a sticky right column from xl up (from lg
-          the rail already takes 16rem, so a column would squeeze the form). */}
+      {/* Status at a glance: compact tiles, denser than the overview's. */}
+      {data.hostStatus && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label={t('configuration:stats.label')}>
+          <StatTile
+            compact
+            testId="config-stat-installation"
+            label={t('configuration:host.installationDetected')}
+            value={data.hostStatus.nodeRed.mode}
+            detail={data.hostStatus.nodeRed.detected
+              ? `Node-RED ${data.hostStatus.configuration?.runtimeVersion || data.hostStatus.nodeRed.version || t('common:unknown')}`
+              : t('configuration:host.nodeRedNotDetected')}
+          />
+          <StatTile
+            compact
+            testId="config-stat-source"
+            label={t('configuration:configSourceLabel')}
+            value={data.hostStatus.configuration?.source || data.hostStatus.settings.source}
+            detail={data.hostStatus.settings.path}
+          />
+          <StatTile
+            compact
+            testId="config-stat-editing"
+            label={t('configuration:stats.editing')}
+            value={readOnly ? t('configuration:readOnly') : t('configuration:editable')}
+            level={readOnly ? 'warn' : 'ok'}
+            tone={readOnly ? undefined : 'success'}
+          />
+          <StatTile
+            compact
+            testId="config-stat-pending"
+            label={t('configuration:stats.pending')}
+            value={String(diff.pendingCount)}
+            level={diff.pendingCount > 0 ? 'warn' : 'ok'}
+            detail={t('configuration:stats.restartDetail', { count: restartCount })}
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-6">
+      {/* One card holds the tablist and the active panel. */}
+      <div className="tile min-w-0 p-4 lg:col-start-1 lg:row-start-1">
+      {/* Sections: a WAI-ARIA tablist with roving tabindex. Pending counts badge the form tabs;
+          the tool tabs (Presets, settings.js) sit behind a divider, outside the change circuit. */}
+      <Tabs
+        label={t('configuration:sectionsLabel')}
+        idBase="config"
+        items={SECTIONS.map((section) => ({
+          ...section,
+          label: t(`configuration:tabs.${section.id}`),
+          // Text-only tabs (artboard 01) so all six fit on one row beside the circuit.
+          icon: undefined,
+          separatorBefore: section.id === 'presets',
+          count: tabCounts[section.id],
+          countLabel: t('configuration:tabs.pending', { count: tabCounts[section.id] ?? 0 }),
+        }))}
+        selected={activeTab}
+        onSelect={setActiveTab}
+        className="gap-x-0 [&_[role=tab]]:px-2 lg:max-xl:[&_[role=tab]]:text-[13px]"
+      />
+
+      <TabPanel idBase="config" selected={activeTab} className="pt-4">
+        {activeTab === 'presets' ? (
+          // Curated preset catalogue
+          <AdvancedSettings
+            rawContent={rawSettingsContent}
+            expectedRevision={expectedRevision}
+            onApplied={() => { void data.refetchConfig(); void data.refetchSettings(); }}
+          />
+        ) : activeTab === 'raw' ? rawEditor : readOnly ? (
+          <div className="border-l-2 border-ds-warning py-1 pl-3 text-sm text-ds-on-tint-warning" role="status">
+            {t('configuration:controlsUnavailable')}
+          </div>
+        ) : <ActiveComponent settings={formData} onUpdate={handleUpdateField} disabled={isSaving} configuredConsoleLevel={data.config?.runtimeConsoleLogging ? data.config.runtimeConsoleLogging.configuredLevel ?? undefined : data.config?.logging?.console?.level} runningConsoleLevel={data.config?.runtimeConsoleLogging?.runningLevel ?? undefined} runtimeConsoleLoggingStatus={data.config?.runtimeConsoleLogging?.status ?? 'unknown'} fieldErrors={fieldValidationMap(diff.fields)} />}
+      </TabPanel>
+      </div>
+      {/* T9 change circuit: a compact sticky card in the right column from lg up;
+          below lg it follows the tabs card so the tabs sit right under the status tiles. */}
       <ChangeCircuit
-        className="xl:col-start-2 xl:row-start-1"
+        className="lg:col-start-2 lg:row-start-1"
         circuit={circuit}
         pendingCount={diff.pendingCount}
         restartCount={restartCount}
@@ -446,140 +593,6 @@ export function ConfigurationView() {
         onReview={handleReview}
         onDiscard={diff.pendingCount > 0 && !isSaving ? handleReset : undefined}
       />
-
-      <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-1">
-      {/* Sections: a WAI-ARIA tablist with roving tabindex. */}
-      <Tabs
-        label={t('configuration:sectionsLabel')}
-        idBase="config"
-        items={SECTIONS}
-        selected={activeTab}
-        onSelect={setActiveTab}
-      />
-
-      <TabPanel idBase="config" selected={activeTab}>
-        {readOnly ? (
-          <div className="border-l-2 border-ds-warning py-1 pl-3 text-sm text-ds-on-tint-warning" role="status">
-            {t('configuration:controlsUnavailable')}
-          </div>
-        ) : <ActiveComponent settings={formData} onUpdate={handleUpdateField} disabled={isSaving} configuredConsoleLevel={data.config?.runtimeConsoleLogging ? data.config.runtimeConsoleLogging.configuredLevel ?? undefined : data.config?.logging?.console?.level} runningConsoleLevel={data.config?.runtimeConsoleLogging?.runningLevel ?? undefined} runtimeConsoleLoggingStatus={data.config?.runtimeConsoleLogging?.status ?? 'unknown'} fieldErrors={fieldValidationMap(diff.fields)} />}
-      </TabPanel>
-
-      {/* Curated preset catalogue */}
-      <AdvancedSettings
-        rawContent={rawSettingsContent}
-        expectedRevision={expectedRevision}
-        onApplied={() => { void data.refetchConfig(); void data.refetchSettings(); }}
-      />
-
-      {/* Raw Settings Editor (gated) */}
-      <div className="space-y-4 border-t border-ds-border-subtle pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <div className="min-w-0">
-            <h2 id={rawSettingsHeadingId} className="text-sm font-semibold text-ds-text-primary">
-              {t('configuration:advanced.title')}
-            </h2>
-            <p className="text-xs font-semibold uppercase tracking-wide text-ds-text-primary">
-              {t('configuration:advanced.directEdit')}
-            </p>
-            <p className="text-sm text-ds-text-secondary">
-              {t('configuration:advanced.description')}
-            </p>
-          </div>
-          {data.settingsDoc?.backupPath && (
-            <span className="min-w-0 break-all text-xs text-ds-text-muted">
-              {t('configuration:advanced.lastBackup', { path: data.settingsDoc.backupPath })}
-            </span>
-          )}
-        </div>
-
-        {/* The raw editor is an escape hatch: closed by default so it does
-            not compete with the form under every tab. Its heading and the
-            bypass statement above stay visible. */}
-        <details className="group" data-testid="raw-settings-disclosure">
-          <summary className="action-btn-secondary w-fit cursor-pointer list-none text-sm [&::-webkit-details-marker]:hidden">
-            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-            {t('configuration:advanced.disclosure')}
-          </summary>
-          <div className="mt-4 space-y-4">
-            {/* Locked is the safe default, so the banner is neutral ink with the
-                unlock control beside its text. A leading control-border rule,
-                not a box: it sits flat on the sheet (DESIGN.md Lock banner). */}
-            {!rawEditorUnlocked && (
-              <div
-                data-testid="raw-settings-locked-banner"
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-l-2 border-[var(--ds-border-strong)] py-1 pl-3 text-sm text-ds-text-secondary"
-              >
-                <Lock className="h-4 w-4 shrink-0 text-ds-text-primary" aria-hidden="true" />
-                <span className="min-w-0 flex-[1_1_14rem]">{t('configuration:advanced.lockedBadge')}</span>
-                <button
-                  type="button"
-                  onClick={() => setUnlockDialogOpen(true)}
-                  disabled={!data.settingsDoc?.writable || actions.saveRawSettingsMutation.isPending}
-                  data-testid="raw-settings-unlock-btn"
-                  className="action-btn-secondary min-h-9 text-sm"
-                >
-                  <LockOpen className="h-4 w-4" aria-hidden="true" />
-                  {t('configuration:advanced.unlockToEdit')}
-                </button>
-              </div>
-            )}
-
-            <textarea
-              value={rawSettingsContent}
-              onChange={(event) => {
-                if (!rawEditorUnlocked) return;
-                setRawSettingsContent(event.target.value);
-                setRawParseError(null);
-                if (actions.saveRawSettingsMutation.error) actions.saveRawSettingsMutation.reset();
-              }}
-              readOnly={!rawEditorUnlocked}
-              aria-readonly={!rawEditorUnlocked}
-              aria-labelledby={rawSettingsHeadingId}
-              aria-invalid={rawError ? true : undefined}
-              aria-describedby={rawError ? rawErrorId : undefined}
-              // Sized to the source: one row per line between 8 and 24, then scroll.
-              rows={Math.min(Math.max(rawSettingsContent.split('\n').length, 8), 24)}
-              className={cn(
-                'w-full resize-y overflow-auto rounded-box border border-border p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary',
-                rawEditorUnlocked ? 'bg-base-100 text-base-content' : 'cursor-not-allowed bg-ds-bg-base text-ds-text-secondary'
-              )}
-              spellCheck={false}
-            />
-            {rawError && (
-              <p id={rawErrorId} role="alert" className="text-sm text-ds-on-tint-error" data-testid="raw-settings-error">
-                {rawError}
-              </p>
-            )}
-
-            {rawEditorUnlocked && (
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={handleCancelRawEdit}
-                  disabled={actions.saveRawSettingsMutation.isPending}
-                  data-testid="raw-settings-cancel-btn"
-                  className="action-btn-secondary"
-                >
-                  {t('configuration:advanced.cancelEdit')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSaveRawSettingsLocked(rawSettingsContent)}
-                  disabled={!data.settingsDoc?.writable || actions.saveRawSettingsMutation.isPending}
-                  data-testid="raw-settings-save-btn"
-                  className="action-btn-primary"
-                >
-                  <Save className="w-4 h-4" />
-                  {actions.saveRawSettingsMutation.isPending ? t('configuration:advanced.savingRaw') : t('configuration:advanced.saveRaw')}
-                </button>
-              </div>
-            )}
-          </div>
-        </details>
-      </div>
-
-      </div>
       </div>
 
       <ConfirmationDialog

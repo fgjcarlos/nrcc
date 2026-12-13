@@ -1,4 +1,4 @@
-import { InputField, ToggleField, SelectField, FieldLabel } from './FormFields';
+import { FieldList, FieldRow, InputField, ToggleField, SelectField, FieldLabel } from './FormFields';
 import { ImageUpload } from './ImageUpload';
 import { EDITOR_COLOR_FORM_FIELDS } from '@/shared/types';
 import type { EditorColors, EditorColorFormField, NodeRedConfigFormData } from '@/shared/types';
@@ -43,7 +43,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:noderedAppearance.title')}</h4>
           <p className="mb-3 text-xs text-ds-text-muted">{t('configuration:noderedAppearance.description')}</p>
           <div className="space-y-4">
-            <div>
+            <FieldList>
               <SelectField
                 label={t('configuration:noderedAppearance.presetLabel')}
                 field="editorThemePreset"
@@ -58,22 +58,21 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
                     : []),
                 ]}
                 disabled={disabled}
+                help={t('configuration:noderedAppearance.presetHelp')}
               />
-              <p className="mt-1 text-xs text-ds-text-muted">{t('configuration:noderedAppearance.presetHelp')}</p>
-            </div>
+            </FieldList>
 
             <div>
               <h5 className="mb-1 text-xs font-semibold text-ds-text-secondary">{t('configuration:noderedAppearance.colorsTitle')}</h5>
               <p className="mb-2 text-xs text-ds-text-muted">{t('configuration:noderedAppearance.colorsHelp')}</p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FieldList>
                 {COLOR_KEYS.map((key) => {
                   const field = EDITOR_COLOR_FORM_FIELDS[key];
                   const id = `cfg-${field}`;
                   const label = t(`configuration:noderedAppearance.colors.${key}`);
                   const value = colorValue(key);
                   return (
-                    <div key={key} className="space-y-1">
-                      <FieldLabel label={label} settingKey={`editorColors.${key}`} htmlFor={id} />
+                    <FieldRow key={key} label={<FieldLabel label={label} settingKey={`editorColors.${key}`} htmlFor={id} />}>
                       <div className="flex items-center gap-2">
                         <input
                           id={id}
@@ -99,10 +98,10 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
                           </button>
                         )}
                       </div>
-                    </div>
+                    </FieldRow>
                   );
                 })}
-              </div>
+              </FieldList>
             </div>
 
             <div>
@@ -161,7 +160,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
         {/* Page Settings */}
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:editorPage')}</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FieldList>
             <InputField
               label={t('configuration:fields.editorPageTitle.label')}
               field="editorPageTitle"
@@ -170,23 +169,21 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               placeholder="Node-RED"
               disabled={disabled}
             />
-            <div>
-              <ImageUpload
-                label={t('configuration:fields.editorPageFavicon.label')}
-                field="editorPageFavicon"
-                value={settings.editorPageFavicon}
-                onChange={(v) => onUpdate('editorPageFavicon', v)}
-                type="favicon"
-                help={t('configuration:fields.editorPageFavicon.help')}
-              />
-            </div>
-          </div>
+            <ImageUpload
+              label={t('configuration:fields.editorPageFavicon.label')}
+              field="editorPageFavicon"
+              value={settings.editorPageFavicon}
+              onChange={(v) => onUpdate('editorPageFavicon', v)}
+              type="favicon"
+              help={t('configuration:fields.editorPageFavicon.help')}
+            />
+          </FieldList>
         </div>
 
         {/* Header Settings */}
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:sections.header')}</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FieldList>
             <InputField
               label={t('configuration:fields.editorHeaderTitle.label')}
               field="editorHeaderTitle"
@@ -203,23 +200,21 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               placeholder="http://nodered.org"
               disabled={disabled}
             />
-            <div className="md:col-span-2">
-              <ImageUpload
-                label={t('configuration:fields.editorHeaderImage.label')}
-                field="editorHeaderImage"
-                value={settings.editorHeaderImage}
-                onChange={(v) => onUpdate('editorHeaderImage', v)}
-                type="header"
-                help={t('configuration:fields.editorHeaderImage.help')}
-              />
-            </div>
-          </div>
+            <ImageUpload
+              label={t('configuration:fields.editorHeaderImage.label')}
+              field="editorHeaderImage"
+              value={settings.editorHeaderImage}
+              onChange={(v) => onUpdate('editorHeaderImage', v)}
+              type="header"
+              help={t('configuration:fields.editorHeaderImage.help')}
+            />
+          </FieldList>
         </div>
 
         {/* Palette */}
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:sections.palette')}</h4>
-          <div className="space-y-3">
+          <FieldList>
             <ToggleField
               label={t('configuration:fields.editorPaletteEditable.label')}
               field="editorPaletteEditable"
@@ -236,13 +231,13 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               placeholder="https://catalogue.nodered.org/catalogue.json"
               disabled={disabled}
             />
-          </div>
+          </FieldList>
         </div>
 
         {/* Code Editor */}
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:codeEditor')}</h4>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <FieldList>
             <SelectField
               label={t('configuration:fields.editorCodeLib.label')}
               field="editorCodeLib"
@@ -274,13 +269,13 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               type="number"
               disabled={disabled}
             />
-          </div>
+          </FieldList>
         </div>
 
         {/* Misc */}
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:sections.misc')}</h4>
-          <div className="space-y-3">
+          <FieldList>
             <ToggleField
               label={t('configuration:fields.editorUserMenu.label')}
               field="editorUserMenu"
@@ -302,21 +297,21 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               onChange={(v) => onUpdate('editorProjectsEnabled', v)}
               disabled={disabled}
             />
-          </div>
+          </FieldList>
         </div>
 
         {/* Login Image */}
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:loginScreen')}</h4>
-          <ImageUpload
-            label={t('configuration:fields.editorLoginImage.label')}
-            field="editorLoginImage"
-            value={settings.editorLoginImage}
-            onChange={(v) => onUpdate('editorLoginImage', v)}
-            type="login"
-            help={t('configuration:fields.editorLoginImage.help')}
-          />
-          <div className="mt-3">
+          <FieldList>
+            <ImageUpload
+              label={t('configuration:fields.editorLoginImage.label')}
+              field="editorLoginImage"
+              value={settings.editorLoginImage}
+              onChange={(v) => onUpdate('editorLoginImage', v)}
+              type="login"
+              help={t('configuration:fields.editorLoginImage.help')}
+            />
             <InputField
               label={t('configuration:fields.editorLogoutRedirect.label')}
               field="editorLogoutRedirect"
@@ -326,7 +321,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               help={t('configuration:fields.editorLogoutRedirect.help')}
               disabled={disabled}
             />
-          </div>
+          </FieldList>
         </div>
       </div>
     </div>

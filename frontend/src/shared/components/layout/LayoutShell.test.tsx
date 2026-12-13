@@ -53,9 +53,10 @@ describe('Layout shell visual hierarchy', () => {
     renderShell()
 
     const contentShell = screen.getByTestId('page-content-shell')
-    expect(contentShell).toHaveClass('surface-panel')
-    expect(contentShell).toHaveClass('rounded-box')
-    expect(contentShell).toHaveClass('border')
+    // Pages sit directly on the dark base: tiles and cards carry their own
+    // surface, so the shell adds no panel of its own.
+    expect(contentShell).not.toHaveClass('surface-panel')
+    expect(contentShell).not.toHaveClass('border')
     expect(screen.getByText('Dashboard content')).toBeInTheDocument()
   })
 
