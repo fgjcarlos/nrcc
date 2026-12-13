@@ -16,7 +16,7 @@ function UpdatesMenu({ pending, onClose, triggerRef }: {
 }) {
   const { t } = useT();
   const menuRef = useRef<HTMLUListElement>(null);
-  const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+  const items = () => Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [], (el) => el as HTMLElement);
 
   useEffect(() => {
     items()[0]?.focus();
