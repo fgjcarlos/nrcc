@@ -116,6 +116,7 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
       }
     })
     await page.goto('/node-red/libraries')
+    await page.getByRole('button', { name: 'Add local library' }).click()
     await page.getByLabel('Alias', { exact: true }).fill('smokeHelper')
     await page.getByLabel('Upload JavaScript file').setInputFiles({
       name: 'index.js',
@@ -123,6 +124,8 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
       buffer: Buffer.from('module.exports = true;'),
     })
     await page.getByRole('button', { name: 'Register local library' }).click()
+    await expect(page.getByText('smokeHelper registered.')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('cell', { name: 'smokeHelper', exact: true })).toBeVisible()
     expect(initialListStatus).toBe(200)
     expect(uploadBody).toContain('name="kind"\r\n\r\nsingle')

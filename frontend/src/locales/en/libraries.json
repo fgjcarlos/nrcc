@@ -59,8 +59,7 @@
   "localLoadFailed": "Could not load local libraries.",
   "localLoadHint": "Try again to reload managed local libraries.",
   "localEmpty": "No local libraries registered",
-  "localEmptyHint": "Upload a JavaScript file, ZIP archive, or directory below.",
-  "localUploadTitle": "Register or replace a local library",
+  "localEmptyHint": "Add a JavaScript file, ZIP archive or directory.",
   "localSingleFile": "Upload JavaScript file",
   "localZipFile": "Upload ZIP archive",
   "localDirectory": "Upload directory",
@@ -68,7 +67,6 @@
   "localRegister": "Register local library",
   "localReplace": "Replace local library",
   "localUploading": "Uploading…",
-  "localUploadSucceeded": "Local library registered successfully.",
   "localUploadFailed": "Could not register local library.",
   "localRemove": "Remove {{alias}}",
   "localRemoveAction": "Remove",
@@ -101,5 +99,13 @@
     "noBody": "No description for this release.",
     "readMore": "Read the full notes",
     "fullChangelog": "Full changelog"
-  }
+  },
+  "localAdd": "Add local library",
+  "localAddTitle": "Add a local library",
+  "localReplaceTitle": "Replace {{alias}}",
+  "localReplaceOne": "Replace {{alias}}",
+  "localReplaceAction": "Replace",
+  "localSheetDescription": "Upload a JavaScript file, a ZIP archive or a directory. Node-RED applies the change and restarts.",
+  "localRegistered": "{{alias}} registered.",
+  "localRemoved": "{{alias}} removed."
 }

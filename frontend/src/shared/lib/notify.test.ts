@@ -22,4 +22,9 @@ describe('notify.error', () => {
     notify.error(apiError(500), 'Could not save');
     expect(toast.error).toHaveBeenCalledWith('Could not save');
   });
+
+  it('drops the fallback full stop before the server message', () => {
+    notify.error(new Error('locked'), 'Could not remove the library.');
+    expect(toast.error).toHaveBeenCalledWith('Could not remove the library: locked');
+  });
 });

@@ -1,4 +1,5 @@
 import { api } from 'shared/lib/api';
+import { errorMessage } from '@/shared/lib/errorMessage';
 
 export interface UpdateStatus {
   currentVersion: string;
@@ -103,7 +104,8 @@ export const updateService = {
     } catch (error) {
       return {
         success: false,
-        message: error instanceof Error ? error.message : 'Failed to apply update',
+        // Keep the server's reason, not axios's "Request failed with status code".
+        message: errorMessage(error),
       };
     }
   },

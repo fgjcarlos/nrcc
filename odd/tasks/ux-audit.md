@@ -37,7 +37,7 @@ Driver: the operator sees whole forms whether a feature is on or off
 - [x] Security › each auth surface: inline "Edit ▾" disclosure pushes the
       list down. → same sheet as the rest, for consistency.
 - [x] Profile › password: always-open form. → "Change password" sheet.
-- [ ] Libraries › local upload form always open. → "Add local package"
+- [x] Libraries › local upload form always open. → "Add local package"
       sheet.
 
 ### F2 — Feedback missing or inconsistent
@@ -46,8 +46,9 @@ Driver: the operator sees whole forms whether a feature is on or off
       only for field validation.
 - [x] Restic actions show a generic "Action failed" and drop the server
       message.
-- [ ] Local libraries upload/remove: inline text only, no toast.
-- [ ] Updates check/apply: inline sections only.
+- [x] Local libraries upload/remove: inline text only, no toast.
+- [x] Updates check/apply: toasts already existed; they now say what
+      the check found and keep the server reason on failure.
 - [x] `useConfigurationActions`: hard-coded English toast
       ("settings.js saved").
 - [x] Profile password: error inline, success unclear.
@@ -58,8 +59,9 @@ Driver: the operator sees whole forms whether a feature is on or off
       Path", "Allow Node Installation", …): untranslated in Spanish.
 
 ### F4 — Smaller
-- [ ] Configuration shows "Loading curated presets…" forever when the
-      runtime is read-only (fixture) — check with a real runtime.
+- [x] Configuration shows "Loading curated presets…" forever when the
+      runtime is read-only (fixture) — not a product bug: `/api/presets`
+      is mounted (admin-only); only the e2e fixture leaves it unmocked.
 - [ ] Restic status as four plain lines ("Last run: Never" …) instead of
       the label/value layout used elsewhere.
 
@@ -72,4 +74,4 @@ Driver: the operator sees whole forms whether a feature is on or off
 4. [x] Security surfaces and Profile → sheet.
 5. [x] Configuration: conditional TLS/CORS fields, Logging labels, i18n of
    the 31 labels.
-6. Remaining feedback gaps (libraries local, updates).
+6. [x] Remaining feedback gaps (libraries local, updates).
