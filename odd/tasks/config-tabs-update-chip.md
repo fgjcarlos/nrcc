@@ -12,11 +12,15 @@ and add a global update indicator per 04-avisos-actualizacion.html. Artboards 02
 
 ## Tasks
 
-- T1 (S1, S2) inline — config page tabs + stat cards — commit: pending
-- T2 (S3, S4) inline — unified update chip + nav badges — commit: pending
+- T1 (S1, S2) inline — config page tabs + stat cards — commit: 5d59433
+- T2 (S3, S4) inline — unified update chip + nav badges — commit: 73f03b7
 
 ## Log
 
 - L1: "Bien implementa eso, me gusta" — after the proposal recommending artboard 01 (tabs unificadas) and the user's earlier choice "Chip unificado + badge en sidebar" (artboard 04).
 - L2: Original request: "La de configuración me falta mucho ... Arriba aparecen tres tabs ... la que está peor de todos es la de ajustes de nodo de red, ya que luego tiene otros sub-tabs más abajo. Luego los dips de preset curados y para abajo. Siempre están presentes, aunque cambies de tab ... No hay ningún chip arriba. Que marque que hay una actualización pendiente ..."
 - L3: Design: design/ajustes-node-red/ (01 chosen + 04; 02, 03 alternatives).
+- L4: T1 done in 5d59433 (177/177 configuration tests, tsc clean). Commit size ~1075 lines, of which ~530 are design/ artboards and system board (generated wireframes, not app code); slice boundary noted for the PR. Form-vs-tool tab divider from artboard 01 skipped (shared Tabs has no separator support).
+- L5: T2 delegated to gentle-ai-worker (context backstop).
+- L6: T2 done in 73f03b7: usePendingUpdates (admin-gated, shared libraries cache via useLibraryUpdates), header chip with menu + signature-keyed dismissal, CountBadge in sidebar and section nav. tsc clean; vitest 104 files / 872 passed, 1 skipped (pre-existing); eslint 0 errors, 1 pre-existing warning (FormFields.tsx).
+- L7: Parent review: CountBadge black-on-#92400e was ~2.7:1 in light theme; switched to bg-warning/text-warning-content in 9f56fe4. Full suite 872 passed, 1 skipped; tsc clean; eslint 0 errors (1 pre-existing warning FormFields.tsx:169); vite build ok.
