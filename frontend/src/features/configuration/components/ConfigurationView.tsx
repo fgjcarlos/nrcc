@@ -16,6 +16,7 @@ import { ReviewChangesPanel } from './ReviewChangesPanel';
 import { ChangeCircuit } from './ChangeCircuit';
 import { applyErrorCode, deriveCircuit, type ApplyRun } from '../lib/changeCircuit';
 import { SETTINGS_KEYS } from '../lib/fieldLabels';
+import { pendingCountsByTab } from '../lib/sectionFields';
 
 /** Form field names to the settings.js keys shown as circuit designators. */
 const settingsKeys = (fields: string[]) =>
@@ -360,6 +361,7 @@ export function ConfigurationView() {
       ? errorMessage(actions.saveRawSettingsMutation.error)
       : null;
   const revision = data.settingsDoc?.revision?.fingerprint;
+  const tabCounts = pendingCountsByTab(diff.fields);
   const restartCount = Object.values(diff.fields).filter((f) => f.pending && f.restart === 'hard').length;
   // Localize each backend recommendation by its stable code (shared with Host & environment); unknown codes keep the backend text.
   const host = data.hostStatus as HostStatusWithCodes | undefined;
@@ -505,10 +507,11 @@ export function ConfigurationView() {
         ))}
       </ConfigurationHeader>
 
-      {/* Status at a glance, the same tiles as the overview. */}
+      {/* Status at a glance: compact tiles, denser than the overview's. */}
       {data.hostStatus && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label={t('configuration:stats.label')}>
           <StatTile
+            compact
             testId="config-stat-installation"
             label={t('configuration:host.installationDetected')}
             value={data.hostStatus.nodeRed.mode}
@@ -517,18 +520,21 @@ export function ConfigurationView() {
               : t('configuration:host.nodeRedNotDetected')}
           />
           <StatTile
+            compact
             testId="config-stat-source"
             label={t('configuration:configSourceLabel')}
             value={data.hostStatus.configuration?.source || data.hostStatus.settings.source}
             detail={data.hostStatus.settings.path}
           />
           <StatTile
+            compact
             testId="config-stat-editing"
             label={t('configuration:stats.editing')}
             value={readOnly ? t('configuration:readOnly') : t('configuration:editable')}
             level={readOnly ? 'warn' : 'ok'}
           />
           <StatTile
+            compact
             testId="config-stat-pending"
             label={t('configuration:stats.pending')}
             value={String(diff.pendingCount)}
@@ -538,18 +544,29 @@ export function ConfigurationView() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-6">
-      <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-1">
-      {/* Sections: a WAI-ARIA tablist with roving tabindex. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-6">
+      {/* One card holds the tablist and the active panel. */}
+      <div className="tile min-w-0 p-4 lg:col-start-1 lg:row-start-1">
+      {/* Sections: a WAI-ARIA tablist with roving tabindex. Pending counts badge the form tabs;
+          the tool tabs (Presets, settings.js) sit behind a divider, outside the change circuit. */}
       <Tabs
         label={t('configuration:sectionsLabel')}
         idBase="config"
-        items={SECTIONS.map((section) => ({ ...section, label: t(`configuration:tabs.${section.id}`) }))}
+        items={SECTIONS.map((section) => ({
+          ...section,
+          label: t(`configuration:tabs.${section.id}`),
+          // Text-only tabs (artboard 01) so all six fit on one row beside the circuit.
+          icon: undefined,
+          separatorBefore: section.id === 'presets',
+          count: tabCounts[section.id],
+          countLabel: t('configuration:tabs.pending', { count: tabCounts[section.id] ?? 0 }),
+        }))}
         selected={activeTab}
         onSelect={setActiveTab}
+        className="gap-x-0 [&_[role=tab]]:px-2 lg:max-xl:[&_[role=tab]]:text-[13px]"
       />
 
-      <TabPanel idBase="config" selected={activeTab}>
+      <TabPanel idBase="config" selected={activeTab} className="pt-4">
         {activeTab === 'presets' ? (
           // Curated preset catalogue
           <AdvancedSettings
@@ -563,14 +580,11 @@ export function ConfigurationView() {
           </div>
         ) : <ActiveComponent settings={formData} onUpdate={handleUpdateField} disabled={isSaving} configuredConsoleLevel={data.config?.runtimeConsoleLogging ? data.config.runtimeConsoleLogging.configuredLevel ?? undefined : data.config?.logging?.console?.level} runningConsoleLevel={data.config?.runtimeConsoleLogging?.runningLevel ?? undefined} runtimeConsoleLoggingStatus={data.config?.runtimeConsoleLogging?.status ?? 'unknown'} fieldErrors={fieldValidationMap(diff.fields)} />}
       </TabPanel>
-
-
       </div>
-      {/* T9 change circuit: a sticky right column from xl up (from lg the rail
-          already takes 16rem, so a column would squeeze the form); below xl it
-          follows the form so the tabs sit right under the status tiles. */}
+      {/* T9 change circuit: a compact sticky card in the right column from lg up;
+          below lg it follows the tabs card so the tabs sit right under the status tiles. */}
       <ChangeCircuit
-        className="xl:col-start-2 xl:row-start-1"
+        className="lg:col-start-2 lg:row-start-1"
         circuit={circuit}
         pendingCount={diff.pendingCount}
         restartCount={restartCount}

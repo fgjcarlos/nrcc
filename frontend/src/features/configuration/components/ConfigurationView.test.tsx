@@ -1124,7 +1124,7 @@ describe('ConfigurationView (host recommendations from recommendationCodes)', ()
 });
 
 describe('ConfigurationView (layout order)', () => {
-  // Below xl the circuit is a strip; it follows the form so the tabs sit
+  // Below lg the circuit is a strip; it follows the form so the tabs sit
   // right under the status tiles instead of halfway down the page.
   it('places the section tabs before the change circuit', async () => {
     renderConfiguration();
@@ -1133,5 +1133,60 @@ describe('ConfigurationView (layout order)', () => {
     // The circuit is an <aside> (role complementary) titled by its heading.
     const circuit = await screen.findByRole('complementary', { name: /circuit/i });
     expect(tablist.compareDocumentPosition(circuit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+// S5–S7: tabs and panel share one card, form tabs carry pending counts,
+// a divider separates them from the tool tabs, tiles are compact.
+describe('ConfigurationView (unified tabs card)', () => {
+  it('wraps the tablist and the active panel in one card beside the circuit', async () => {
+    renderConfiguration();
+    const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
+    const panel = screen.getByRole('tabpanel');
+    const card = tablist.parentElement as HTMLElement;
+    expect(card).toHaveClass('tile');
+    expect(card).toContainElement(panel);
+    const circuit = screen.getByTestId('change-circuit');
+    expect(circuit.parentElement).toBe(card.parentElement);
+    expect(card.parentElement?.className).toMatch(/lg:grid-cols-/);
+    expect(circuit.className).toMatch(/lg:/);
+    expect(circuit.className).not.toMatch(/xl:/);
+  });
+
+  it('badges the tab that holds a pending edit and leaves the others unbadged', async () => {
+    const user = userEvent.setup();
+    renderConfiguration();
+    const port = await screen.findByLabelText('UI Port (uiPort)');
+    const basic = screen.getByRole('tab', { name: /^Basic$/ });
+    expect(basic).not.toHaveAccessibleDescription();
+
+    await user.clear(port);
+    await user.type(port, '1881');
+
+    expect(basic).toHaveAccessibleDescription('1 pending change');
+    expect(within(basic).getByText('1')).toHaveAttribute('aria-hidden', 'true');
+    for (const name of [/^TLS & Secrets$/, /^Logging$/, /^Editor Theme$/, /^Presets$/, /^settings\.js$/]) {
+      expect(screen.getByRole('tab', { name })).not.toHaveAccessibleDescription();
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Discard Changes' }));
+    expect(basic).not.toHaveAccessibleDescription();
+  });
+
+  it('puts an aria-hidden divider between the form tabs and the tool tabs only', async () => {
+    renderConfiguration();
+    const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
+    const dividers = tablist.querySelectorAll('[data-testid="tab-separator"]');
+    expect(dividers).toHaveLength(1);
+    expect(dividers[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(dividers[0].previousElementSibling).toBe(screen.getByRole('tab', { name: /^Editor Theme$/ }));
+    expect(dividers[0].nextElementSibling).toBe(screen.getByRole('tab', { name: /^Presets$/ }));
+  });
+
+  it('renders compact status tiles', async () => {
+    renderConfiguration();
+    const tile = await screen.findByTestId('config-stat-pending');
+    expect(tile.className).not.toMatch(/min-h-24/);
+    expect(within(tile).getByText('0')).toHaveClass('text-lg');
   });
 });

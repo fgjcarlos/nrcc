@@ -417,6 +417,8 @@
     "logging": "Logging",
     "editor": "Editor Theme",
     "presets": "Presets",
-    "raw": "settings.js"
+    "raw": "settings.js",
+    "pending_one": "{{count}} pending change",
+    "pending_other": "{{count}} pending changes"
   }
 }
