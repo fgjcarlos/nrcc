@@ -1,4 +1,4 @@
-import { SelectField, ToggleField, LOGGING_LEVELS } from './FormFields';
+import { FieldList, SelectField, ToggleField, LOGGING_LEVELS } from './FormFields';
 import type { NodeRedConfigFormData } from '@/shared/types';
 import { useT } from '@/i18n';
 
@@ -20,7 +20,7 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:consoleHandler')}</h4>
           <p className="mb-2 text-xs text-ds-text-muted">{configuredConsoleLevel ? `${t('configuration:configuredLevel')}: ${configuredConsoleLevel}` : t('configuration:levelNotSet')}</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FieldList>
             <SelectField
               label={t('configuration:fields.loggingConsoleLevel.label')}
               field="loggingConsoleLevel"
@@ -45,7 +45,7 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
               help={t('configuration:consoleAuditHelp')}
               disabled={disabled}
             />
-          </div>
+          </FieldList>
           <p className="mt-2 text-xs text-ds-text-muted">{t('configuration:restartRequired')}</p>
           <p className="mt-1 text-xs text-ds-text-muted" role="status">
             {runtimeConsoleLoggingStatus === 'applied' && runningConsoleLevel
@@ -59,7 +59,7 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
         {/* Internal Handler */}
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:internalHandler')}</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FieldList>
             <SelectField
               label={t('configuration:fields.loggingInternalLevel.label')}
               field="loggingInternalLevel"
@@ -84,7 +84,7 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
               help={t('configuration:internalAuditHelp')}
               disabled={disabled}
             />
-          </div>
+          </FieldList>
         </div>
       </div>
     </div>

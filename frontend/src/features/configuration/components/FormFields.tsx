@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { LoggingLevel, NodeRedConfigFormData } from '@/shared/types';
 import { Input } from '@/shared/components/ui';
 import { SETTINGS_KEYS } from '../lib/fieldLabels';
@@ -50,6 +50,30 @@ export function FieldLabel({ label, settingKey, htmlFor }: { label: string; sett
   );
 }
 
+/** Hairline-separated stack of {@link FieldRow}s. */
+export function FieldList({ children }: { children: ReactNode }) {
+  return <div className="divide-y divide-ds-border-subtle">{children}</div>;
+}
+
+/**
+ * One settings row: label (+ settings.js key) | control | status chip, per
+ * design/ajustes-node-red/01-tabs-unificadas.html. Stacks label above control
+ * below `md`. The chip cell hides itself while empty (a valid field's
+ * FieldStatusChip renders nothing).
+ */
+export function FieldRow({ label, status, children }: { label: ReactNode; status?: ReactNode; children: ReactNode }) {
+  return (
+    <div
+      data-field-row
+      className="grid grid-cols-1 gap-x-3 gap-y-1.5 py-2.5 first:pt-0 last:pb-0 md:grid-cols-[200px_minmax(0,1fr)_auto] md:items-center"
+    >
+      <div className="min-w-0">{label}</div>
+      <div className="min-w-0 space-y-1">{children}</div>
+      <div className="empty:hidden md:justify-self-end">{status}</div>
+    </div>
+  );
+}
+
 interface InputFieldProps {
   label: string;
   /** Form field; its settings.js key becomes the terminal label. */
@@ -61,13 +85,14 @@ interface InputFieldProps {
   help?: string;
   disabled?: boolean;
   error?: boolean;
+  /** Status chip shown in the row's right-hand cell. */
+  status?: ReactNode;
 }
 
-export function InputField({ label, field, value, onChange, type = 'text', placeholder, help, disabled, error }: InputFieldProps) {
+export function InputField({ label, field, value, onChange, type = 'text', placeholder, help, disabled, error, status }: InputFieldProps) {
   const { key, id, accessibleName } = fieldIdentity(field, label);
   return (
-    <div className="space-y-1">
-      <FieldLabel label={label} settingKey={key} htmlFor={id} />
+    <FieldRow label={<FieldLabel label={label} settingKey={key} htmlFor={id} />} status={status}>
       <Input
         id={id}
         aria-label={accessibleName}
@@ -82,7 +107,7 @@ export function InputField({ label, field, value, onChange, type = 'text', place
         className="border border-solid"
       />
       {help && <p className="text-xs text-ds-text-muted">{help}</p>}
-    </div>
+    </FieldRow>
   );
 }
 
@@ -93,36 +118,36 @@ interface ToggleFieldProps {
   onChange: (value: boolean) => void;
   help?: string;
   disabled?: boolean;
+  status?: ReactNode;
 }
 
-export function ToggleField({ label, field, value, onChange, help, disabled }: ToggleFieldProps) {
+export function ToggleField({ label, field, value, onChange, help, disabled, status }: ToggleFieldProps) {
   const { key, id, accessibleName } = fieldIdentity(field, label);
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <FieldLabel label={label} settingKey={key} htmlFor={id} />
-        {help && <p className="text-xs text-ds-text-muted">{help}</p>}
+    <FieldRow label={<FieldLabel label={label} settingKey={key} htmlFor={id} />} status={status}>
+      <div className="flex items-center gap-3">
+        <button
+          id={id}
+          type="button"
+          onClick={() => onChange(!value)}
+          disabled={disabled}
+          aria-pressed={value}
+          aria-label={accessibleName}
+          // Off: control-border outline and a muted knob, so the track stays
+          // visible on the surface in both themes (WCAG 1.4.11).
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+            value ? 'border-primary bg-primary' : 'border-[var(--ds-border-strong)] bg-ds-bg-base'
+          } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
+              value ? 'translate-x-6 bg-primary-content' : 'translate-x-1 bg-ds-text-muted'
+            }`}
+          />
+        </button>
+        {help && <p className="min-w-0 text-xs text-ds-text-muted">{help}</p>}
       </div>
-      <button
-        id={id}
-        type="button"
-        onClick={() => onChange(!value)}
-        disabled={disabled}
-        aria-pressed={value}
-        aria-label={accessibleName}
-        // Off: control-border outline and a muted knob, so the track stays
-        // visible on the surface in both themes (WCAG 1.4.11).
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-          value ? 'border-primary bg-primary' : 'border-[var(--ds-border-strong)] bg-ds-bg-base'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-      >
-        <span
-          className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
-            value ? 'translate-x-6 bg-primary-content' : 'translate-x-1 bg-ds-text-muted'
-          }`}
-        />
-      </button>
-    </div>
+    </FieldRow>
   );
 }
 
@@ -133,13 +158,14 @@ interface SelectFieldProps {
   onChange: (value: string) => void;
   options: { value: string; label: string; disabled?: boolean }[];
   disabled?: boolean;
+  help?: string;
+  status?: ReactNode;
 }
 
-export function SelectField({ label, field, value, onChange, options, disabled }: SelectFieldProps) {
+export function SelectField({ label, field, value, onChange, options, disabled, help, status }: SelectFieldProps) {
   const { key, id, accessibleName } = fieldIdentity(field, label);
   return (
-    <div className="space-y-1">
-      <FieldLabel label={label} settingKey={key} htmlFor={id} />
+    <FieldRow label={<FieldLabel label={label} settingKey={key} htmlFor={id} />} status={status}>
       <select
         id={id}
         aria-label={accessibleName}
@@ -152,7 +178,8 @@ export function SelectField({ label, field, value, onChange, options, disabled }
           <option key={opt.value} value={opt.value} disabled={opt.disabled}>{opt.label}</option>
         ))}
       </select>
-    </div>
+      {help && <p className="text-xs text-ds-text-muted">{help}</p>}
+    </FieldRow>
   );
 }
 
