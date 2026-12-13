@@ -7,13 +7,13 @@ export interface CountBadgeProps {
   className?: string;
 }
 
-/** Small amber count pill; renders nothing for 0. Black text keeps 4.5:1 on amber in both themes. */
+/** Small amber count pill; renders nothing for 0. warning-content on warning keeps >=4.5:1 in both themes. */
 export function CountBadge({ count, label, className }: CountBadgeProps) {
   if (count <= 0) return null;
   return (
     <span
       className={cn(
-        'inline-flex h-5 min-w-5 items-center justify-center rounded-selector bg-ds-warning px-1.5 text-xs font-semibold tabular-nums text-black',
+        'inline-flex h-5 min-w-5 items-center justify-center rounded-selector bg-warning px-1.5 text-xs font-semibold tabular-nums text-warning-content',
         className,
       )}
     >
