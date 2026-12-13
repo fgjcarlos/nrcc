@@ -216,7 +216,7 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     // Surfaces render collapsed; open admin auth first. Read-only mode
     // keeps the Save button mounted but disabled so the operator still
     // sees the action affordance.
-    await page.getByTestId('boundary-admin-auth').locator('summary').click()
+    await page.getByTestId('boundary-admin-auth-edit').click()
     await expect(page.getByRole('button', { name: 'Save admin auth' })).toBeDisabled()
   })
 

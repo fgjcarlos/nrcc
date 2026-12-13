@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { openSurfaceSheet } from './openSurfaceSheet.testutil';
 import { I18nProvider } from '@/i18n';
 import { server } from '@/test/msw/server';
 import { HttpBasicAuthBoundaryCard } from './HttpBasicAuthBoundaryCard';
@@ -20,13 +21,13 @@ function renderBoundary(
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  return openSurfaceSheet(render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
         <HttpBasicAuthBoundaryCard {...props} onApplied={props.onApplied ?? vi.fn()} />
       </I18nProvider>
     </QueryClientProvider>,
-  );
+  ));
 }
 
 describe('HttpBasicAuthBoundaryCard — httpNodeAuth', () => {
@@ -75,7 +76,7 @@ describe('HttpBasicAuthBoundaryCard — httpNodeAuth', () => {
       expectedRevision: 'rev',
       editable: true,
     });
-    const card = screen.getByTestId('boundary-httpNodeAuth');
+    const card = screen.getByRole('dialog', { name: 'Node HTTP auth' });
     expect(card).toHaveTextContent('Password');
     expect(card).not.toHaveTextContent('(bcrypt hash)');
     const passInput = screen.getByTestId('boundary-httpNodeAuth-pass');

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { openSurfaceSheet } from './openSurfaceSheet.testutil';
 import { I18nProvider } from '@/i18n';
 import { server } from '@/test/msw/server';
 import { AdminAuthBoundaryCard } from './AdminAuthBoundaryCard';
@@ -33,11 +34,11 @@ function capture(response: () => Response | Promise<Response> = () => ok({ confi
 
 function wrap(node: React.ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  return openSurfaceSheet(render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider>{node}</I18nProvider>
     </QueryClientProvider>,
-  );
+  ));
 }
 
 type User = { username: string; permissions: '*' | 'read'; password?: string };
@@ -62,7 +63,7 @@ const queryDrawer = () => screen.queryByTestId('review-changes-panel');
 const applyButton = () => within(drawer()).getByTestId('review-changes-panel-apply');
 /** K1–K6 contacts of the admin surface circuit. */
 const contacts = () => [
-  ...within(screen.getByTestId('boundary-admin-auth')).getByTestId('change-circuit-steps').children,
+  ...screen.getByTestId('change-circuit-steps').children,
 ];
 
 /** One edit (permission) and Save: the drawer is open with one pending change. */
@@ -248,13 +249,12 @@ describe('No secret in the DOM after Apply', () => {
 describe('ChangeCircuit button hiding on a Security surface', () => {
   it('[&_button]:hidden reaches only the circuit, which holds exactly one button', () => {
     renderAdmin([{ username: 'admin', permissions: '*' }]);
-    const surface = screen.getByTestId('boundary-admin-auth');
-    const circuit = within(surface).getByTestId('change-circuit');
+    const circuit = screen.getByTestId('change-circuit');
 
     expect(circuit).toHaveClass('[&_button]:hidden');
     expect(circuit.querySelectorAll('button')).toHaveLength(1);
     for (const id of ['boundary-admin-auth-save', 'boundary-admin-auth-add']) {
-      const button = within(surface).getByTestId(id);
+      const button = screen.getByTestId(id);
       expect(circuit.contains(button)).toBe(false);
       expect(button.closest('.\\[\\&_button\\]\\:hidden')).toBeNull();
     }

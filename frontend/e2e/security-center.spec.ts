@@ -44,9 +44,15 @@ async function openSecurityCenter(
   await expect(page.getByRole('heading', { name: 'Node-RED admin auth' })).toBeVisible()
 }
 
-// T10: each surface form sits behind its Edit disclosure; open it before filling.
+// Each surface form opens in a side sheet from its Edit button; close it
+// (nothing unsaved after an apply) before opening the next one.
 async function expandSurface(page: import('@playwright/test').Page, testId: string) {
-  await page.getByTestId(testId).locator('summary').click()
+  await page.getByTestId(`${testId}-edit`).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+}
+async function closeSurface(page: import('@playwright/test').Page) {
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
 }
 
 // P1 #1: Save opens the shared review drawer; its Apply sends the request.
@@ -58,9 +64,9 @@ async function saveAndApply(page: import('@playwright/test').Page, testId: strin
   await expect(drawer).toBeHidden()
 }
 
-// The surface's change circuit live region carries the outcome (no toast).
-const circuitLive = (page: import('@playwright/test').Page, testId: string) =>
-  page.getByTestId(testId).getByTestId('change-circuit-live')
+// The open sheet's change circuit live region carries the steps.
+const circuitLive = (page: import('@playwright/test').Page, _testId: string) =>
+  page.getByTestId('change-circuit-live')
 
 test.describe('Security Center transactional apply (per-surface boundaries)', () => {
   test('submits each canonical authentication surface independently with a revision', async ({ page }) => {
@@ -87,6 +93,8 @@ test.describe('Security Center transactional apply (per-surface boundaries)', ()
     expect(requests[0]).not.toHaveProperty('httpNodeAuth')
     expect(requests[0]).not.toHaveProperty('httpStaticAuth')
     await expect(circuitLive(page, 'boundary-admin-auth')).toHaveText('Ready: Closed. Readiness OK')
+    await expect(page.getByText('Node-RED admin auth applied.', { exact: false })).toBeVisible()
+    await closeSurface(page)
 
     // HttpBasicAuthBoundaryCard surface=httpNodeAuth — edit the
     // basic-auth user field and save via the per-surface button.
@@ -100,6 +108,7 @@ test.describe('Security Center transactional apply (per-surface boundaries)', ()
     })
     expect(requests[1]).not.toHaveProperty('adminAuth')
     expect(requests[1]).not.toHaveProperty('httpStaticAuth')
+    await closeSurface(page)
 
     // HttpBasicAuthBoundaryCard surface=httpStaticAuth — same flow.
     await expandSurface(page, 'boundary-httpStaticAuth')
