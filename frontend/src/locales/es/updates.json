@@ -60,6 +60,17 @@
   "latest": "más reciente",
   "availableAria": "Actualización disponible, haz clic para ir a la página de actualizaciones",
   "dismiss": "Descartar notificación de actualización",
+  "chip": {
+    "count_one": "{{count}} actualización",
+    "count_other": "{{count}} actualizaciones",
+    "aria_one": "{{count}} actualización disponible, abrir lista",
+    "aria_other": "{{count}} actualizaciones disponibles, abrir lista",
+    "nodeRed": "Node-RED {{version}}",
+    "libraries_one": "{{count}} biblioteca",
+    "libraries_other": "{{count}} bibliotecas"
+  },
+  "badge_one": "{{count}} actualización disponible",
+  "badge_other": "{{count}} actualizaciones disponibles",
   "inProgress": "Actualización en curso",
   "never": "Nunca",
   "justNow": "Ahora mismo",

@@ -8,10 +8,8 @@ import type { LibraryUpdate, ReleaseNote } from '@/features/libraries/types';
 import { queryKeys } from '@/shared/lib/queryKeys';
 import { Button } from '@/shared/components/ui';
 import { useT } from '@/i18n';
+import { useLibraryUpdates, UPDATES_STALE_MS } from '../hooks/useLibraryUpdates';
 import { releaseNoteLines } from '../lib/releaseNotes';
-
-/** Registry answers are cached server-side for hours; no need to refetch often. */
-const UPDATES_STALE_MS = 10 * 60_000;
 
 function NoteBody({ body }: { body: string }) {
   return (
@@ -161,11 +159,7 @@ export function LibraryUpdatesSection() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
-  const { data = [], isError } = useQuery({
-    queryKey: queryKeys.libraries.updates,
-    queryFn: libraryService.getUpdates,
-    staleTime: UPDATES_STALE_MS,
-  });
+  const { data = [], isError } = useLibraryUpdates();
   const update = useMutation({
     mutationFn: libraryService.updateLibrary,
     onSuccess: (result) => {

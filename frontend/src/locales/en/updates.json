@@ -60,6 +60,17 @@
   "latest": "latest",
   "availableAria": "Update available, click to go to updates page",
   "dismiss": "Dismiss update notification",
+  "chip": {
+    "count_one": "{{count}} update",
+    "count_other": "{{count}} updates",
+    "aria_one": "{{count}} update available, open list",
+    "aria_other": "{{count}} updates available, open list",
+    "nodeRed": "Node-RED {{version}}",
+    "libraries_one": "{{count}} library",
+    "libraries_other": "{{count}} libraries"
+  },
+  "badge_one": "{{count}} update available",
+  "badge_other": "{{count}} updates available",
   "inProgress": "Update in progress",
   "never": "Never",
   "justNow": "Just now",
