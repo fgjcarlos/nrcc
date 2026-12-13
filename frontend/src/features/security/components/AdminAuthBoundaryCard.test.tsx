@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { openSurfaceSheet } from './openSurfaceSheet.testutil';
 import { I18nProvider } from '@/i18n';
 import { server } from '@/test/msw/server';
 import { AdminAuthBoundaryCard } from './AdminAuthBoundaryCard';
@@ -38,13 +39,13 @@ function renderBoundary(props: Parameters<typeof AdminAuthBoundaryCard>[0]) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  return openSurfaceSheet(render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
         <AdminAuthBoundaryCard {...props} />
       </I18nProvider>
     </QueryClientProvider>,
-  );
+  ));
 }
 
 describe('AdminAuthBoundaryCard', () => {

@@ -68,8 +68,8 @@ test.describe('WCAG 2.1 AA gate', () => {
     await page.goto('/configuration/security')
     await expect(page.getByRole('heading', { name: 'Node-RED admin auth' })).toBeVisible()
     await expectNoAxeBlockers(page, 'security')
-    // T10: scan an expanded surface form too, not only the collapsed rows.
-    await page.getByTestId('boundary-admin-auth').locator('summary').click()
+    // Scan an open surface sheet too, not only the summary rows.
+    await page.getByTestId('boundary-admin-auth-edit').click()
     await expect(page.getByTestId('boundary-admin-auth-fieldset')).toBeVisible()
     await expectNoAxeBlockers(page, 'security')
   })

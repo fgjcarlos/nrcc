@@ -1,9 +1,9 @@
 import { FormEvent, Fragment, useState } from 'react';
-import { toast } from 'sonner';
+import { notify } from '@/shared/lib/notify';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services/authService';
 import { useT } from '@/i18n';
-import { Button, Input, StatusChip } from '@/shared/components/ui';
+import { Button, Input, Sheet, SheetBody, SheetCancel, SheetFooter, StatusChip } from '@/shared/components/ui';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -38,6 +38,7 @@ export function ProfileView() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   if (!user) {
     return (
@@ -73,19 +74,26 @@ export function ProfileView() {
       setCurrentPassword('');
       setPassword('');
       setConfirmPassword('');
-      toast.success(t('auth:profile.passwordUpdated'));
+      setSheetOpen(false);
+      notify.success(t('auth:profile.passwordUpdated'));
     } catch (err) {
+      // Shown inside the sheet, next to the fields it is about.
       const message =
         (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message ||
         t('auth:profile.updateFailed');
       setError(message);
-      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const notAvailable = t('auth:profile.notAvailable');
+  const resetForm = () => {
+    setCurrentPassword('');
+    setPassword('');
+    setConfirmPassword('');
+    setError(null);
+  };
 
   return (
     <div className="space-y-4">
@@ -123,61 +131,83 @@ export function ProfileView() {
           </dl>
         </section>
 
-        <section aria-labelledby="profile-password-heading" className="space-y-3 pt-4">
-          <h2 id="profile-password-heading" className="text-sm font-semibold text-ds-text-primary">
-            {t('auth:profile.passwordHeading')}
-          </h2>
-
+        <section aria-labelledby="profile-password-heading" className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          <div className="min-w-0 space-y-1">
+            <h2 id="profile-password-heading" className="text-sm font-semibold text-ds-text-primary">
+              {t('auth:profile.passwordHeading')}
+            </h2>
+            <p className="text-xs text-ds-text-secondary">{t('auth:profile.passwordSummary')}</p>
+          </div>
+          <Button type="button" variant="secondary" onClick={() => setSheetOpen(true)} className="shrink-0">
+            {t('auth:profile.changePassword')}
+          </Button>
+          <Sheet
+            open={sheetOpen}
+            onClose={() => {
+              resetForm();
+              setSheetOpen(false);
+            }}
+            title={t('auth:profile.changePassword')}
+            description={t('auth:profile.passwordSummary')}
+            dirty={Boolean(currentPassword || password || confirmPassword)}
+            dismissible={!isSubmitting}
+          >
           {/* noValidate: the same length and match checks run in handleSubmit and answer inline. */}
-          <form onSubmit={handleSubmit} noValidate className="max-w-lg space-y-4">
-            <Input
-              id="current-password"
-              type="password"
-              label={t('common:currentPasswordLabel')}
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-
-            <div className="space-y-1">
+            <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+              <SheetBody>
               <Input
-                id="new-password"
+                id="current-password"
                 type="password"
-                label={t('auth:profile.newPasswordLabel')}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                minLength={MIN_PASSWORD_LENGTH}
-                autoComplete="new-password"
-                aria-describedby="profile-password-hint"
+                label={t('common:currentPasswordLabel')}
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                autoComplete="current-password"
                 required
               />
-              <p id="profile-password-hint" className="text-xs text-ds-text-secondary">
-                {t('auth:setup.passwordHint')}
-              </p>
-            </div>
 
-            <Input
-              id="confirm-new-password"
-              type="password"
-              label={t('auth:profile.confirmNewPasswordLabel')}
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              minLength={MIN_PASSWORD_LENGTH}
-              autoComplete="new-password"
-              required
-            />
+              <div className="space-y-1">
+                <Input
+                  id="new-password"
+                  type="password"
+                  label={t('auth:profile.newPasswordLabel')}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  minLength={MIN_PASSWORD_LENGTH}
+                  autoComplete="new-password"
+                  aria-describedby="profile-password-hint"
+                  required
+                />
+                <p id="profile-password-hint" className="text-xs text-ds-text-secondary">
+                  {t('auth:setup.passwordHint')}
+                </p>
+              </div>
 
-            {error && (
-              <p role="alert" className="text-xs text-error">
-                {error}
-              </p>
-            )}
+              <Input
+                id="confirm-new-password"
+                type="password"
+                label={t('auth:profile.confirmNewPasswordLabel')}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                minLength={MIN_PASSWORD_LENGTH}
+                autoComplete="new-password"
+                required
+              />
 
-            <Button type="submit" disabled={isSubmitting} className="min-h-11 md:min-h-9">
-              {isSubmitting ? t('auth:profile.updating') : t('auth:profile.updatePassword')}
-            </Button>
-          </form>
+              {error && (
+                <p role="alert" className="text-xs text-error">
+                  {error}
+                </p>
+              )}
+
+              </SheetBody>
+              <SheetFooter>
+                <SheetCancel disabled={isSubmitting}>{t('common:cancel')}</SheetCancel>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? t('auth:profile.updating') : t('auth:profile.updatePassword')}
+                </Button>
+              </SheetFooter>
+            </form>
+          </Sheet>
         </section>
       </div>
     </div>

@@ -34,9 +34,9 @@ Driver: the operator sees whole forms whether a feature is on or off
 - [ ] Configuration › Logging: the console and internal handlers each
       show "Enable Metrics" / audit with identical labels; only the small
       heading tells them apart.
-- [ ] Security › each auth surface: inline "Edit ▾" disclosure pushes the
+- [x] Security › each auth surface: inline "Edit ▾" disclosure pushes the
       list down. → same sheet as the rest, for consistency.
-- [ ] Profile › password: always-open form. → "Change password" sheet.
+- [x] Profile › password: always-open form. → "Change password" sheet.
 - [ ] Libraries › local upload form always open. → "Add local package"
       sheet.
 
@@ -50,7 +50,7 @@ Driver: the operator sees whole forms whether a feature is on or off
 - [ ] Updates check/apply: inline sections only.
 - [ ] `useConfigurationActions`: hard-coded English toast
       ("settings.js saved").
-- [ ] Profile password: error inline, success unclear.
+- [x] Profile password: error inline, success unclear.
 
 ### F3 — Copy and i18n
 - [ ] 31 hard-coded English `label="…"` in feature components
@@ -69,7 +69,7 @@ Driver: the operator sees whole forms whether a feature is on or off
    message). Tests.
 2. [x] Restic → summary + sheet (the reported case).
 3. [x] Backups schedule and retention → summary + sheet.
-4. Security surfaces and Profile → sheet.
+4. [x] Security surfaces and Profile → sheet.
 5. Configuration: conditional TLS/CORS fields, Logging labels, i18n of
    the 31 labels.
 6. Remaining feedback gaps (libraries local, updates, settings.js toast).

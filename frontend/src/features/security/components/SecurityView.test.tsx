@@ -78,9 +78,13 @@ describe('SecurityView (slice E composition)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('boundary-nrcc-access')).toBeInTheDocument(),
     );
-    expect(screen.getByTestId('boundary-admin-auth-readonly')).toBeInTheDocument();
-    expect(screen.getByTestId('boundary-httpNodeAuth-readonly')).toBeInTheDocument();
-    expect(screen.getByTestId('boundary-httpStaticAuth-readonly')).toBeInTheDocument();
+    const user = userEvent.setup();
+    for (const id of ['boundary-admin-auth', 'boundary-httpNodeAuth', 'boundary-httpStaticAuth']) {
+      await user.click(screen.getByTestId(`${id}-edit`));
+      expect(screen.getByTestId(`${id}-readonly`)).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
   });
 
   it('surfaces the user count from the /auth/users fixture', async () => {
@@ -141,10 +145,13 @@ describe('SecurityView (slice E composition)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('boundary-httpNodeAuth')).toBeInTheDocument(),
     );
+    await user.click(screen.getByTestId('boundary-admin-auth-edit'));
     await waitFor(() =>
       expect(screen.getAllByTestId('boundary-admin-auth-password').length).toBeGreaterThan(0),
     );
-    expect(screen.getByTestId('boundary-admin-auth')).not.toHaveTextContent('bcrypt');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('bcrypt');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByTestId('boundary-httpNodeAuth-edit'));
     const userInput = screen.getByTestId('boundary-httpNodeAuth-user');
     await user.type(userInput, 'nodes');
     const passInput = screen.getByTestId('boundary-httpNodeAuth-pass');

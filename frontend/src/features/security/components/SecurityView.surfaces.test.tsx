@@ -57,12 +57,11 @@ function renderView() {
 }
 
 const surface = (testId: string) => screen.getByTestId(testId);
-const details = (testId: string) => surface(testId).querySelector('details') as HTMLDetailsElement;
 const chip = (testId: string) => surface(testId).querySelector('[role="status"]') as HTMLElement;
-const editToggle = (testId: string) => within(surface(testId)).getByText(/^(Edit|Editar)$/, { selector: 'summary' });
+const editButton = (testId: string) => screen.getByTestId(`${testId}-edit`);
 
 async function waitForLoadedForm() {
-  await waitFor(() => expect(screen.getAllByTestId('boundary-admin-auth-username').length).toBeGreaterThan(0));
+  await waitFor(() => expect(editButton('boundary-admin-auth')).toBeInTheDocument());
 }
 
 describe('SecurityView surfaces (T10)', () => {
@@ -76,18 +75,18 @@ describe('SecurityView surfaces (T10)', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('renders every surface collapsed under a stable anchor with its state chip', async () => {
+  it('renders every surface as a summary row under a stable anchor with its state chip', async () => {
     setupMocks({ uiPort: 1880, httpNodeAuth: { user: 'nodes' } });
     renderView();
     await waitFor(() => expect(surface('boundary-admin-auth')).toBeInTheDocument());
 
     for (const { anchor, testId } of FORM_SURFACES) {
       expect(surface(testId)).toHaveAttribute('id', anchor);
-      expect(details(testId).open).toBe(false);
+      expect(editButton(testId)).toBeInTheDocument();
     }
     expect(surface('boundary-nrcc-access')).toHaveAttribute('id', 'nrcc-access');
-    expect(screen.getByTestId('boundary-admin-auth-fieldset')).not.toBeVisible();
-    expect(screen.getByTestId('boundary-httpNodeAuth-fieldset')).not.toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('boundary-admin-auth-fieldset')).not.toBeInTheDocument();
 
     // adminAuth off exposes the editor: amber. Other surfaces off: neutral.
     expect(chip('boundary-admin-auth')).toHaveTextContent('Off');
@@ -100,51 +99,52 @@ describe('SecurityView surfaces (T10)', () => {
     expect(screen.queryByText(/configuration topology/i)).not.toBeInTheDocument();
   });
 
-  it('opens and closes a surface form from its Edit disclosure', async () => {
+  it('opens a surface form in a side sheet from Edit and closes it', async () => {
     const user = userEvent.setup();
     setupMocks();
     renderView();
     await waitForLoadedForm();
 
-    await user.click(editToggle('boundary-admin-auth'));
-    expect(details('boundary-admin-auth').open).toBe(true);
-    expect(screen.getByTestId('boundary-admin-auth-fieldset')).toBeVisible();
-    expect(details('boundary-httpNodeAuth').open).toBe(false);
+    await user.click(editButton('boundary-admin-auth'));
+    const sheet = screen.getByRole('dialog', { name: 'Node-RED admin auth' });
+    expect(within(sheet).getByTestId('boundary-admin-auth-fieldset')).toBeVisible();
+    expect(within(sheet).getByTestId('change-circuit')).toBeInTheDocument();
 
-    await user.click(editToggle('boundary-admin-auth'));
-    expect(details('boundary-admin-auth').open).toBe(false);
-    expect(screen.getByTestId('boundary-admin-auth-fieldset')).not.toBeVisible();
+    await user.click(within(sheet).getByRole('button', { name: 'Close panel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('expands and scrolls to the surface named by the URL hash', async () => {
+  it('opens the sheet and scrolls to the surface named by the URL hash', async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     window.location.hash = '#http-static-auth';
     setupMocks();
     renderView();
-    await waitFor(() => expect(details('boundary-httpStaticAuth').open).toBe(true));
-    expect(screen.getByTestId('boundary-httpStaticAuth-fieldset')).toBeVisible();
-    expect(details('boundary-admin-auth').open).toBe(false);
-    expect(scrollIntoView).toHaveBeenCalled();
+    const sheet = await screen.findByRole('dialog', { name: 'Static auth' });
+    expect(within(sheet).getByTestId('boundary-httpStaticAuth-fieldset')).toBeVisible();
     expect(scrollIntoView.mock.contexts).toContain(surface('boundary-httpStaticAuth'));
   });
 
-  it('keeps typed values when a surface is collapsed and expanded again', async () => {
+  it('asks before discarding typed values, and discarding restores the saved ones', async () => {
     const user = userEvent.setup();
     setupMocks();
     renderView();
     await waitForLoadedForm();
 
-    await user.click(editToggle('boundary-httpNodeAuth'));
+    await user.click(editButton('boundary-httpNodeAuth'));
     const nodeUser = screen.getByTestId('boundary-httpNodeAuth-user');
+    const saved = (nodeUser as HTMLInputElement).value;
     await user.clear(nodeUser);
     await user.type(nodeUser, 'kept-user');
-    await user.type(screen.getByTestId('boundary-httpNodeAuth-pass'), 'kept-pass');
-    await user.click(editToggle('boundary-httpNodeAuth'));
-    await user.click(editToggle('boundary-httpNodeAuth'));
-
+    await user.keyboard('{Escape}');
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByTestId('boundary-httpNodeAuth-user')).toHaveValue('kept-user');
-    expect(screen.getByTestId('boundary-httpNodeAuth-pass')).toHaveValue('kept-pass');
+
+    await user.keyboard('{Escape}');
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(editButton('boundary-httpNodeAuth'));
+    expect(screen.getByTestId('boundary-httpNodeAuth-user')).toHaveValue(saved);
   });
 
   it('states the bcrypt storage rule once on the page', async () => {
@@ -170,7 +170,7 @@ describe('SecurityView surfaces (T10)', () => {
     renderView();
     await waitForLoadedForm();
 
-    await user.click(editToggle('boundary-httpNodeAuth'));
+    await user.click(editButton('boundary-httpNodeAuth'));
     await user.type(screen.getByTestId('boundary-httpNodeAuth-user'), '-es');
     await user.click(screen.getByRole('button', { name: esSecurity.httpNodeAuth.save }));
     await user.click(screen.getByRole('button', { name: esConfiguration.reviewPanel.apply }));
@@ -179,8 +179,8 @@ describe('SecurityView surfaces (T10)', () => {
         esSecurity.applyErrors.revisionConflict,
       ),
     );
-    // P1 #1: the outcome is on the circuit's live region, not on a toast.
-    expect(within(surface('boundary-httpNodeAuth')).getByTestId('change-circuit-live')).toHaveTextContent(
+    // A refused apply shows on the circuit's live region and inline, not on a toast.
+    expect(screen.getByTestId('change-circuit-live')).toHaveTextContent(
       `${esConfiguration.circuit.steps.validate}: ${esConfiguration.circuit.state.failed}`,
     );
     expect(toast.error).not.toHaveBeenCalled();
