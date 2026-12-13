@@ -507,7 +507,7 @@ export function ConfigurationView() {
 
       {/* Status at a glance, the same tiles as the overview. */}
       {data.hostStatus && (
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" role="group" aria-label={t('configuration:stats.label')}>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label={t('configuration:stats.label')}>
           <StatTile
             testId="config-stat-installation"
             label={t('configuration:host.installationDetected')}
@@ -539,25 +539,12 @@ export function ConfigurationView() {
       )}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-6">
-      {/* T9 change circuit: first in reading order so it sits above the
-          form as a strip below xl; a sticky right column from xl up (from lg
-          the rail already takes 16rem, so a column would squeeze the form). */}
-      <ChangeCircuit
-        className="xl:col-start-2 xl:row-start-1"
-        circuit={circuit}
-        pendingCount={diff.pendingCount}
-        restartCount={restartCount}
-        reviewDisabled={!diff.canSave || isSaving}
-        onReview={handleReview}
-        onDiscard={diff.pendingCount > 0 && !isSaving ? handleReset : undefined}
-      />
-
       <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-1">
       {/* Sections: a WAI-ARIA tablist with roving tabindex. */}
       <Tabs
         label={t('configuration:sectionsLabel')}
         idBase="config"
-        items={SECTIONS}
+        items={SECTIONS.map((section) => ({ ...section, label: t(`configuration:tabs.${section.id}`) }))}
         selected={activeTab}
         onSelect={setActiveTab}
       />
@@ -579,6 +566,18 @@ export function ConfigurationView() {
 
 
       </div>
+      {/* T9 change circuit: a sticky right column from xl up (from lg the rail
+          already takes 16rem, so a column would squeeze the form); below xl it
+          follows the form so the tabs sit right under the status tiles. */}
+      <ChangeCircuit
+        className="xl:col-start-2 xl:row-start-1"
+        circuit={circuit}
+        pendingCount={diff.pendingCount}
+        restartCount={restartCount}
+        reviewDisabled={!diff.canSave || isSaving}
+        onReview={handleReview}
+        onDiscard={diff.pendingCount > 0 && !isSaving ? handleReset : undefined}
+      />
       </div>
 
       <ConfirmationDialog

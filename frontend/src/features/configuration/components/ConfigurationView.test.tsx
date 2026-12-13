@@ -1122,3 +1122,16 @@ describe('ConfigurationView (host recommendations from recommendationCodes)', ()
     expect(screen.getByText('Older backend text')).toBeInTheDocument();
   });
 });
+
+describe('ConfigurationView (layout order)', () => {
+  // Below xl the circuit is a strip; it follows the form so the tabs sit
+  // right under the status tiles instead of halfway down the page.
+  it('places the section tabs before the change circuit', async () => {
+    renderConfiguration();
+
+    const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
+    // The circuit is an <aside> (role complementary) titled by its heading.
+    const circuit = await screen.findByRole('complementary', { name: /circuit/i });
+    expect(tablist.compareDocumentPosition(circuit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
