@@ -42,7 +42,7 @@ export function SettingKey({ path, className }: { path: string; className?: stri
 
 export function FieldLabel({ label, settingKey, htmlFor }: { label: string; settingKey?: string; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-ds-text-secondary">
+    <label htmlFor={htmlFor} className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-ds-text-primary">
       {settingKey && <SettingKey path={settingKey} />}
       {settingKey && <span aria-hidden="true">·</span>}
       <span>{label}</span>
@@ -172,7 +172,7 @@ export function SelectField({ label, field, value, onChange, options, disabled, 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="flex w-full rounded-md px-3 py-2 text-sm bg-base-300 text-base-content border border-solid outline-none focus:ring-1 focus:ring-primary input-focus-glow disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full rounded-md px-3 py-2 text-sm bg-ds-bg-base text-base-content border border-solid outline-none focus:ring-1 focus:ring-primary input-focus-glow disabled:cursor-not-allowed disabled:opacity-50"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value} disabled={opt.disabled}>{opt.label}</option>

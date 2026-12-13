@@ -276,7 +276,7 @@ export function ChangeCircuit({
           type="button"
           onClick={onReview}
           disabled={reviewDisabled}
-          className="action-btn-primary min-h-9 w-full justify-center text-sm"
+          className="action-btn-solid min-h-9 w-full justify-center text-sm"
         >
           {pendingCount > 0
             ? t('configuration:circuit.review', { count: pendingCount })

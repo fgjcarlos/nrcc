@@ -532,6 +532,7 @@ export function ConfigurationView() {
             label={t('configuration:stats.editing')}
             value={readOnly ? t('configuration:readOnly') : t('configuration:editable')}
             level={readOnly ? 'warn' : 'ok'}
+            tone={readOnly ? undefined : 'success'}
           />
           <StatTile
             compact

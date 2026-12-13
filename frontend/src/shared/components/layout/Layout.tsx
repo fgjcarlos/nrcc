@@ -96,7 +96,7 @@ export function Layout() {
           ) : (
             <section
               data-testid="page-content-shell"
-              className="surface-panel min-h-[calc(100vh-7rem)] rounded-box border p-4 sm:p-6"
+              className="min-h-[calc(100vh-7rem)]"
             >
               <SectionNav />
               <Outlet />
