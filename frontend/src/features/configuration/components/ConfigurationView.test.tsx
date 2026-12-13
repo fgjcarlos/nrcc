@@ -82,10 +82,9 @@ function reviewAction() {
   return screen.getByRole('button', { name: /^Review \d+ changes?$/ });
 }
 
-/** The raw settings.js editor sits behind a closed-by-default disclosure. */
-async function openRawEditor(user: ReturnType<typeof userEvent.setup>) {
-  const summary = await screen.findByText('Show the settings.js editor');
-  if (!summary.closest('details')?.open) await user.click(summary);
+/** The raw settings.js editor is its own tab, outside the form tabs. */
+async function openRawEditor(user: ReturnType<typeof userEvent.setup> = userEvent.setup()) {
+  await user.click(await screen.findByRole('tab', { name: /^settings\.js$/ }));
 }
 
 async function switchToTab(user: ReturnType<typeof userEvent.setup>, label: string) {
@@ -234,6 +233,7 @@ describe('ConfigurationView (toggles were reset on every render)', () => {
 describe('ConfigurationView (Advanced settings panel i18n)', () => {
   it('renders the advanced settings heading in English without backticks', async () => {
     renderConfiguration();
+    await openRawEditor();
 
     // Heading is plain text — no literal backticks, no Spanish words.
     const heading = await screen.findByRole('heading', { level: 2, name: 'Advanced settings.js' });
@@ -244,6 +244,7 @@ describe('ConfigurationView (Advanced settings panel i18n)', () => {
 
   it('renders the advanced settings description in English', async () => {
     renderConfiguration();
+    await openRawEditor();
 
     expect(
       await screen.findByText(/Edit the live settings\.js file detected by nrcc\./i),
@@ -267,33 +268,44 @@ describe('ConfigurationView (Advanced settings panel i18n)', () => {
 });
 
 describe('ConfigurationView (gated raw settings editor)', () => {
-  // P3 follow-up: the raw editor sits behind a closed-by-default
-  // disclosure so it does not compete with the form on every tab.
-  it('keeps the raw editor behind a closed disclosure that opens on its summary', async () => {
+  // One panel at a time: the raw editor and the presets are tabs of their
+  // own, not blocks repeated under every form tab.
+  it('shows the raw editor only on its own tab', async () => {
+    renderConfiguration();
+
+    await screen.findByLabelText('UI Port (uiPort)');
+    expect(screen.queryByRole('heading', { level: 2, name: 'Advanced settings.js' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('raw-settings-locked-banner')).not.toBeInTheDocument();
+
+    await openRawEditor();
+    const panel = screen.getByRole('tabpanel', { name: 'settings.js' });
+    expect(within(panel).getByRole('heading', { level: 2, name: 'Advanced settings.js' })).toBeInTheDocument();
+    expect(within(panel).getByText(/bypasses the change circuit/i)).toBeInTheDocument();
+    expect(within(panel).getByRole('textbox', { name: 'Advanced settings.js' })).toHaveAttribute('readonly');
+    expect(within(panel).getByRole('button', { name: 'Unlock to edit settings.js' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('UI Port (uiPort)')).not.toBeInTheDocument();
+  });
+
+  it('shows the curated presets only on the Presets tab', async () => {
     const user = userEvent.setup();
     renderConfiguration();
 
-    const summary = await screen.findByText('Show the settings.js editor');
-    const details = summary.closest('details') as HTMLDetailsElement;
-    expect(summary.tagName).toBe('SUMMARY');
-    expect(details).not.toHaveAttribute('open');
-    // Lock banner, textarea and unlock control all live inside it.
-    expect(details).toContainElement(await screen.findByTestId('raw-settings-locked-banner'));
-    expect(details).toContainElement(screen.getByDisplayValue(/module\.exports/));
-    // The heading and the bypass statement stay outside, always visible.
-    expect(details).not.toContainElement(screen.getByRole('heading', { level: 2, name: 'Advanced settings.js' }));
-    expect(details).not.toContainElement(screen.getByText(/bypasses the change circuit/i));
+    await screen.findByLabelText('UI Port (uiPort)');
+    expect(screen.queryByRole('region', { name: 'Curated presets' })).not.toBeInTheDocument();
 
-    await user.click(summary);
-    expect(details).toHaveAttribute('open');
-    expect(screen.getByRole('textbox', { name: 'Advanced settings.js' })).toHaveAttribute('readonly');
-    expect(screen.getByRole('button', { name: 'Unlock to edit settings.js' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /^Presets$/ }));
+    const panel = screen.getByRole('tabpanel', { name: 'Presets' });
+    // The catalogue mounts with this tab (the test server has no presets route, so it stays loading).
+    expect(within(panel).getByText(/Loading curated presets/)).toBeInTheDocument();
+    expect(within(panel).queryByLabelText('UI Port (uiPort)')).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId('raw-settings-locked-banner')).not.toBeInTheDocument();
   });
 
   // The lock-state textarea renders the loaded file content but cannot
   // be edited, and the only available action is the "Unlock" button.
   it('renders the textarea read-only by default with an unlock button', async () => {
     renderConfiguration();
+    await openRawEditor();
 
     await screen.findByTestId('raw-settings-unlock-btn');
 
@@ -938,7 +950,7 @@ describe('ConfigurationView (finish review)', () => {
 
     const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
     const tabs = within(tablist).getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Basic', 'TLS & Secrets', 'Logging', 'Editor Theme']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Basic', 'TLS & Secrets', 'Logging', 'Editor Theme', 'Presets', 'settings.js']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(tabs[0]).toHaveAttribute('tabindex', '0');
     for (const tab of tabs.slice(1)) {
@@ -954,11 +966,11 @@ describe('ConfigurationView (finish review)', () => {
     expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: 'TLS & Secrets' })).toBeInTheDocument();
     await user.keyboard('{End}');
-    expect(tabs[3]).toHaveFocus();
+    expect(tabs[5]).toHaveFocus();
     await user.keyboard('{ArrowRight}');
     expect(tabs[0]).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
-    expect(tabs[3]).toHaveFocus();
+    expect(tabs[5]).toHaveFocus();
     await user.keyboard('{Home}');
     expect(tabs[0]).toHaveFocus();
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
@@ -1009,6 +1021,7 @@ describe('ConfigurationView (finish review)', () => {
 
   it('marks the raw editor as a direct edit with the unlock control in the lock banner', async () => {
     renderConfiguration();
+    await openRawEditor();
 
     const banner = await screen.findByTestId('raw-settings-locked-banner');
     expect(within(banner).getByTestId('raw-settings-unlock-btn')).toBeInTheDocument();
@@ -1055,6 +1068,7 @@ describe('ConfigurationView (finish review round 2)', () => {
 
   it('keeps the lock banner text wide enough to push the unlock button below it', async () => {
     renderConfiguration();
+    await openRawEditor();
     const banner = await screen.findByTestId('raw-settings-locked-banner');
     expect(banner).toHaveClass('flex-wrap');
     const text = within(banner).getByText(/^Locked\./);
