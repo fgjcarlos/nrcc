@@ -197,6 +197,9 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     // ToggleField's label is not htmlFor-linked — match by visible text.
     await expect(page.getByText('Require HTTPS')).toBeVisible()
     await expect(page.getByText('TLS (HTTPS Listener)')).toBeVisible()
+    // With nothing configured the listener is folded behind one button.
+    await expect(page.getByLabel('Private Key Path')).toHaveCount(0)
+    await page.getByTestId('tls-configure').click()
     await expect(page.getByLabel('Private Key Path')).toBeVisible()
     await expect(page.getByLabel('Certificate Path')).toBeVisible()
     await expect(page.getByLabel('CA Bundle Path')).toBeVisible()

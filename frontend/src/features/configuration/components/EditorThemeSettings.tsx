@@ -163,7 +163,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:editorPage')}</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <InputField
-              label="Page Title"
+              label={t('configuration:fields.editorPageTitle.label')}
               field="editorPageTitle"
               value={settings.editorPageTitle}
               onChange={(v) => onUpdate('editorPageTitle', v as string)}
@@ -172,12 +172,12 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
             />
             <div>
               <ImageUpload
-                label="Favicon"
+                label={t('configuration:fields.editorPageFavicon.label')}
                 field="editorPageFavicon"
                 value={settings.editorPageFavicon}
                 onChange={(v) => onUpdate('editorPageFavicon', v)}
                 type="favicon"
-                help="Recommended: 32x32 or 64x64 .ico"
+                help={t('configuration:fields.editorPageFavicon.help')}
               />
             </div>
           </div>
@@ -185,10 +185,10 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
 
         {/* Header Settings */}
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">Header</h4>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:sections.header')}</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <InputField
-              label="Header Title"
+              label={t('configuration:fields.editorHeaderTitle.label')}
               field="editorHeaderTitle"
               value={settings.editorHeaderTitle}
               onChange={(v) => onUpdate('editorHeaderTitle', v as string)}
@@ -196,7 +196,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               disabled={disabled}
             />
             <InputField
-              label="Header URL"
+              label={t('configuration:fields.editorHeaderUrl.label')}
               field="editorHeaderUrl"
               value={settings.editorHeaderUrl}
               onChange={(v) => onUpdate('editorHeaderUrl', v as string)}
@@ -205,12 +205,12 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
             />
             <div className="md:col-span-2">
               <ImageUpload
-                label="Header Image"
+                label={t('configuration:fields.editorHeaderImage.label')}
                 field="editorHeaderImage"
                 value={settings.editorHeaderImage}
                 onChange={(v) => onUpdate('editorHeaderImage', v)}
                 type="header"
-                help="Recommended: 150x50 PNG/JPG"
+                help={t('configuration:fields.editorHeaderImage.help')}
               />
             </div>
           </div>
@@ -218,18 +218,18 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
 
         {/* Palette */}
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">Palette</h4>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:sections.palette')}</h4>
           <div className="space-y-3">
             <ToggleField
-              label="Allow Node Installation"
+              label={t('configuration:fields.editorPaletteEditable.label')}
               field="editorPaletteEditable"
               value={settings.editorPaletteEditable}
               onChange={(v) => onUpdate('editorPaletteEditable', v)}
-              help="Allow users to install nodes from the palette"
+              help={t('configuration:fields.editorPaletteEditable.help')}
               disabled={disabled}
             />
             <InputField
-              label="Node Catalogues (one per line)"
+              label={t('configuration:fields.editorPaletteCatalogues.label')}
               field="editorPaletteCatalogues"
               value={settings.editorPaletteCatalogues}
               onChange={(v) => onUpdate('editorPaletteCatalogues', v as string)}
@@ -244,7 +244,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:codeEditor')}</h4>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <SelectField
-              label="Editor Library"
+              label={t('configuration:fields.editorCodeLib.label')}
               field="editorCodeLib"
               value={settings.editorCodeLib}
               onChange={(v) => onUpdate('editorCodeLib', v)}
@@ -255,7 +255,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               disabled={disabled}
             />
             <SelectField
-              label="Theme"
+              label={t('configuration:fields.editorCodeTheme.label')}
               field="editorCodeTheme"
               value={settings.editorCodeTheme}
               onChange={(v) => onUpdate('editorCodeTheme', v)}
@@ -267,7 +267,7 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
               disabled={disabled}
             />
             <InputField
-              label="Font Size"
+              label={t('configuration:fields.editorCodeFontSize.label')}
               field="editorCodeFontSize"
               value={settings.editorCodeFontSize}
               onChange={(v) => onUpdate('editorCodeFontSize', v as number)}
@@ -279,24 +279,24 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
 
         {/* Misc */}
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">Miscellaneous</h4>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:sections.misc')}</h4>
           <div className="space-y-3">
             <ToggleField
-              label="Show User Menu"
+              label={t('configuration:fields.editorUserMenu.label')}
               field="editorUserMenu"
               value={settings.editorUserMenu}
               onChange={(v) => onUpdate('editorUserMenu', v)}
               disabled={disabled}
             />
             <ToggleField
-              label="Enable Welcome Tours"
+              label={t('configuration:fields.editorTours.label')}
               field="editorTours"
               value={settings.editorTours}
               onChange={(v) => onUpdate('editorTours', v)}
               disabled={disabled}
             />
             <ToggleField
-              label="Enable Projects in Editor"
+              label={t('configuration:fields.editorProjectsEnabled.label')}
               field="editorProjectsEnabled"
               value={settings.editorProjectsEnabled}
               onChange={(v) => onUpdate('editorProjectsEnabled', v)}
@@ -309,21 +309,21 @@ export function EditorThemeSettings({ settings, onUpdate, disabled }: EditorThem
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:loginScreen')}</h4>
           <ImageUpload
-            label="Login Background Image"
+            label={t('configuration:fields.editorLoginImage.label')}
             field="editorLoginImage"
             value={settings.editorLoginImage}
             onChange={(v) => onUpdate('editorLoginImage', v)}
             type="login"
-            help="Recommended: 1920x1080 PNG/JPG"
+            help={t('configuration:fields.editorLoginImage.help')}
           />
           <div className="mt-3">
             <InputField
-              label="Logout Redirect URL"
+              label={t('configuration:fields.editorLogoutRedirect.label')}
               field="editorLogoutRedirect"
               value={settings.editorLogoutRedirect}
               onChange={(v) => onUpdate('editorLogoutRedirect', v as string)}
               placeholder="http://example.com"
-              help="URL to redirect after logout"
+              help={t('configuration:fields.editorLogoutRedirect.help')}
               disabled={disabled}
             />
           </div>

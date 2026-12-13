@@ -409,6 +409,9 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
     // requireHttps is a ToggleField with no htmlFor link.
     expect(screen.getByLabelText('Credential Secret (credentialSecret)')).toBeInTheDocument();
     expect(screen.getByText(/^Require HTTPS$/)).toBeInTheDocument();
+    // Nothing is configured yet, so the TLS listener is folded behind a button.
+    expect(screen.queryByLabelText('Private Key Path (https.key)')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('tls-configure'));
     expect(screen.getByLabelText('Private Key Path (https.key)')).toBeInTheDocument();
     expect(screen.getByLabelText('Certificate Path (https.cert)')).toBeInTheDocument();
     expect(screen.getByLabelText('CA Bundle Path (https.ca)')).toBeInTheDocument();
@@ -458,6 +461,7 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
 
     await user.click(await screen.findByRole('tab', { name: /^TLS & Secrets$/ }));
     await user.type(screen.getByLabelText('Credential Secret (credentialSecret)'), 'typed-credential-secret');
+    await user.click(screen.getByTestId('tls-configure'));
     await user.type(screen.getByLabelText('Private Key Passphrase (https.passphrase)'), 'typed-key-passphrase');
     await user.click(reviewAction());
     const panel = await screen.findByTestId('review-changes-panel');

@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { notify } from '@/shared/lib/notify';
+import { useT } from '@/i18n';
 import { configService, settingsService } from '../services';
-import { errorMessage } from '@/shared/lib/errorMessage';
 import { queryKeys } from '@/shared/lib/queryKeys';
 export function useConfigurationActions() {
   const queryClient = useQueryClient();
+  const { t } = useT();
 
   /**
    * Save config mutation.
@@ -41,8 +42,9 @@ export function useConfigurationActions() {
   const saveRawSettingsMutation = useMutation({
     mutationFn: (input: { content: string; expectedRevision?: string }) =>
       settingsService.saveRaw(input.content, input.expectedRevision),
+    // Callers report the outcome: the raw editor below with a toast, a
+    // preset with its own message, and both show a failure inline.
     onSuccess: () => {
-      toast.success('settings.js saved');
       queryClient.invalidateQueries({ queryKey: queryKeys.config.rawSettings });
       queryClient.invalidateQueries({ queryKey: queryKeys.bootstrap.status });
       // A raw save rewrites settings.js, and the backend
@@ -50,9 +52,6 @@ export function useConfigurationActions() {
       // The structured configuration query must be refreshed too, or the
       // operator keeps seeing the pre-save configuration.
       queryClient.invalidateQueries({ queryKey: queryKeys.config.root });
-    },
-    onError: (error) => {
-      toast.error(`Failed to save settings.js: ${errorMessage(error)}`);
     },
   });
 
@@ -64,7 +63,10 @@ export function useConfigurationActions() {
    * SETTINGS_REVISION_CONFLICT instead of overwriting newer source.
    */
   const handleSaveRawSettings = (content: string, expectedRevision?: string) => {
-    saveRawSettingsMutation.mutate({ content, expectedRevision });
+    saveRawSettingsMutation.mutate(
+      { content, expectedRevision },
+      { onSuccess: () => notify.success(t('configuration:rawSaved')) },
+    );
   };
 
   return {
