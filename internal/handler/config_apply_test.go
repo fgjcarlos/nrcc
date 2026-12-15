@@ -493,7 +493,7 @@ func TestApplyStructuredHandler_LoggingRoundTrip(t *testing.T) {
 		"uiPort": 1880, "httpAdminRoot": "/", "httpNodeRoot": "/",
 		"logging": map[string]interface{}{
 			"console":  map[string]interface{}{"level": "debug", "metrics": true},
-			"internal": map[string]interface{}{"level": "warn"},
+			"internal": map[string]interface{}{"level": "warn"}, // ignored: NRCC does not write it
 		},
 		"expectedRevision": f.liveRevision(t).Fingerprint,
 	})
@@ -513,8 +513,8 @@ func TestApplyStructuredHandler_LoggingRoundTrip(t *testing.T) {
 	if !strings.Contains(string(source), "console: { level: 'debug', metrics: true }") {
 		t.Errorf("settings.js does not carry the submitted logging values:\n%s", source)
 	}
-	if !strings.Contains(string(source), "internal: { level: 'warn' }") {
-		t.Errorf("settings.js does not carry the submitted internal handler:\n%s", source)
+	if strings.Contains(string(source), "internal") {
+		t.Errorf("settings.js carries an internal handler NRCC must not write:\n%s", source)
 	}
 
 	var envelope model.ApiResponse[ApplyStructuredResponse]
@@ -630,5 +630,45 @@ func TestReleaseAuditRapidAppliesMustKeepExactPreviousBytes(t *testing.T) {
 		if string(data) != wantStates[i] {
 			t.Errorf("snapshot %d holds %q, want %q", i, data, wantStates[i])
 		}
+	}
+}
+
+// TestApplyStructuredHandler_RejectsInvalidLoggingLevel asserts a level
+// outside Node-RED's set is a 400 VALIDATION_ERROR naming the field, and
+// settings.js stays untouched.
+func TestApplyStructuredHandler_RejectsInvalidLoggingLevel(t *testing.T) {
+	f := newApplyHandlerFixture(t)
+	before, err := os.ReadFile(f.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]interface{}{
+		"uiPort": 1880, "httpAdminRoot": "/", "httpNodeRoot": "/",
+		"logging":          map[string]interface{}{"console": map[string]interface{}{"level": "verbose"}},
+		"expectedRevision": f.liveRevision(t).Fingerprint,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, w := adminRequest(t, http.MethodPost, "/api/config/apply", body)
+	f.handler.ApplyStructured(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body = %s", w.Code, w.Body.String())
+	}
+	var envelope struct {
+		Error struct{ Code, Message string }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Error.Code != "VALIDATION_ERROR" || !strings.Contains(envelope.Error.Message, "logging.console.level") {
+		t.Errorf("unexpected error envelope: %s", w.Body.String())
+	}
+	after, err := os.ReadFile(f.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Errorf("rejected save changed settings.js:\n%s", after)
 	}
 }

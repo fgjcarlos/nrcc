@@ -84,9 +84,6 @@ const INITIAL_FORM_DATA: NodeRedConfigFormData = {
   loggingConsoleLevel: 'info',
   loggingConsoleMetrics: false,
   loggingConsoleAudit: undefined,
-  loggingInternalLevel: 'info',
-  loggingInternalMetrics: false,
-  loggingInternalAudit: undefined,
 
   // Files
   flowFile: 'flows.json',

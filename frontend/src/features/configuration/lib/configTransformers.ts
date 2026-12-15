@@ -163,8 +163,15 @@ export interface ConfigPayload {
 /**
  * Convert form data to API payload
  * Pure function with no React dependencies
+ *
+ * `changedFields` lists the form fields the operator changed; the logging
+ * properties outside it are left out of the payload. Omitted, every logging
+ * property is sent.
  */
-export function formDataToConfigPayload(formData: NodeRedConfigFormData): ConfigPayload {
+export function formDataToConfigPayload(
+  formData: NodeRedConfigFormData,
+  changedFields?: ReadonlySet<keyof NodeRedConfigFormData>,
+): ConfigPayload {
   const config: Record<string, unknown> = {};
 
   // Basic
@@ -192,19 +199,17 @@ export function formDataToConfigPayload(formData: NodeRedConfigFormData): Config
   // Projects
   config.projectsEnabled = formData.projectsEnabled;
 
-  // Logging - Multiple handlers
-  config.logging = {
-    console: {
-      ...(formData.loggingConsoleLevel ? { level: formData.loggingConsoleLevel } : {}),
-      metrics: formData.loggingConsoleMetrics,
-      ...(formData.loggingConsoleAudit !== undefined ? { audit: formData.loggingConsoleAudit } : {}),
-    },
-    internal: {
-      ...(formData.loggingInternalLevel ? { level: formData.loggingInternalLevel } : {}),
-      metrics: formData.loggingInternalMetrics,
-      ...(formData.loggingInternalAudit !== undefined ? { audit: formData.loggingInternalAudit } : {}),
-    },
-  };
+  // Logging — only the console properties the operator changed. A property
+  // the form did not change is never sent, so a hand-written expression such
+  // as `metrics: process.env.X === "1"` (unreadable, shown as false) is not
+  // overwritten by the form's reading of it. NRCC writes no other handler:
+  // Node-RED ignores one without a handler function.
+  const sends = (field: keyof NodeRedConfigFormData) => !changedFields || changedFields.has(field);
+  const consoleLogging: Record<string, unknown> = {};
+  if (formData.loggingConsoleLevel && sends('loggingConsoleLevel')) consoleLogging.level = formData.loggingConsoleLevel;
+  if (sends('loggingConsoleMetrics')) consoleLogging.metrics = formData.loggingConsoleMetrics;
+  if (formData.loggingConsoleAudit !== undefined && sends('loggingConsoleAudit')) consoleLogging.audit = formData.loggingConsoleAudit;
+  if (Object.keys(consoleLogging).length > 0) config.logging = { console: consoleLogging };
 
   // Files
   config.flowFile = formData.flowFile || 'flows.json';
@@ -364,9 +369,6 @@ export function configToFormData(config: NodeRedConfigResponse): NodeRedConfigFo
     loggingConsoleLevel: (config.logging?.console?.level ?? '') as LoggingLevel,
     loggingConsoleMetrics: config.logging?.console?.metrics || false,
     loggingConsoleAudit: config.logging?.console?.audit,
-    loggingInternalLevel: (config.logging?.internal?.level ?? '') as LoggingLevel,
-    loggingInternalMetrics: config.logging?.internal?.metrics || false,
-    loggingInternalAudit: config.logging?.internal?.audit,
 
     flowFile: config.flowFile || 'flows.json',
     userDir: config.userDir || '',

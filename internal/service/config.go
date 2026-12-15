@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -908,7 +909,26 @@ func (s *ConfigService) Validate(cfg model.NodeRedConfig) error {
 	if err := validateHTTPNodeCors(cfg.HTTPNodeCors); err != nil {
 		return err
 	}
+	return validateLoggingLevels(cfg.Logging)
+}
 
+// validLoggingLevels are the levels Node-RED's logger accepts.
+var validLoggingLevels = []string{"fatal", "error", "warn", "info", "debug", "trace", "off"}
+
+// validateLoggingLevels rejects a logging level Node-RED does not know, so
+// it never reaches settings.js.
+func validateLoggingLevels(logging any) error {
+	handlers := newLoggingModel(logging)
+	for _, name := range handlers.handlerNames() {
+		raw, ok := handlers[name]["level"]
+		if !ok {
+			continue
+		}
+		level, _ := raw.(string)
+		if !slices.Contains(validLoggingLevels, level) {
+			return fmt.Errorf("logging.%s.level must be one of %s, got %v", name, strings.Join(validLoggingLevels, ", "), raw)
+		}
+	}
 	return nil
 }
 
@@ -1774,7 +1794,7 @@ func renderEditorThemeBlock(cfg model.NodeRedConfig) string {
 // model and falls back to Node-RED's default console handler when the
 // operator has not configured one.
 func loggingModelOrDefault(value any) loggingModel {
-	logging := newLoggingModel(value)
+	logging := writableLoggingModel(value)
 	if len(logging) == 0 {
 		return defaultLoggingModel()
 	}

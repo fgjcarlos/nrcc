@@ -68,10 +68,8 @@
   "runtimeLevelApplied": "Aplicado: {{level}}",
   "runtimeLevelPending": "Pendiente de reinicio: configurado {{configured}}, en ejecución {{running}}",
   "runtimeLevelUnknown": "El estado del nivel en ejecución es desconocido; no se puede afirmar que el valor configurado esté activo.",
-  "internalHandler": "Handler interno",
   "enableAudit": "Activar auditoría",
   "consoleAuditHelp": "Registrar eventos de auditoría de consola",
-  "internalAuditHelp": "Registrar eventos de auditoría internos",
   "authentication": "Autenticación",
   "adminAuth": "Autenticación de administrador",
   "nodeHttpAuth": "Autenticación HTTP de nodos",
@@ -346,13 +344,6 @@
     "loggingConsoleMetrics": {
       "label": "Métricas en consola",
       "help": "Registra métricas de ejecución de los flujos"
-    },
-    "loggingInternalLevel": {
-      "label": "Nivel interno"
-    },
-    "loggingInternalMetrics": {
-      "label": "Métricas internas",
-      "help": "Registra métricas del runtime"
     },
     "credentialSecret": {
       "label": "Secreto de credenciales",
