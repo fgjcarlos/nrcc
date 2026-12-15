@@ -334,3 +334,9 @@ func readAndDiscard(r interface {
 func ProbeNodeRedReady(ctx context.Context) error {
 	return probeAdminReady(ctx, nativeDefaultAdminURL())
 }
+
+// ProbeNodeRedReadyAt is ProbeNodeRedReady against a resolved admin endpoint,
+// so restores probe the restored port and httpAdminRoot.
+func ProbeNodeRedReadyAt(ctx context.Context, url string) error {
+	return probeAdminReady(ctx, url)
+}
