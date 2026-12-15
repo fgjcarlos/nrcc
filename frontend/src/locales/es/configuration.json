@@ -84,6 +84,20 @@
   "imageUploadPrompt": "Haz clic para subir imagen",
   "security": "Seguridad",
   "credentialEncryption": "Cifrado de credenciales",
+  "credentialStore": {
+    "label": "Almacén de credenciales",
+    "state": {
+      "configured": "Cifrado con el secreto configurado",
+      "generated": "Cifrado con una clave autogenerada",
+      "plaintext": "Sin cifrar (texto plano)",
+      "none": "Aún no hay archivo de credenciales",
+      "unknown": "Estado de cifrado desconocido"
+    },
+    "warning": {
+      "generated": "La clave solo existe en .config.runtime.json, en el directorio de usuario de Node-RED. Si ese archivo se pierde, las credenciales guardadas no se pueden recuperar. Define un secreto de credenciales para conservar la clave tú mismo.",
+      "plaintext": "Las credenciales se guardan en texto plano (credentialSecret es false). Define un secreto de credenciales para cifrarlas."
+    }
+  },
   "httpsRedirect": "Redirección HTTPS",
   "tlsHttpsListener": "TLS (listener HTTPS)",
   "noderedAppearance": {

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { FieldList, FieldRow, InputField, ToggleField, FieldLabel } from './FormFields';
 import { FieldStatusChip } from './FieldStatusChip';
 import { TlsFileUpload } from './TlsFileUpload';
+import { CredentialStoreStatus } from './CredentialStoreStatus';
 import { Textarea } from '@/shared/components/ui';
 import { DEFAULT_HTTP_NODE_CORS_METHODS, HTTP_NODE_CORS_METHODS } from '@/shared/types';
-import type { NodeRedConfigFormData } from '@/shared/types';
+import type { CredentialStoreStatus as CredentialStoreStatusData, NodeRedConfigFormData } from '@/shared/types';
 import type { FieldDiff } from '../hooks/useConfigurationDiff';
 import { useT } from '@/i18n';
 
@@ -12,6 +13,8 @@ interface SecuritySettingsProps {
   settings: NodeRedConfigFormData;
   onUpdate: (field: keyof NodeRedConfigFormData, value: string | number | boolean) => void;
   disabled?: boolean;
+  /** Read-only location and encryption state of the credentials file. */
+  credentialStore?: CredentialStoreStatusData;
   /**
    * Per-field validation state, keyed by the `NodeRedConfigFormData`
    * field name. The `FieldStatusChip` lights
@@ -26,7 +29,7 @@ const TLS_FIELDS = ['httpsKey', 'httpsCert', 'httpsCA', 'httpsPassphrase'] as co
 // credentialSecret rotation, TLS `https` block, and
 // requireHttps redirect. Rotation confirmation lives in
 // ConfigurationView (save time). Hidden when editable=false.
-export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: SecuritySettingsProps) {
+export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors, credentialStore }: SecuritySettingsProps) {
   const { t } = useT();
   // The TLS listener stays folded while nothing is configured: a plain-HTTP
   // install sees one line and a button, not five empty path fields. It
@@ -64,6 +67,7 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
           error={fieldErrors?.credentialSecret?.state === 'invalid'}
           status={<FieldStatusChip validation={fieldErrors?.credentialSecret ?? { state: 'valid' }} fieldKey="credentialSecret" />}
         />
+        <CredentialStoreStatus status={credentialStore} />
       </div>
 
       <div>

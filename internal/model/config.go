@@ -4,6 +4,14 @@ import (
 	"encoding/json"
 )
 
+// CredentialStoreStatus is the read-only state of Node-RED's credentials
+// file. Path is the path as Node-RED sees it (the container path in Docker).
+// State is one of configured, generated, plaintext, none or unknown.
+type CredentialStoreStatus struct {
+	Path  string `json:"path"`
+	State string `json:"state"`
+}
+
 // RuntimeConsoleLoggingStatus reports the settings.js console level and the
 // level observed from the currently ready managed child, when available.
 type RuntimeConsoleLoggingStatus struct {
@@ -35,6 +43,9 @@ type NodeRedConfig struct {
 	ProjectsEnabled       bool                         `json:"projectsEnabled,omitempty"`
 	Logging               interface{}                  `json:"logging,omitempty"`
 	RuntimeConsoleLogging *RuntimeConsoleLoggingStatus `json:"runtimeConsoleLogging,omitempty"`
+	// CredentialStore is response-only: where flows_cred.json lives and how it
+	// is encrypted. It never carries a secret.
+	CredentialStore *CredentialStoreStatus `json:"credentialStore,omitempty"`
 
 	// TLS. HTTPS enables a TLS listener; RequireHttps
 	// redirects plain-http traffic to https when set. Both require a Node-RED
@@ -205,6 +216,7 @@ func (c *NodeRedConfig) UnmarshalJSON(data []byte) error {
 	}
 	// Runtime logging status is response-only and never accepted from clients.
 	c.RuntimeConsoleLogging = nil
+	c.CredentialStore = nil
 
 	// Record which security surfaces this payload carried.
 	// "absent" and "explicitly null" are different intents: absent means
