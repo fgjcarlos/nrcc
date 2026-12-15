@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -29,7 +30,93 @@ var (
 	ErrTLSUnknownKind    = errors.New("unknown TLS file kind")
 	ErrTLSInvalidPEM     = errors.New("the file is not a valid PEM file of the expected kind")
 	ErrTLSPathUnmappable = errors.New("the Node-RED container does not share the data directory, so it cannot read an uploaded TLS file")
+	ErrTLSDirUnsafe      = errors.New("the tls directory is not a plain directory inside the data directory")
+	// ErrTLSPairMismatch marks an upload that would break the configured
+	// key/certificate pair.
+	ErrTLSPairMismatch = errors.New("the uploaded TLS file does not match the configured pair")
 )
+
+// tlsPairError is a field-named ErrTLSPairMismatch.
+type tlsPairError struct{ msg string }
+
+func (e tlsPairError) Error() string      { return e.msg }
+func (tlsPairError) Is(target error) bool { return target == ErrTLSPairMismatch }
+
+// ensureTLSDir returns the private TLS directory, creating it (0700) when
+// absent. A symlink or a plain file at that path is refused: writing through a
+// symlink would put the key, and a chmod, wherever it points.
+func (s *ConfigService) ensureTLSDir() (string, error) { return ensurePrivateTLSDir(s.tlsDir()) }
+
+// ensurePrivateTLSDir is ensureTLSDir for an explicit path; restore uses it too.
+func ensurePrivateTLSDir(dir string) (string, error) {
+	info, err := os.Lstat(dir)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			return "", fmt.Errorf("create tls directory: %w", err)
+		}
+	case err != nil:
+		return "", fmt.Errorf("inspect tls directory: %w", err)
+	case !info.IsDir():
+		return "", ErrTLSDirUnsafe
+	}
+	// An existing real directory may have been created with looser modes.
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return "", fmt.Errorf("secure tls directory: %w", err)
+	}
+	return dir, nil
+}
+
+// checkUploadedPair rejects an upload that would break the key/certificate
+// pair the https block currently points at. The save-time check does not run
+// when the block is unchanged, which is exactly the re-upload case. Whatever
+// cannot be judged (nothing configured, the other half unreadable, an
+// encrypted key whose passphrase is not entered yet) is let through.
+func (s *ConfigService) checkUploadedPair(kind string, data []byte, nodeRedPath string) error {
+	if kind != "key" && kind != "cert" {
+		return nil
+	}
+	base, _, err := s.patchBase()
+	if err != nil || base.Https == nil {
+		return nil
+	}
+	https, env := base.Https, s.nodeRedEnvironment()
+
+	var certData, keyPEM []byte
+	if kind == "key" {
+		if https.Key != nodeRedPath {
+			return nil
+		}
+		other, checked, err := readTLSFile(env, "httpsCert", https.Cert)
+		if err != nil || !checked {
+			return nil
+		}
+		certData = other
+		if keyPEM, err = plainPrivateKeyPEM(data, nodeRedPath, https.Passphrase); err != nil || keyPEM == nil {
+			return nil
+		}
+	} else {
+		if https.Cert != nodeRedPath {
+			return nil
+		}
+		other, checked, err := readTLSFile(env, "httpsKey", https.Key)
+		if err != nil || !checked {
+			return nil
+		}
+		certData = data
+		if keyPEM, err = plainPrivateKeyPEM(other, https.Key, https.Passphrase); err != nil || keyPEM == nil {
+			return nil
+		}
+	}
+	if _, err := tls.X509KeyPair(certData, keyPEM); err != nil && strings.Contains(err.Error(), "does not match") {
+		field, counterpart := "httpsKey", "httpsCert"
+		if kind == "cert" {
+			field, counterpart = counterpart, field
+		}
+		return tlsPairError{fmt.Sprintf("%s: the uploaded file does not match the configured %s; the existing file was kept", field, counterpart)}
+	}
+	return nil
+}
 
 // tlsFileNames fixes the stored file name per kind, so an upload never
 // chooses its own path.
@@ -92,13 +179,12 @@ func (s *ConfigService) StoreTLSFile(kind string, data []byte) (string, error) {
 		return "", ErrTLSPathUnmappable
 	}
 
-	dir := s.tlsDir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("create tls directory: %w", err)
+	if err := s.checkUploadedPair(kind, data, nodeRedPath); err != nil {
+		return "", err
 	}
-	// MkdirAll leaves an existing directory's mode alone.
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return "", fmt.Errorf("secure tls directory: %w", err)
+	dir, err := s.ensureTLSDir()
+	if err != nil {
+		return "", err
 	}
 	tmp, err := os.CreateTemp(dir, ".upload-*") // 0600
 	if err != nil {

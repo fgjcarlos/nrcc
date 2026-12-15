@@ -40,6 +40,26 @@ func (s *ConfigService) validateHTTPSChange(previous, candidate *model.HttpsConf
 	return s.validateHTTPSFiles(candidate)
 }
 
+// ValidateChange is the dry-run counterpart of save/apply: the structural
+// Validate plus, when inspectFiles is set, the TLS file checks of a changed
+// https block. The write-only passphrase an echoed form omits is restored from
+// the stored configuration first, as a save does. Callers allow inspectFiles
+// only for roles that may learn what the filesystem holds.
+func (s *ConfigService) ValidateChange(cfg model.NodeRedConfig, inspectFiles bool) error {
+	if err := s.Validate(cfg); err != nil {
+		return err
+	}
+	if !inspectFiles {
+		return nil
+	}
+	base, _, err := s.patchBase()
+	if err != nil {
+		return err
+	}
+	preserveWriteOnlySecrets(&base, &cfg)
+	return s.validateHTTPSChange(base.Https, cfg.Https)
+}
+
 // validateHTTPSFiles checks that each configured TLS path exists, is readable
 // and parses as PEM, that the key matches the certificate, and that the
 // passphrase decrypts an encrypted key. Every error starts with the form

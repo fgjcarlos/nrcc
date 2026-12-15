@@ -145,6 +145,12 @@ func (s *BackupService) publishRestoreFile(stagingDir, replacedDir, rel string) 
 	if err := os.MkdirAll(filepath.Dir(dstPath), dirMode); err != nil {
 		return fmt.Errorf("swap %s: mkdir: %w", rel, err)
 	}
+	if isTLSArchivePath(rel) {
+		// A pre-existing tls directory keeps whatever mode or symlink it had.
+		if _, err := ensurePrivateTLSDir(filepath.Join(s.dataDir, tlsDirName)); err != nil {
+			return fmt.Errorf("swap %s: %w", rel, err)
+		}
+	}
 
 	kind := restoreJournalNew
 	keepPath := filepath.Join(replacedDir, clean)

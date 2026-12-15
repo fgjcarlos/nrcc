@@ -457,7 +457,11 @@ export interface paths {
         put?: never;
         /**
          * Validate a configuration object
-         * @description Validates a Node-RED configuration without persisting it.
+         * @description Validates a Node-RED configuration without persisting it. For an admin
+         *     it also checks the TLS files of a changed `https` block exactly as a
+         *     save does (each path exists and parses, key matches certificate,
+         *     passphrase decrypts an encrypted key); other roles get the structural
+         *     checks only.
          */
         post: operations["postConfigValidate"];
         delete?: never;
@@ -487,6 +491,13 @@ export interface paths {
          *     private key block, a certificate or CA upload only certificates that
          *     parse. Maximum file size is 256 KiB; the form field name must be
          *     `file`. The files are included in backups.
+         *
+         *     Re-uploading a key or certificate that the `https` block already points
+         *     at is rejected with `400 TLS_PAIR_MISMATCH` when it no longer matches
+         *     the other half (the existing file is kept); an encrypted key is not
+         *     matched until its passphrase is saved. The upload is refused with
+         *     `409 TLS_DIR_UNSAFE` when `<dataDir>/tls` is a symlink or not a
+         *     directory.
          */
         post: operations["uploadTlsFile"];
         delete?: never;
@@ -4460,7 +4471,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Node-RED runs in a container that does not share the data directory, so it could not read the file (`TLS_PATH_UNMAPPABLE`). */
+            /** @description Node-RED runs in a container that does not share the data directory, so it could not read the file (`TLS_PATH_UNMAPPABLE`), or `<dataDir>/tls` is not a plain directory (`TLS_DIR_UNSAFE`). */
             409: {
                 headers: {
                     [name: string]: unknown;

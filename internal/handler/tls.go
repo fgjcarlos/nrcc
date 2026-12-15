@@ -68,6 +68,12 @@ func (h *TLSHandler) PostUpload(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, service.ErrTLSInvalidPEM):
 		model.RespondError(w, http.StatusBadRequest, "INVALID_PEM", err.Error())
 		return
+	case errors.Is(err, service.ErrTLSPairMismatch):
+		model.RespondError(w, http.StatusBadRequest, "TLS_PAIR_MISMATCH", err.Error())
+		return
+	case errors.Is(err, service.ErrTLSDirUnsafe):
+		model.RespondError(w, http.StatusConflict, "TLS_DIR_UNSAFE", err.Error())
+		return
 	case errors.Is(err, service.ErrTLSPathUnmappable):
 		model.RespondError(w, http.StatusConflict, "TLS_PATH_UNMAPPABLE", err.Error())
 		return

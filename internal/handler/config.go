@@ -409,7 +409,9 @@ func (h *ConfigHandler) ValidateConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.configSvc.Validate(cfg); err != nil {
+	// The TLS file checks reveal what the server filesystem holds, so only an
+	// admin (who can save the same block) gets them.
+	if err := h.configSvc.ValidateChange(cfg, claims.Role == model.RoleAdmin); err != nil {
 		model.RespondError(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
 		return
 	}

@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fgjcarlos/nrcc/internal/model"
 	"github.com/fgjcarlos/nrcc/internal/service"
 	"github.com/go-chi/chi/v5"
 )
@@ -197,5 +198,38 @@ func TestTLSHandler_RejectsAMissingFilePart(t *testing.T) {
 	h.PostUpload(rec, withTLSKind(req, "key"))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A3: the dry-run validation inspects the TLS files of a changed https block
+// for an admin, and never touches the filesystem for anyone else (the route is
+// open to every authenticated role, so it must not be a file-existence oracle).
+func TestConfigHandler_ValidateConfig_ChecksTLSFilesForAdminsOnly(t *testing.T) {
+	f := newApplyHandlerFixture(t)
+	missing := filepath.Join(f.dir, "missing.pem")
+	payload := model.NodeRedConfig{
+		Port: 1880, UIPort: 1880, HTTPAdminRoot: "/", HTTPNodeRoot: "/",
+		Https: &model.HttpsConfig{Key: missing, Cert: missing},
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req, w := requestWithRole(t, http.MethodPost, "/api/config/validate", body, model.RoleAdmin)
+	NewConfigHandler(f.svc).ValidateConfig(w, req)
+	var env tlsUploadEnvelope
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != http.StatusBadRequest || env.Error == nil || env.Error.Code != "VALIDATION_ERROR" ||
+		!strings.HasPrefix(env.Error.Message, "httpsKey:") {
+		t.Fatalf("admin: status = %d, body = %s; want 400 VALIDATION_ERROR naming httpsKey", w.Code, w.Body.String())
+	}
+
+	req, w = requestWithRole(t, http.MethodPost, "/api/config/validate", body, model.RoleViewer)
+	NewConfigHandler(f.svc).ValidateConfig(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("viewer: status = %d, body = %s; want 200 without any file check", w.Code, w.Body.String())
 	}
 }
