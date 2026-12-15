@@ -182,3 +182,29 @@ func TestSave_RejectsInvalidLoggingLevelWithoutWriting(t *testing.T) {
 		t.Errorf("rejected save changed settings.js:\n%s", got)
 	}
 }
+
+// S6: only the submitted console level is validated. An internal level in the
+// payload is ignored, and a level already on disk never blocks a save.
+func TestValidate_IgnoresInternalLevel(t *testing.T) {
+	cfg := model.DefaultNodeRedConfig()
+	cfg.Logging = map[string]any{"internal": map[string]any{"level": "verbose"}}
+	if err := NewIsolatedConfigService(t.TempDir()).Validate(cfg); err != nil {
+		t.Errorf("Validate = %v, want nil", err)
+	}
+}
+
+func TestSave_KeepsInvalidLevelOnDiskWhenLoggingNotSubmitted(t *testing.T) {
+	source := strings.Replace(handWrittenLoggingFixture, "level: 'debug'", "level: 'verbos'", 1)
+	svc, path := seedSettings(t, source)
+	cfg, err := svc.Get()
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	cfg.UIPort, cfg.Port, cfg.Logging = 1881, 1881, nil
+	if err := svc.Save(cfg); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if got := readSettings(t, path); !strings.Contains(got, `internal: { level: 'verbos', metrics: process.env.Y === "1" }`) {
+		t.Errorf("hand-written internal block changed:\n%s", got)
+	}
+}

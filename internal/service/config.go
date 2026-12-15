@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -193,7 +194,7 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 		if err := validateAdminAuthPasswords(candidate); err != nil {
 			return err
 		}
-		if err := s.Validate(candidate); err != nil {
+		if err := s.validateSubmitted(candidate, cfg.Logging); err != nil {
 			return err
 		}
 		if err := validateEditorThemeChange(*current, candidate); err != nil {
@@ -340,7 +341,7 @@ func (s *ConfigService) commitStructured(full *model.NodeRedConfig, patch *model
 		if err := validateAdminAuthPasswords(candidate); err != nil {
 			return err
 		}
-		if err := s.Validate(candidate); err != nil {
+		if err := s.validateSubmitted(candidate, submittedLogging(full, patch)); err != nil {
 			return err
 		}
 		if err := validateEditorThemeChange(*current, candidate); err != nil {
@@ -873,6 +874,23 @@ func (s *ConfigService) writeSettingsFile(content string, syncStore bool) (model
 
 // Validate validates a configuration
 func (s *ConfigService) Validate(cfg model.NodeRedConfig) error {
+	return s.validateSubmitted(cfg, cfg.Logging)
+}
+
+// validateSubmitted validates a candidate configuration. The logging levels
+// are checked on the values the request submitted, never on the merged or
+// mirrored candidate: a level already hand-written in settings.js is the
+// operator's and must not block an unrelated save.
+func (s *ConfigService) validateSubmitted(cfg model.NodeRedConfig, submittedLogging any) error {
+	if err := validateLoggingLevels(submittedLogging); err != nil {
+		return err
+	}
+	return s.validateCandidate(cfg)
+}
+
+// validateCandidate validates a candidate configuration except its logging
+// levels.
+func (s *ConfigService) validateCandidate(cfg model.NodeRedConfig) error {
 	if err := validateEditorAppearance(cfg); err != nil {
 		return err
 	}
@@ -909,16 +927,29 @@ func (s *ConfigService) Validate(cfg model.NodeRedConfig) error {
 	if err := validateHTTPNodeCors(cfg.HTTPNodeCors); err != nil {
 		return err
 	}
-	return validateLoggingLevels(cfg.Logging)
+	return nil
+}
+
+// submittedLogging returns the logging value a structured apply submitted:
+// the full payload's, or the patch's when it carries one.
+func submittedLogging(full *model.NodeRedConfig, patch *model.ConfigPatch) any {
+	if full != nil {
+		return full.Logging
+	}
+	var logging any
+	if raw, ok := patch.Fields()["logging"]; ok {
+		_ = json.Unmarshal(raw, &logging) // an undecodable value is rejected by the patch merge
+	}
+	return logging
 }
 
 // validLoggingLevels are the levels Node-RED's logger accepts.
 var validLoggingLevels = []string{"fatal", "error", "warn", "info", "debug", "trace", "off"}
 
-// validateLoggingLevels rejects a logging level Node-RED does not know, so
-// it never reaches settings.js.
+// validateLoggingLevels rejects a logging level Node-RED does not know in the
+// submitted handlers NRCC writes, so it never reaches settings.js.
 func validateLoggingLevels(logging any) error {
-	handlers := newLoggingModel(logging)
+	handlers := writableLoggingModel(logging)
 	for _, name := range handlers.handlerNames() {
 		raw, ok := handlers[name]["level"]
 		if !ok {
