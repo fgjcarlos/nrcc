@@ -143,11 +143,14 @@ type AuthenticationSurfaces struct {
 // entry through fs.readFileSync at startup, so storing on-disk paths is the
 // safest representation: we never embed certificate bytes in nrcc's own JSON
 // store, and operator rotation is "replace the file, restart Node-RED".
+//
+// There is deliberately no port: Node-RED hands this object to
+// https.createServer and always listens on uiPort, so an `https.port` entry
+// is ignored. A hand-written one still parses; it is dropped on the next save.
 type HttpsConfig struct {
 	Key        string `json:"key,omitempty"`
 	Cert       string `json:"cert,omitempty"`
 	CA         string `json:"ca,omitempty"`
-	Port       int    `json:"port,omitempty"`
 	Passphrase string `json:"passphrase,omitempty"`
 }
 

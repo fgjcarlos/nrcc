@@ -427,7 +427,7 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
     expect(screen.getByLabelText('Private Key Path (https.key)')).toBeInTheDocument();
     expect(screen.getByLabelText('Certificate Path (https.cert)')).toBeInTheDocument();
     expect(screen.getByLabelText('CA Bundle Path (https.ca)')).toBeInTheDocument();
-    expect(screen.getByLabelText('HTTPS Port (https.port)')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/HTTPS Port/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Private Key Passphrase (https.passphrase)')).toBeInTheDocument();
   });
 

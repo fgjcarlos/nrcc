@@ -10,7 +10,7 @@ type FormField = keyof NodeRedConfigFormData;
 export const TAB_FIELDS: Record<'basic' | 'tls' | 'logging' | 'editor', FormField[]> = {
   basic: ['uiPort', 'uiHost', 'httpAdminRoot', 'httpNodeRoot', 'disableEditor'],
   tls: [
-    'credentialSecret', 'requireHttps', 'httpsPort', 'httpsCert', 'httpsKey', 'httpsCA', 'httpsPassphrase',
+    'credentialSecret', 'requireHttps', 'httpsCert', 'httpsKey', 'httpsCA', 'httpsPassphrase',
     'httpNodeCorsEnabled', 'httpNodeCorsOrigins', 'httpNodeCorsMethods', 'httpNodeCorsCredentials',
     'httpNodeCorsAllowedHeaders',
   ],

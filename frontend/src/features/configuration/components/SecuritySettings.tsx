@@ -20,7 +20,7 @@ interface SecuritySettingsProps {
   fieldErrors?: Partial<Record<keyof NodeRedConfigFormData, FieldDiff['validation']>>;
 }
 
-const TLS_FIELDS = ['httpsKey', 'httpsCert', 'httpsCA', 'httpsPort', 'httpsPassphrase'] as const;
+const TLS_FIELDS = ['httpsKey', 'httpsCert', 'httpsCA', 'httpsPassphrase'] as const;
 
 // credentialSecret rotation, TLS `https` block, and
 // requireHttps redirect. Rotation confirmation lives in
@@ -131,18 +131,6 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
                 disabled={disabled}
                 error={fieldErrors?.httpsCA?.state === 'invalid'}
                 status={<FieldStatusChip validation={fieldErrors?.httpsCA ?? { state: 'valid' }} fieldKey="httpsCA" />}
-              />
-              <InputField
-                label={t('configuration:fields.httpsPort.label')}
-                field="httpsPort"
-                value={settings.httpsPort ?? 0}
-                onChange={(v) => onUpdate('httpsPort', v as number)}
-                type="number"
-                placeholder="1880"
-                help={t('configuration:fields.httpsPort.help')}
-                disabled={disabled}
-                error={fieldErrors?.httpsPort?.state === 'invalid'}
-                status={<FieldStatusChip validation={fieldErrors?.httpsPort ?? { state: 'valid' }} fieldKey="httpsPort" />}
               />
               <InputField
                 label={t('configuration:fields.httpsPassphrase.label')}

@@ -69,14 +69,6 @@ function validateOne(key: keyof NodeRedConfigFormData, value: unknown): Validati
         ? { state: 'valid' }
         : { state: 'invalid', message: 'Font size must be a positive integer' };
     }
-    case 'httpsPort': {
-      // Optional; 0 means "no TLS port"
-      if (typeof value !== 'number' || value === 0) return { state: 'valid' };
-      const parsed = portRange.safeParse(value);
-      return parsed.success
-        ? { state: 'valid' }
-        : { state: 'invalid', message: 'Port must be 1–65535' };
-    }
     case 'lang': {
       const parsed = requiredString.safeParse(value);
       return parsed.success

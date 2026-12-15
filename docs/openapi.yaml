@@ -3219,7 +3219,9 @@ components:
 
     HttpsConfig:
       type: object
-      description: Node-RED TLS listener block
+      description: >
+        Node-RED TLS listener block. There is no port: Node-RED serves HTTPS
+        on `uiPort` and ignores an `https.port` entry.
       properties:
         key:
           type: string
@@ -3230,9 +3232,6 @@ components:
         ca:
           type: string
           description: Path to the TLS certificate authority file
-        port:
-          type: integer
-          description: TLS listener port
         passphrase:
           type: string
           writeOnly: true

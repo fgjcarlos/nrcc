@@ -10,7 +10,6 @@ func TestNodeRedConfig_RedactedSecrets_ClearsWriteOnlySecrets(t *testing.T) {
 		Https: &HttpsConfig{
 			Key:        "/tmp/key.pem",
 			Cert:       "/tmp/cert.pem",
-			Port:       1883,
 			Passphrase: "audit-tls-fixture",
 		},
 	}
@@ -28,9 +27,6 @@ func TestNodeRedConfig_RedactedSecrets_ClearsWriteOnlySecrets(t *testing.T) {
 	}
 	if redacted.Https.Key != "/tmp/key.pem" || redacted.Https.Cert != "/tmp/cert.pem" {
 		t.Errorf("non-secret TLS material must be preserved; got %+v", redacted.Https)
-	}
-	if redacted.Https.Port != 1883 {
-		t.Errorf("https.port = %d, want it preserved", redacted.Https.Port)
 	}
 	if redacted.Port != 1880 {
 		t.Errorf("port = %d, want it preserved", redacted.Port)

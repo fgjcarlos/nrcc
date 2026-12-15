@@ -91,11 +91,17 @@ describe('SecuritySettings TLS listener', () => {
   it.each([
     ['a configured certificate', { httpsCert: '/etc/node-red/cert.pem' }],
     ['required HTTPS', { requireHttps: true }],
-    ['a non-default port', { httpsPort: 8443 }],
+    ['a configured passphrase', { httpsPassphrase: 'secret' }],
   ])('opens on its own with %s', (_, overrides) => {
     renderSecurity(overrides);
     expect(screen.getByLabelText(/Private Key Path/)).toBeVisible();
     expect(screen.queryByRole('button', { name: tls.configure })).not.toBeInTheDocument();
+  });
+
+  it('does not offer an HTTPS port: Node-RED always listens on uiPort', () => {
+    renderSecurity({ requireHttps: true });
+    expect(screen.getByLabelText(/Private Key Path/)).toBeVisible();
+    expect(screen.queryByLabelText(/HTTPS Port/)).not.toBeInTheDocument();
   });
 
   it('opens on its own when a TLS field fails validation', () => {

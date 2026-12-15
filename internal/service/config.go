@@ -1424,9 +1424,6 @@ func renderHttpsBlock(cfg model.NodeRedConfig) string {
 	if cfg.Https.CA != "" {
 		parts = append(parts, fmt.Sprintf("    ca: require('fs').readFileSync(%q),", cfg.Https.CA))
 	}
-	if cfg.Https.Port > 0 {
-		parts = append(parts, fmt.Sprintf("    port: %d,", cfg.Https.Port))
-	}
 	if cfg.Https.Passphrase != "" {
 		parts = append(parts, fmt.Sprintf("    passphrase: %q,", cfg.Https.Passphrase))
 	}
@@ -1849,7 +1846,6 @@ func parseHttpsBlockFromJS(content string) *model.HttpsConfig {
 
 	readRe := regexp.MustCompile(`(\w+)\s*:\s*require\(['"]fs['"]\)\.readFileSync\(['"]([^'"]+)['"]\)`)
 	quoteRe := regexp.MustCompile(`(\w+)\s*:\s*['"]([^'"]+)['"]`)
-	intRe := regexp.MustCompile(`port\s*:\s*(\d+)`)
 
 	https := &model.HttpsConfig{}
 	for _, m := range readRe.FindAllStringSubmatch(body, -1) {
@@ -1867,12 +1863,7 @@ func parseHttpsBlockFromJS(content string) *model.HttpsConfig {
 			https.Passphrase = m[2]
 		}
 	}
-	if m := intRe.FindStringSubmatch(body); len(m) == 2 {
-		if n, err := strconv.Atoi(m[1]); err == nil {
-			https.Port = n
-		}
-	}
-	if https.Key == "" && https.Cert == "" && https.CA == "" && https.Port == 0 && https.Passphrase == "" {
+	if https.Key == "" && https.Cert == "" && https.CA == "" && https.Passphrase == "" {
 		return nil
 	}
 	return https

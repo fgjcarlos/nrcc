@@ -7,7 +7,7 @@ describe('pendingCountsByTab', () => {
       uiPort: { pending: true },
       uiHost: { pending: true },
       uiPort2: { pending: false },
-      httpsPort: { pending: true },
+      httpsCert: { pending: true },
       editorColorAccent: { pending: true },
       loggingConsoleLevel: { pending: false },
       flowFile: { pending: true },

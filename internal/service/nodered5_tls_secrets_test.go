@@ -34,7 +34,6 @@ func TestSave_RoundTripsHttpsBlock(t *testing.T) {
 		Key:  "/etc/node-red/tls/key.pem",
 		Cert: "/etc/node-red/tls/cert.pem",
 		CA:   "/etc/node-red/tls/ca.pem",
-		Port: 8443,
 	}
 	if err := svc.Save(cfg); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -46,7 +45,6 @@ func TestSave_RoundTripsHttpsBlock(t *testing.T) {
 		`key: require('fs').readFileSync("/etc/node-red/tls/key.pem")`,
 		`cert: require('fs').readFileSync("/etc/node-red/tls/cert.pem")`,
 		`ca: require('fs').readFileSync("/etc/node-red/tls/ca.pem")`,
-		"port: 8443",
 	}
 	for _, want := range mustContain {
 		if !strings.Contains(after, want) {
@@ -244,9 +242,6 @@ func TestParseHttpsBlockFromJS(t *testing.T) {
 	if got.CA != "/etc/node-red/ca.pem" {
 		t.Errorf("CA = %q, want /etc/node-red/ca.pem", got.CA)
 	}
-	if got.Port != 443 {
-		t.Errorf("Port = %d, want 443", got.Port)
-	}
 	if got.Passphrase != "test-pass" {
 		t.Errorf("Passphrase = %q, want test-pass", got.Passphrase)
 	}
@@ -353,5 +348,48 @@ func TestNodeRED5Catalog_TLSEntries(t *testing.T) {
 	}
 	if !cred.RestartRequired {
 		t.Errorf("credentialSecret: RestartRequired = false, want true")
+	}
+}
+
+// TestSave_DropsHttpsPortFromExistingBlock pins that Node-RED ignores
+// https.port (it always listens on uiPort): a hand-written block that carries
+// one still parses, and a save no longer writes the entry back.
+func TestSave_DropsHttpsPortFromExistingBlock(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	settingsPath := filepath.Join(dir, "settings.js")
+
+	existing := `module.exports = {
+  uiPort: 1880,
+  httpAdminRoot: "/",
+  httpNodeRoot: "/",
+  adminAuth: null,
+  https: {
+    key: require('fs').readFileSync("/etc/node-red/key.pem"),
+    cert: require('fs').readFileSync("/etc/node-red/cert.pem"),
+    port: 8443,
+  },
+}
+`
+	if err := os.WriteFile(settingsPath, []byte(existing), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := svc.Get()
+	if err != nil {
+		t.Fatalf("Get must parse a block that carries port: %v", err)
+	}
+	if cfg.Https == nil || cfg.Https.Key != "/etc/node-red/key.pem" || cfg.Https.Cert != "/etc/node-red/cert.pem" {
+		t.Fatalf("https key/cert not parsed: %+v", cfg.Https)
+	}
+	if err := svc.Save(cfg); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	after := readFileString(t, settingsPath)
+	if strings.Contains(after, "port: 8443") {
+		t.Fatalf("Save kept the ignored https.port:\n%s", after)
+	}
+	if !strings.Contains(after, `key: require('fs').readFileSync("/etc/node-red/key.pem")`) {
+		t.Fatalf("Save dropped the key:\n%s", after)
 	}
 }

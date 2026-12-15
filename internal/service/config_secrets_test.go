@@ -48,7 +48,6 @@ func secretBearingConfig() model.NodeRedConfig {
 		Https: &model.HttpsConfig{
 			Key:        "/tmp/key.pem",
 			Cert:       "/tmp/cert.pem",
-			Port:       1883,
 			Passphrase: tlsPassphraseFixture,
 		},
 	}
@@ -125,7 +124,6 @@ func TestConfigService_Save_PreservesHTTPSPassphraseWhenOmitted(t *testing.T) {
 	candidate.Https = &model.HttpsConfig{
 		Key:  "/tmp/key.pem",
 		Cert: "/tmp/cert.pem",
-		Port: 1883,
 	}
 	if err := svc.Save(candidate); err != nil {
 		t.Fatalf("save config: %v", err)
@@ -153,7 +151,6 @@ func TestConfigService_Save_PreservesHTTPSPassphraseInSettingsJS(t *testing.T) {
 	candidate.Https = &model.HttpsConfig{
 		Key:  "/tmp/key.pem",
 		Cert: "/tmp/cert.pem",
-		Port: 1883,
 	}
 	if err := svc.Save(candidate); err != nil {
 		t.Fatalf("save config: %v", err)
@@ -182,7 +179,6 @@ func TestConfigService_Save_RotatesExplicitSecrets(t *testing.T) {
 	candidate.Https = &model.HttpsConfig{
 		Key:        "/tmp/key.pem",
 		Cert:       "/tmp/cert.pem",
-		Port:       1883,
 		Passphrase: "rotated-tls-fixture",
 	}
 	if err := svc.Save(candidate); err != nil {
@@ -238,7 +234,6 @@ func TestConfigService_CommitStructured_PreservesSecretsWhenOmitted(t *testing.T
 	candidate.Https = &model.HttpsConfig{
 		Key:  "/tmp/key.pem",
 		Cert: "/tmp/cert.pem",
-		Port: 1883,
 	}
 	staged, err := svc.CommitStructured(candidate)
 	if err != nil {
