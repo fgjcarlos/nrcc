@@ -21,6 +21,17 @@ const portRange = z.number().int().min(1).max(65535);
 const positiveInt = z.number().int().positive();
 const requiredString = z.string().trim().min(1, 'Required');
 
+const ipv4 = z.ipv4();
+const ipv6 = z.ipv6();
+const hostLabel = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+
+/** Mirrors the backend rule: an IP address or an RFC 1123 host name. */
+function isValidHost(host: string): boolean {
+  if (ipv4.safeParse(host).success || ipv6.safeParse(host).success) return true;
+  if (host.length > 253 || /^[0-9.]+$/.test(host)) return false;
+  return host.split('.').every((label) => hostLabel.test(label));
+}
+
 /**
  * Per-field validators. Return `{ state: 'valid' }` for fields with no
  * specific rule.
@@ -51,7 +62,8 @@ function validateOne(key: keyof NodeRedConfigFormData, value: unknown): Validati
     }
     case 'uiHost': {
       const v = typeof value === 'string' ? value.trim() : '';
-      return v.length === 0 ? { state: 'invalid', message: 'Host is required' } : { state: 'valid' };
+      if (v.length === 0) return { state: 'invalid', message: 'Host is required' };
+      return isValidHost(v) ? { state: 'valid' } : { state: 'invalid', message: 'Must be a valid host name or IP address' };
     }
     case 'httpAdminRoot':
     case 'httpNodeRoot': {
