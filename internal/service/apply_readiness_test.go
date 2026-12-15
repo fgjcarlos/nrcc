@@ -406,3 +406,56 @@ func TestClassifyNetErr_Cases(t *testing.T) {
 		})
 	}
 }
+
+func TestProbeAdminReadyAcceptsSelfSignedTLSOnLoopback(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	if err := probeAdminReady(context.Background(), srv.URL+"/settings", withReadinessDeadline(2*time.Second)); err != nil {
+		t.Fatalf("probeAdminReady against self-signed loopback TLS: %v", err)
+	}
+}
+
+func TestReadinessClientSkipsVerificationOnlyOnLoopback(t *testing.T) {
+	for host, wantSkip := range map[string]bool{
+		"127.0.0.1": true, "::1": true, "localhost": true,
+		"example.com": false, "192.0.2.10": false, "127.0.0.1.evil.test": false, "": false,
+	} {
+		client := readinessHTTPClient(time.Second, host)
+		skip := false
+		if tr, ok := client.Transport.(*http.Transport); ok && tr.TLSClientConfig != nil {
+			skip = tr.TLSClientConfig.InsecureSkipVerify
+		}
+		if skip != wantSkip {
+			t.Fatalf("host %q: InsecureSkipVerify = %v, want %v", host, skip, wantSkip)
+		}
+	}
+}
+
+func TestProbeRefusesSelfSignedTLSOnNonLoopbackHost(t *testing.T) {
+	addrs, _ := net.InterfaceAddrs()
+	var ip string
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() {
+			ip = n.IP.String()
+			break
+		}
+	}
+	if ip == "" {
+		t.Skip("no non-loopback IPv4 interface")
+	}
+	ln, err := net.Listen("tcp4", ip+":0")
+	if err != nil {
+		t.Skipf("cannot listen on %s: %v", ip, err)
+	}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	srv.Listener.Close()
+	srv.Listener = ln
+	srv.StartTLS()
+	defer srv.Close()
+	err = probeAdminReady(context.Background(), srv.URL+"/settings", withReadinessDeadline(300*time.Millisecond), withReadinessBackoff(50*time.Millisecond))
+	if err == nil {
+		t.Fatal("probe succeeded against a self-signed certificate on a non-loopback host")
+	}
+}
