@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"net/url"
 	"os"
@@ -1306,8 +1307,9 @@ var legacyHTTPStaticRE = regexp.MustCompile(`(?m)^(\s*httpStatic\s*:\s*)(?:"uplo
 
 // ensureHTTPStatic makes Node-RED serve relDir (the public images directory,
 // never <dataDir>/uploads itself) under its own origin so editorTheme image
-// URLs (e.g. "/foo.png") resolve at http://<host>:1880/<filename>. Relative
-// paths resolve against Node-RED's userDir. Idempotent: it adds the default
+// URLs (e.g. "/foo.png") resolve at http://<host>:1880/<filename>. A relative
+// path resolves against the Node-RED process working directory (express
+// static), which in the all-in-one image is the data dir. Idempotent: it adds the default
 // when httpStatic is missing, migrates the legacy "uploads" value, and
 // preserves any other operator-authored httpStatic.
 func ensureHTTPStatic(content, relDir string) string {
@@ -1327,7 +1329,8 @@ func (s *ConfigService) MigratePublicUploads() error {
 	if err := SyncPublicUploads(s.dataDir); err != nil {
 		return fmt.Errorf("sync public uploads: %w", err)
 	}
-	path := s.hostSvc.Detect().Settings.Path
+	settings := s.hostSvc.Detect().Settings
+	path := settings.Path
 	if path == "" {
 		path = filepath.Join(s.dataDir, "settings.js")
 	}
@@ -1341,6 +1344,13 @@ func (s *ConfigService) MigratePublicUploads() error {
 	}
 	migrated := legacyHTTPStaticRE.ReplaceAllString(string(existing), "${1}"+strconv.Quote(PublicUploadsDir))
 	if migrated == string(existing) {
+		return nil
+	}
+	// The write replaces the file, so a protected settings.js (read-only,
+	// symlinked, or in a read-only location) is left to the operator.
+	info, statErr := os.Lstat(path)
+	if statErr != nil || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o200 == 0 || !settings.Writable {
+		log.Printf(`WARN: %s is protected (read-only or symlinked), so nrcc did not change it: its legacy httpStatic: "uploads" keeps exposing every upload through Node-RED until you change it to %q`, path, PublicUploadsDir) //nolint:gosec // G706 path comes from operator configuration.
 		return nil
 	}
 	_, err = s.writeSettingsFile(migrated, false)

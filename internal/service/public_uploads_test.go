@@ -1,6 +1,7 @@
 package service
 
 import (
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -254,5 +255,206 @@ func TestBackupDoesNotDuplicatePublicCopies(t *testing.T) {
 		if strings.Contains(f.dst, PublicUploadsDir) {
 			t.Fatalf("derived public copy %s must not be archived", f.dst)
 		}
+	}
+}
+
+func captureLog(t *testing.T) *strings.Builder {
+	t.Helper()
+	var buf strings.Builder
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	return &buf
+}
+
+const legacySettings = "module.exports = {\n  uiPort: 1880,\n  httpStatic: \"uploads\",\n}\n"
+
+func TestMigratePublicUploads_SkipsProtectedSettings(t *testing.T) {
+	t.Run("read-only file", func(t *testing.T) {
+		dir := publicUploadsFixture(t)
+		settings := filepath.Join(dir, "settings.js")
+		writeTestFile(t, settings, legacySettings)
+		if err := os.Chmod(settings, 0o444); err != nil {
+			t.Fatal(err)
+		}
+		logs := captureLog(t)
+		if err := NewIsolatedConfigService(dir).MigratePublicUploads(); err != nil {
+			t.Fatalf("MigratePublicUploads: %v", err)
+		}
+		if got := readFileString(t, settings); got != legacySettings {
+			t.Fatalf("read-only settings.js was rewritten:\n%s", got)
+		}
+		if info, _ := os.Stat(settings); info.Mode().Perm() != 0o444 {
+			t.Fatalf("mode changed to %v", info.Mode().Perm())
+		}
+		if out := logs.String(); !strings.Contains(out, "WARN") || !strings.Contains(out, settings) || !strings.Contains(out, `httpStatic: "uploads"`) {
+			t.Fatalf("warning must name the file and the remaining exposure, got %q", out)
+		}
+		if pub := listDir(t, filepath.Join(dir, PublicUploadsDir)); len(pub) != 1 {
+			t.Fatalf("images must still be published, got %v", pub)
+		}
+	})
+	t.Run("symlinked settings.js", func(t *testing.T) {
+		dir := publicUploadsFixture(t)
+		target := filepath.Join(t.TempDir(), "real-settings.js")
+		writeTestFile(t, target, legacySettings)
+		link := filepath.Join(dir, "settings.js")
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+		logs := captureLog(t)
+		if err := NewIsolatedConfigService(dir).MigratePublicUploads(); err != nil {
+			t.Fatalf("MigratePublicUploads: %v", err)
+		}
+		if got := readFileString(t, target); got != legacySettings {
+			t.Fatalf("symlink target was rewritten:\n%s", got)
+		}
+		if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("symlink was replaced (err=%v)", err)
+		}
+		if out := logs.String(); !strings.Contains(out, "WARN") || !strings.Contains(out, link) {
+			t.Fatalf("warning must name the file, got %q", out)
+		}
+	})
+}
+
+// Durable probes of the public-image rule.
+
+func TestSyncPublicUploads_DangerousNamesAndPayloads(t *testing.T) {
+	dir := t.TempDir()
+	up := filepath.Join(dir, "uploads")
+	writeTestFile(t, filepath.Join(up, "ok.png"), pngBytes)
+	writeTestFile(t, filepath.Join(up, "ok.JPG"), "\xff\xd8\xff\xe0\x00\x10JFIF")
+	writeTestFile(t, filepath.Join(up, "ok.gif"), "GIF89a\x01\x00\x01\x00")
+	// None of these may be public.
+	for name, body := range map[string]string{
+		"vector.svg":   `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`,
+		"vector.png":   `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`,
+		"page.html":    "<html><script>alert(1)</script></html>",
+		"png.html":     pngBytes + "<script>alert(1)</script>",
+		"png.svg":      pngBytes,
+		"png.js":       pngBytes,
+		"png":          pngBytes,
+		".png":         "text",
+		"png.php":      pngBytes,
+		"png.png.exe":  pngBytes,
+		"script.js":    "alert(1)",
+		"settings.js":  "module.exports = {}",
+		"empty.png":    "",
+		"flows.json":   "[]",
+		".htaccess":    "x",
+		"credentials":  "secret",
+		"a b.png.txt":  pngBytes,
+		"text.png":     "plain text pretending to be a png",
+		"dir.png.d":    "x",
+		"zip.png":      "PK\x03\x04",
+		"gz.png":       "\x1f\x8b\x08",
+		"pdf.png":      "%PDF-1.4",
+		"exe.png":      "MZ\x90\x00",
+		"truncated.px": pngBytes,
+	} {
+		writeTestFile(t, filepath.Join(up, name), body)
+	}
+	if err := SyncPublicUploads(dir); err != nil {
+		t.Fatal(err)
+	}
+	got := listDir(t, filepath.Join(dir, PublicUploadsDir))
+	want := []string{"ok.JPG", "ok.gif", "ok.png"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("public dir = %v, want %v", got, want)
+	}
+}
+
+func TestSyncPublicUploads_ForeignEntriesInPublicDirectory(t *testing.T) {
+	dir := publicUploadsFixture(t)
+	pub := filepath.Join(dir, PublicUploadsDir)
+	writeTestFile(t, filepath.Join(pub, "foreign.txt"), "x")
+	writeTestFile(t, filepath.Join(pub, "foreign.png"), pngBytes)
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	writeTestFile(t, outside, "outside data")
+	if err := os.Symlink(outside, filepath.Join(pub, "leak.png")); err != nil {
+		t.Fatal(err)
+	}
+	// A symlink in uploads whose name also exists as a public symlink.
+	if err := os.Symlink(outside, filepath.Join(dir, "uploads", "leak.png")); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncPublicUploads(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := listDir(t, pub); len(got) != 1 || got[0] != "logo.png" {
+		t.Fatalf("public dir = %v, want [logo.png]", got)
+	}
+	if got := readFileString(t, outside); got != "outside data" {
+		t.Fatalf("symlink target modified: %q", got)
+	}
+}
+
+func TestSyncPublicUploads_SizeBoundary(t *testing.T) {
+	dir := t.TempDir()
+	up := filepath.Join(dir, "uploads")
+	pad := func(n int) string { return pngBytes + strings.Repeat("x", n-len(pngBytes)) }
+	writeTestFile(t, filepath.Join(up, "exact.png"), pad(MaxPublicImageBytes))
+	writeTestFile(t, filepath.Join(up, "over.png"), pad(MaxPublicImageBytes+1))
+	if err := SyncPublicUploads(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := listDir(t, filepath.Join(dir, PublicUploadsDir)); len(got) != 1 || got[0] != "exact.png" {
+		t.Fatalf("public dir = %v, want [exact.png]", got)
+	}
+	info, err := os.Stat(filepath.Join(dir, PublicUploadsDir, "exact.png"))
+	if err != nil || info.Size() != MaxPublicImageBytes {
+		t.Fatalf("exact-size copy truncated: %v size=%v", err, info)
+	}
+}
+
+func TestEnsureHTTPStatic_RewriteScope(t *testing.T) {
+	cases := []struct {
+		name, line string
+		rewritten  bool
+	}{
+		{"double quotes", `  httpStatic: "uploads",`, true},
+		{"single quotes", `  httpStatic: 'uploads',`, true},
+		{"no trailing comma", `  httpStatic: "uploads"`, true},
+		{"spacing", `  httpStatic   :   "uploads"  ,`, true},
+		{"commented out", `  // httpStatic: "uploads",`, false},
+		{"absolute", `  httpStatic: "/uploads",`, false},
+		{"dot relative", `  httpStatic: "./uploads",`, false},
+		{"trailing slash", `  httpStatic: "uploads/",`, false},
+		{"other dir", `  httpStatic: "uploads2",`, false},
+		{"array", `  httpStatic: [{path: "uploads", root: "/"}],`, false},
+		{"expression", `  httpStatic: process.env.STATIC || "uploads",`, false},
+		{"template literal", "  httpStatic: `uploads`,", false},
+		{"mixed quotes", `  httpStatic: "uploads',`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := "module.exports = {\n  uiPort: 1880,\n" + tc.line + "\n}\n"
+			out := ensureHTTPStatic(in, PublicUploadsDir)
+			if tc.rewritten {
+				if !strings.Contains(out, `"uploads-public"`) || strings.Contains(out, `"uploads"`) || strings.Contains(out, `'uploads'`) {
+					t.Fatalf("not rewritten:\n%s", out)
+				}
+				return
+			}
+			if !strings.Contains(out, tc.line) {
+				t.Fatalf("operator line changed:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestMigratePublicUploads_SyntaxBrokenSettings(t *testing.T) {
+	dir := publicUploadsFixture(t)
+	settings := filepath.Join(dir, "settings.js")
+	broken := "module.exports = {\n  uiPort: 1880,\n  httpStatic: 'uploads',\n  this is not javascript (((\n"
+	writeTestFile(t, settings, broken)
+	svc := NewIsolatedConfigService(dir)
+	if err := svc.MigratePublicUploads(); err != nil {
+		t.Fatalf("MigratePublicUploads: %v", err)
+	}
+	// Only the legacy value changes; the rest of the file is byte-identical.
+	want := strings.Replace(broken, "'uploads'", `"uploads-public"`, 1)
+	if got := readFileString(t, settings); got != want {
+		t.Fatalf("settings.js = %q, want %q", got, want)
 	}
 }
