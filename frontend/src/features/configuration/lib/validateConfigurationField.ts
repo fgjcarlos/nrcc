@@ -88,6 +88,24 @@ function validateOne(key: keyof NodeRedConfigFormData, value: unknown): Validati
   }
 }
 
+const corsOrigin = /^https?:\/\/[^/?#\s]+$/;
+
+/**
+ * Cross-field rule for httpNodeCors, mirroring validateHTTPNodeCors in
+ * internal/service/config.go. Reported on the origins field.
+ */
+export function validateHttpNodeCorsOrigins(form: NodeRedConfigFormData): ValidationResult {
+  if (!form.httpNodeCorsEnabled) return { state: 'valid' };
+  const origins = (form.httpNodeCorsOrigins ?? '').split('\n').map((o) => o.trim()).filter(Boolean);
+  if (origins.length === 0) return { state: 'invalid', message: 'At least one origin is required' };
+  const bad = origins.find((o) => o !== '*' && !corsOrigin.test(o));
+  if (bad) return { state: 'invalid', message: `Origin "${bad}" must be * or an http(s) URL without a path` };
+  if (form.httpNodeCorsCredentials && origins.includes('*')) {
+    return { state: 'invalid', message: 'Origin * cannot be combined with credentials' };
+  }
+  return { state: 'valid' };
+}
+
 /**
  * Heuristic: a field is "touched" if its value differs from the
  * raw-settings content (when present) or if it is currently invalid.

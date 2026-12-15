@@ -170,7 +170,8 @@
       "httpsCert": "Path is required",
       "httpsCA": "Path is required",
       "httpsPort": "Port out of range",
-      "httpsPassphrase": "Passphrase is too short"
+      "httpsPassphrase": "Passphrase is too short",
+      "httpNodeCorsOrigins": "Invalid CORS origins"
     },
     "queued": {
       "uiPort": "Port pending",
