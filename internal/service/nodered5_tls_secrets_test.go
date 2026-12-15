@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,12 +30,13 @@ func TestSave_RoundTripsHttpsBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The TLS files must exist: a changed https block is checked on save.
+	tlsDir := t.TempDir()
+	keyPath, certPath := writeTLSPair(t, tlsDir)
+	caPath := writeTLSFixture(t, tlsDir, "ca.pem", []byte(readFileString(t, certPath)))
+
 	cfg := model.DefaultNodeRedConfig()
-	cfg.Https = &model.HttpsConfig{
-		Key:  "/etc/node-red/tls/key.pem",
-		Cert: "/etc/node-red/tls/cert.pem",
-		CA:   "/etc/node-red/tls/ca.pem",
-	}
+	cfg.Https = &model.HttpsConfig{Key: keyPath, Cert: certPath, CA: caPath}
 	if err := svc.Save(cfg); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -42,9 +44,9 @@ func TestSave_RoundTripsHttpsBlock(t *testing.T) {
 	after := readFileString(t, settingsPath)
 	mustContain := []string{
 		"https: {",
-		`key: require('fs').readFileSync("/etc/node-red/tls/key.pem")`,
-		`cert: require('fs').readFileSync("/etc/node-red/tls/cert.pem")`,
-		`ca: require('fs').readFileSync("/etc/node-red/tls/ca.pem")`,
+		fmt.Sprintf("key: require('fs').readFileSync(%q)", keyPath),
+		fmt.Sprintf("cert: require('fs').readFileSync(%q)", certPath),
+		fmt.Sprintf("ca: require('fs').readFileSync(%q)", caPath),
 	}
 	for _, want := range mustContain {
 		if !strings.Contains(after, want) {

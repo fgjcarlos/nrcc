@@ -21,22 +21,26 @@ const (
 )
 
 // seedSecretBearingConfig persists a configuration that carries both
-// write-only secrets so the redaction tests have a deterministic fixture.
-func seedSecretBearingConfig(t *testing.T, svc *service.ConfigService) {
+// write-only secrets so the redaction tests have a deterministic fixture. The
+// TLS files are real, because a changed https block is checked on save; their
+// paths are returned.
+func seedSecretBearingConfig(t *testing.T, svc *service.ConfigService) (keyPath, certPath string) {
 	t.Helper()
+	keyPath, certPath = writeTLSPEMPair(t, t.TempDir())
 	cfg, err := svc.Get()
 	if err != nil {
 		t.Fatalf("read config: %v", err)
 	}
 	cfg.CredentialSecret = credentialSecretFixture
 	cfg.Https = &model.HttpsConfig{
-		Key:        "/tmp/key.pem",
-		Cert:       "/tmp/cert.pem",
+		Key:        keyPath,
+		Cert:       certPath,
 		Passphrase: tlsPassphraseFixture,
 	}
 	if err := svc.Save(cfg); err != nil {
 		t.Fatalf("seed config: %v", err)
 	}
+	return keyPath, certPath
 }
 
 // requestWithRole builds a request whose context carries the given role.
@@ -61,7 +65,7 @@ func requestWithRole(t *testing.T, method, target string, body []byte, role mode
 // secrets are redacted for every role, not only for viewers.
 func TestConfigHandler_GetConfig_AdminMustNotReceiveTLSOrCredentialSecrets(t *testing.T) {
 	f := newApplyHandlerFixture(t)
-	seedSecretBearingConfig(t, f.svc)
+	seededKey, seededCert := seedSecretBearingConfig(t, f.svc)
 
 	req, w := requestWithRole(t, http.MethodGet, "/api/config", nil, model.RoleAdmin)
 	NewConfigHandler(f.svc).GetConfig(w, req)
@@ -90,7 +94,7 @@ func TestConfigHandler_GetConfig_AdminMustNotReceiveTLSOrCredentialSecrets(t *te
 	}
 	// The on-disk PEM paths are not secrets: the configuration UI needs
 	// them to render the TLS section.
-	if resp.Data.Https.Key != "/tmp/key.pem" || resp.Data.Https.Cert != "/tmp/cert.pem" {
+	if resp.Data.Https.Key != seededKey || resp.Data.Https.Cert != seededCert {
 		t.Errorf("non-secret TLS material must be preserved; got %+v", resp.Data.Https)
 	}
 }
@@ -138,7 +142,7 @@ func TestConfigHandler_GetConfig_RedactionKeepsPersistedStateIntact(t *testing.T
 // wipe the stored secrets.
 func TestConfigHandler_SaveConfig_RedactedSecretsKeepStoredValues(t *testing.T) {
 	f := newApplyHandlerFixture(t)
-	seedSecretBearingConfig(t, f.svc)
+	seededKey, seededCert := seedSecretBearingConfig(t, f.svc)
 
 	payload := model.NodeRedConfig{
 		Port:          1880,
@@ -147,8 +151,8 @@ func TestConfigHandler_SaveConfig_RedactedSecretsKeepStoredValues(t *testing.T) 
 		HTTPNodeRoot:  "/",
 		// Write-only fields omitted: the client never received them.
 		Https: &model.HttpsConfig{
-			Key:  "/tmp/key.pem",
-			Cert: "/tmp/cert.pem",
+			Key:  seededKey,
+			Cert: seededCert,
 		},
 	}
 	body, err := json.Marshal(payload)
@@ -190,7 +194,7 @@ func TestConfigHandler_SaveConfig_RedactedSecretsKeepStoredValues(t *testing.T) 
 // write-only contract does not block a deliberate rotation.
 func TestConfigHandler_SaveConfig_ExplicitSecretRotatesStoredValue(t *testing.T) {
 	f := newApplyHandlerFixture(t)
-	seedSecretBearingConfig(t, f.svc)
+	seededKey, seededCert := seedSecretBearingConfig(t, f.svc)
 
 	//nolint:gosec // G101 test fixture, not a credential.
 	payload := model.NodeRedConfig{
@@ -200,8 +204,8 @@ func TestConfigHandler_SaveConfig_ExplicitSecretRotatesStoredValue(t *testing.T)
 		HTTPNodeRoot:     "/",
 		CredentialSecret: "rotated-credential-fixture",
 		Https: &model.HttpsConfig{
-			Key:        "/tmp/key.pem",
-			Cert:       "/tmp/cert.pem",
+			Key:        seededKey,
+			Cert:       seededCert,
 			Passphrase: "rotated-tls-fixture",
 		},
 	}

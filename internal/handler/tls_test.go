@@ -50,6 +50,21 @@ func tlsPEMPair(t *testing.T) (certPEM, keyPEM []byte) {
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
 }
 
+// writeTLSPEMPair stores a fresh matching key and certificate under dir and
+// returns their paths.
+func writeTLSPEMPair(t *testing.T, dir string) (keyPath, certPath string) {
+	t.Helper()
+	certPEM, keyPEM := tlsPEMPair(t)
+	keyPath, certPath = filepath.Join(dir, "key.pem"), filepath.Join(dir, "cert.pem")
+	if err := os.WriteFile(keyPath, keyPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(certPath, certPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return keyPath, certPath
+}
+
 func tlsUploadRequest(t *testing.T, kind string, content []byte) *http.Request {
 	t.Helper()
 	var body bytes.Buffer

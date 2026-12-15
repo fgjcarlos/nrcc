@@ -546,8 +546,9 @@ func TestReleaseAuditViewerMustNotReceiveTLSOrCredentialSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.CredentialSecret = "audit-credential-fixture"                                                           //nolint:gosec // G101 test fixture, not a credential.
-	cfg.Https = &model.HttpsConfig{Key: "/tmp/key.pem", Cert: "/tmp/cert.pem", Passphrase: "audit-tls-fixture"} //nolint:gosec // G101 test fixture, not a credential.
+	cfg.CredentialSecret = "audit-credential-fixture" //nolint:gosec // G101 test fixture, not a credential.
+	keyPath, certPath := writeTLSPEMPair(t, t.TempDir())
+	cfg.Https = &model.HttpsConfig{Key: keyPath, Cert: certPath, Passphrase: "audit-tls-fixture"} //nolint:gosec // G101 test fixture, not a credential.
 	if err := f.svc.Save(cfg); err != nil {
 		t.Fatal(err)
 	}

@@ -179,6 +179,15 @@ func upgradePlaintextBasicAuthPass(cfg *model.NodeRedConfig) error {
 // validation rejecting it.
 func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 	fallbacks := s.securityFallbacks(&cfg)
+	// Before the first save the unchanged https block is the one settings.js
+	// already carries (see commitStructured).
+	existed := s.store.Exists()
+	var parsedHTTPS *model.HttpsConfig
+	if !existed {
+		if base, _, err := s.patchBase(); err == nil {
+			parsedHTTPS = base.Https
+		}
+	}
 	committed, err := s.Update(func(current *model.NodeRedConfig) error {
 		candidate := cfg
 		preserveAdminAuthPasswords(current, &candidate)
@@ -196,6 +205,13 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 			return err
 		}
 		if err := s.Validate(candidate); err != nil {
+			return err
+		}
+		previousHTTPS := current.Https
+		if !existed {
+			previousHTTPS = parsedHTTPS
+		}
+		if err := s.validateHTTPSChange(previousHTTPS, candidate.Https); err != nil {
 			return err
 		}
 		if err := validateEditorThemeChange(*current, candidate); err != nil {
@@ -343,6 +359,15 @@ func (s *ConfigService) commitStructured(full *model.NodeRedConfig, patch *model
 			return err
 		}
 		if err := s.Validate(candidate); err != nil {
+			return err
+		}
+		// A first save has no persisted store yet: the settings.js-derived base
+		// is what "unchanged" means then.
+		previousHTTPS := current.Https
+		if !hasBase {
+			previousHTTPS = base.Https
+		}
+		if err := s.validateHTTPSChange(previousHTTPS, candidate.Https); err != nil {
 			return err
 		}
 		if err := validateEditorThemeChange(*current, candidate); err != nil {
