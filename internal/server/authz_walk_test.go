@@ -145,6 +145,7 @@ var routeAuthz = map[string]authzLevel{
 	"POST /api/libraries/{name}/update":    authzAdmin,
 	"POST /api/updates/apply":              authzAdmin,
 	"POST /api/files/upload":               authzAdmin,
+	"POST /api/config/tls/{kind}":          authzAdmin,
 	"DELETE /api/files/{name}":             authzAdmin,
 	"GET /api/auth/users":                  authzAdmin,
 	"POST /api/auth/users":                 authzAdmin,

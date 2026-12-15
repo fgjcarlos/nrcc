@@ -138,7 +138,11 @@ func (s *BackupService) publishRestoreFile(stagingDir, replacedDir, rel string) 
 	if _, err := os.Stat(srcPath); err != nil {
 		return fmt.Errorf("swap %s: missing in staging: %w", rel, err)
 	}
-	if err := os.MkdirAll(filepath.Dir(dstPath), 0o750); err != nil {
+	dirMode := os.FileMode(0o750)
+	if isTLSArchivePath(rel) {
+		dirMode = 0o700
+	}
+	if err := os.MkdirAll(filepath.Dir(dstPath), dirMode); err != nil {
 		return fmt.Errorf("swap %s: mkdir: %w", rel, err)
 	}
 

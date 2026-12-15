@@ -755,6 +755,73 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/config/tls/{kind}:
+    post:
+      tags: [Config]
+      operationId: uploadTlsFile
+      summary: Upload a TLS key, certificate or CA bundle
+      description: |
+        Admin only. Stores one PEM file as a fixed, private file (directory
+        0700, file 0600) under `<dataDir>/tls/`, never under `uploads`, and
+        returns the path Node-RED must use in `https.key`, `https.cert` or
+        `https.ca`. Natively that is the host path; for a Docker install it is
+        the container path under the `/data` mount (for example
+        `/data/tls/key.pem`). A new upload replaces the previous file of the
+        same kind. The file is checked for PEM structure: a key upload needs a
+        private key block, a certificate or CA upload only certificates that
+        parse. Maximum file size is 256 KiB; the form field name must be
+        `file`. The files are included in backups.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [key, cert, ca]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PEM file (max 256 KiB)
+      responses:
+        "201":
+          description: File stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_TlsUploadResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: >
+            Node-RED runs in a container that does not share the data
+            directory, so it could not read the file (`TLS_PATH_UNMAPPABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: The file exceeds the size limit (`BODY_TOO_LARGE`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /api/settings/raw:
     get:
       tags: [Config]
@@ -4665,6 +4732,18 @@ components:
           description: Server-relative path to the uploaded file
           example: /uploads/report.csv
 
+    TlsUploadResult:
+      type: object
+      required: [kind, path]
+      properties:
+        kind:
+          type: string
+          enum: [key, cert, ca]
+        path:
+          type: string
+          description: Path Node-RED must use to read the file (container path under `/data` for Docker)
+          example: /data/tls/key.pem
+
     # ── Docker ─────────────────────────────────────────────────────────────────────
 
     ContainerInfo:
@@ -5728,6 +5807,22 @@ components:
           properties:
             data:
               $ref: "#/components/schemas/UploadResult"
+
+    SuccessEnvelope_TlsUploadResult:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/TlsUploadResult"
 
     SuccessEnvelope_DockerStatusResult:
       allOf:

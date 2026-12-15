@@ -27,6 +27,9 @@ type ConfigService struct {
 	store   *store.JSONStore[model.NodeRedConfig]
 	dataDir string
 	hostSvc *HostService
+	// detectNodeRed overrides how the Node-RED install is detected; tests use it
+	// to model a Docker install. Nil means hostSvc.Detect().
+	detectNodeRed func() model.NodeRedEnvironment
 	// themeInstaller installs a theme preset package; nil
 	// uses npm in the data dir.
 	themeInstaller func(ctx context.Context, spec string) error
