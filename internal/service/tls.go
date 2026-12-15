@@ -1,8 +1,9 @@
 package service
 
 import (
-	"crypto/tls"
+	"crypto/rand"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -31,91 +32,55 @@ var (
 	ErrTLSInvalidPEM     = errors.New("the file is not a valid PEM file of the expected kind")
 	ErrTLSPathUnmappable = errors.New("the Node-RED container does not share the data directory, so it cannot read an uploaded TLS file")
 	ErrTLSDirUnsafe      = errors.New("the tls directory is not a plain directory inside the data directory")
-	// ErrTLSPairMismatch marks an upload that would break the configured
-	// key/certificate pair.
-	ErrTLSPairMismatch = errors.New("the uploaded TLS file does not match the configured pair")
 )
 
-// tlsPairError is a field-named ErrTLSPairMismatch.
-type tlsPairError struct{ msg string }
-
-func (e tlsPairError) Error() string      { return e.msg }
-func (tlsPairError) Is(target error) bool { return target == ErrTLSPairMismatch }
-
-// ensureTLSDir returns the private TLS directory, creating it (0700) when
-// absent. A symlink or a plain file at that path is refused: writing through a
-// symlink would put the key, and a chmod, wherever it points.
-func (s *ConfigService) ensureTLSDir() (string, error) { return ensurePrivateTLSDir(s.tlsDir()) }
-
-// ensurePrivateTLSDir is ensureTLSDir for an explicit path; restore uses it too.
-func ensurePrivateTLSDir(dir string) (string, error) {
-	info, err := os.Lstat(dir)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		if err := os.Mkdir(dir, 0o700); err != nil {
-			return "", fmt.Errorf("create tls directory: %w", err)
-		}
-	case err != nil:
-		return "", fmt.Errorf("inspect tls directory: %w", err)
-	case !info.IsDir():
-		return "", ErrTLSDirUnsafe
+// openDataRoot opens the data directory as an os.Root: every later operation
+// resolves inside it, so a symlink can never lead a write out of the tree.
+func (s *ConfigService) openDataRoot() (*os.Root, error) {
+	dir := filepath.Dir(s.tlsDir())
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, fmt.Errorf("create data directory: %w", err)
 	}
-	// An existing real directory may have been created with looser modes.
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return "", fmt.Errorf("secure tls directory: %w", err)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open data directory: %w", err)
 	}
-	return dir, nil
+	return root, nil
 }
 
-// checkUploadedPair rejects an upload that would break the key/certificate
-// pair the https block currently points at. The save-time check does not run
-// when the block is unchanged, which is exactly the re-upload case. Whatever
-// cannot be judged (nothing configured, the other half unreadable, an
-// encrypted key whose passphrase is not entered yet) is let through.
-func (s *ConfigService) checkUploadedPair(kind string, data []byte, nodeRedPath string) error {
-	if kind != "key" && kind != "cert" {
-		return nil
+// openPrivateTLSRoot returns the tls directory of dataRoot as a root of its
+// own, creating it (0700) when absent and tightening an existing one to 0700.
+// A symlink or a plain file at that name is refused, even when the link stays
+// inside the data directory (it could aim the key at the public uploads
+// directory). The returned root is bound to the directory that was verified,
+// so swapping the name afterwards changes nothing.
+func openPrivateTLSRoot(dataRoot *os.Root) (*os.Root, error) {
+	info, err := dataRoot.Lstat(tlsDirName)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		if err := dataRoot.Mkdir(tlsDirName, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, fmt.Errorf("create tls directory: %w", err)
+		}
+	case err != nil:
+		return nil, fmt.Errorf("inspect tls directory: %w", err)
+	case !info.IsDir():
+		return nil, ErrTLSDirUnsafe
 	}
-	base, _, err := s.patchBase()
-	if err != nil || base.Https == nil {
-		return nil
+	tlsRoot, err := dataRoot.OpenRoot(tlsDirName)
+	if err != nil {
+		return nil, fmt.Errorf("open tls directory: %w", err)
 	}
-	https, env := base.Https, s.nodeRedEnvironment()
-
-	var certData, keyPEM []byte
-	if kind == "key" {
-		if https.Key != nodeRedPath {
-			return nil
-		}
-		other, checked, err := readTLSFile(env, "httpsCert", https.Cert)
-		if err != nil || !checked {
-			return nil
-		}
-		certData = other
-		if keyPEM, err = plainPrivateKeyPEM(data, nodeRedPath, https.Passphrase); err != nil || keyPEM == nil {
-			return nil
-		}
-	} else {
-		if https.Cert != nodeRedPath {
-			return nil
-		}
-		other, checked, err := readTLSFile(env, "httpsKey", https.Key)
-		if err != nil || !checked {
-			return nil
-		}
-		certData = data
-		if keyPEM, err = plainPrivateKeyPEM(other, https.Key, https.Passphrase); err != nil || keyPEM == nil {
-			return nil
-		}
+	opened, statErr := tlsRoot.Stat(".")
+	named, lstatErr := dataRoot.Lstat(tlsDirName)
+	if statErr != nil || lstatErr != nil || !named.IsDir() || !os.SameFile(named, opened) {
+		_ = tlsRoot.Close()
+		return nil, ErrTLSDirUnsafe
 	}
-	if _, err := tls.X509KeyPair(certData, keyPEM); err != nil && strings.Contains(err.Error(), "does not match") {
-		field, counterpart := "httpsKey", "httpsCert"
-		if kind == "cert" {
-			field, counterpart = counterpart, field
-		}
-		return tlsPairError{fmt.Sprintf("%s: the uploaded file does not match the configured %s; the existing file was kept", field, counterpart)}
+	if err := tlsRoot.Chmod(".", 0o700); err != nil {
+		_ = tlsRoot.Close()
+		return nil, fmt.Errorf("secure tls directory: %w", err)
 	}
-	return nil
+	return tlsRoot, nil
 }
 
 // tlsFileNames fixes the stored file name per kind, so an upload never
@@ -179,28 +144,37 @@ func (s *ConfigService) StoreTLSFile(kind string, data []byte) (string, error) {
 		return "", ErrTLSPathUnmappable
 	}
 
-	if err := s.checkUploadedPair(kind, data, nodeRedPath); err != nil {
-		return "", err
-	}
-	dir, err := s.ensureTLSDir()
+	dataRoot, err := s.openDataRoot()
 	if err != nil {
 		return "", err
 	}
-	tmp, err := os.CreateTemp(dir, ".upload-*") // 0600
+	defer func() { _ = dataRoot.Close() }()
+	tlsRoot, err := openPrivateTLSRoot(dataRoot)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tlsRoot.Close() }()
+
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		return "", fmt.Errorf("name tls temp file: %w", err)
+	}
+	tmpName := ".upload-" + hex.EncodeToString(suffix)
+	tmp, err := tlsRoot.OpenFile(tmpName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return "", fmt.Errorf("create tls temp file: %w", err)
 	}
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
+		_ = tlsRoot.Remove(tmpName)
 		return "", fmt.Errorf("write tls file: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmp.Name())
+		_ = tlsRoot.Remove(tmpName)
 		return "", fmt.Errorf("write tls file: %w", err)
 	}
-	if err := os.Rename(tmp.Name(), hostPath); err != nil {
-		_ = os.Remove(tmp.Name())
+	if err := tlsRoot.Rename(tmpName, name); err != nil {
+		_ = tlsRoot.Remove(tmpName)
 		return "", fmt.Errorf("publish tls file: %w", err)
 	}
 	return nodeRedPath, nil

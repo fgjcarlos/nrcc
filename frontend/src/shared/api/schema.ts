@@ -458,10 +458,11 @@ export interface paths {
         /**
          * Validate a configuration object
          * @description Validates a Node-RED configuration without persisting it. For an admin
-         *     it also checks the TLS files of a changed `https` block exactly as a
-         *     save does (each path exists and parses, key matches certificate,
-         *     passphrase decrypts an encrypted key); other roles get the structural
-         *     checks only.
+         *     it also checks the TLS files exactly as a save does (each path exists
+         *     and parses, key matches certificate, passphrase decrypts an encrypted
+         *     key): all of them when the `https` block changed, and only those under
+         *     `<dataDir>/tls` when it did not. Other roles get the structural checks
+         *     only.
          */
         post: operations["postConfigValidate"];
         delete?: never;
@@ -492,12 +493,13 @@ export interface paths {
          *     parse. Maximum file size is 256 KiB; the form field name must be
          *     `file`. The files are included in backups.
          *
-         *     Re-uploading a key or certificate that the `https` block already points
-         *     at is rejected with `400 TLS_PAIR_MISMATCH` when it no longer matches
-         *     the other half (the existing file is kept); an encrypted key is not
-         *     matched until its passphrase is saved. The upload is refused with
-         *     `409 TLS_DIR_UNSAFE` when `<dataDir>/tls` is a symlink or not a
-         *     directory.
+         *     An upload only checks that the file is PEM of the right kind; whether
+         *     the key and certificate form a pair is reported when the configuration
+         *     is saved, applied or validated, so a new key and a new certificate can
+         *     be uploaded one after the other. Files under `<dataDir>/tls` are
+         *     re-checked on every save, apply and validation, even when the `https`
+         *     block did not change. The upload is refused with `409 TLS_DIR_UNSAFE`
+         *     when `<dataDir>/tls` is a symlink or not a directory.
          */
         post: operations["uploadTlsFile"];
         delete?: never;

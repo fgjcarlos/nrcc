@@ -233,3 +233,47 @@ func TestConfigHandler_ValidateConfig_ChecksTLSFilesForAdminsOnly(t *testing.T) 
 		t.Fatalf("viewer: status = %d, body = %s; want 200 without any file check", w.Code, w.Body.String())
 	}
 }
+
+// Files NRCC manages are re-checked even when the https block is unchanged:
+// an upload that left the pair broken is reported by the next validation.
+func TestConfigHandler_ValidateConfig_ReportsABrokenManagedPairOfAnUnchangedBlock(t *testing.T) {
+	f := newApplyHandlerFixture(t)
+	certPEM, keyPEM := tlsPEMPair(t)
+	keyPath, err := f.svc.StoreTLSFile("key", keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPath, err := f.svc.StoreTLSFile("cert", certPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := f.svc.Get()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Https = &model.HttpsConfig{Key: keyPath, Cert: certPath}
+	if err := f.svc.Save(cfg); err != nil {
+		t.Fatalf("configure TLS: %v", err)
+	}
+	otherCert, _ := tlsPEMPair(t)
+	if _, err := f.svc.StoreTLSFile("cert", otherCert); err != nil {
+		t.Fatalf("a lone cert upload must be accepted: %v", err)
+	}
+
+	body, err := json.Marshal(model.NodeRedConfig{
+		Port: 1880, UIPort: 1880, HTTPAdminRoot: "/", HTTPNodeRoot: "/",
+		Https: &model.HttpsConfig{Key: keyPath, Cert: certPath},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, w := requestWithRole(t, http.MethodPost, "/api/config/validate", body, model.RoleAdmin)
+	NewConfigHandler(f.svc).ValidateConfig(w, req)
+	var env tlsUploadEnvelope
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != http.StatusBadRequest || env.Error == nil || !strings.HasPrefix(env.Error.Message, "httpsKey:") {
+		t.Fatalf("status = %d, body = %s; want 400 naming httpsKey", w.Code, w.Body.String())
+	}
+}

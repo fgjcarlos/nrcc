@@ -132,24 +132,17 @@ func (s *BackupService) swapStagingIntoDataDir(stagingDir string, manifest backu
 }
 
 func (s *BackupService) publishRestoreFile(stagingDir, replacedDir, rel string) error {
+	if isTLSArchivePath(rel) {
+		return s.publishTLSRestoreFile(stagingDir, replacedDir, rel)
+	}
 	clean := filepath.FromSlash(rel)
 	srcPath := filepath.Join(stagingDir, clean)
 	dstPath := filepath.Join(s.dataDir, clean)
 	if _, err := os.Stat(srcPath); err != nil {
 		return fmt.Errorf("swap %s: missing in staging: %w", rel, err)
 	}
-	dirMode := os.FileMode(0o750)
-	if isTLSArchivePath(rel) {
-		dirMode = 0o700
-	}
-	if err := os.MkdirAll(filepath.Dir(dstPath), dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dstPath), 0o750); err != nil {
 		return fmt.Errorf("swap %s: mkdir: %w", rel, err)
-	}
-	if isTLSArchivePath(rel) {
-		// A pre-existing tls directory keeps whatever mode or symlink it had.
-		if _, err := ensurePrivateTLSDir(filepath.Join(s.dataDir, tlsDirName)); err != nil {
-			return fmt.Errorf("swap %s: %w", rel, err)
-		}
 	}
 
 	kind := restoreJournalNew
@@ -180,6 +173,67 @@ func (s *BackupService) publishRestoreFile(stagingDir, replacedDir, rel string) 
 		}
 	}
 	if err := os.Rename(srcPath, dstPath); err != nil {
+		return fmt.Errorf("swap %s: %w", rel, err)
+	}
+	return nil
+}
+
+// publishTLSRestoreFile is publishRestoreFile for uploaded TLS material. Every
+// filesystem step goes through an os.Root on the data directory, so a symlink
+// planted at tls/ (or below it) cannot lead the key out of the tree, and the
+// tls directory is verified to be a real one and tightened to 0700 first.
+func (s *BackupService) publishTLSRestoreFile(stagingDir, replacedDir, rel string) error {
+	clean := filepath.FromSlash(rel)
+	rootRel := func(path string) (string, error) { return filepath.Rel(s.dataDir, path) }
+	srcRel, err := rootRel(filepath.Join(stagingDir, clean))
+	if err != nil {
+		return fmt.Errorf("swap %s: %w", rel, err)
+	}
+	keepRel, err := rootRel(filepath.Join(replacedDir, clean))
+	if err != nil {
+		return fmt.Errorf("swap %s: %w", rel, err)
+	}
+
+	dataRoot, err := os.OpenRoot(s.dataDir)
+	if err != nil {
+		return fmt.Errorf("swap %s: open data dir: %w", rel, err)
+	}
+	defer func() { _ = dataRoot.Close() }()
+	tlsRoot, err := openPrivateTLSRoot(dataRoot)
+	if err != nil {
+		return fmt.Errorf("swap %s: %w", rel, err)
+	}
+	defer func() { _ = tlsRoot.Close() }()
+
+	if _, err := dataRoot.Stat(srcRel); err != nil {
+		return fmt.Errorf("swap %s: missing in staging: %w", rel, err)
+	}
+	if sub := filepath.Dir(strings.TrimPrefix(clean, tlsDirName+string(filepath.Separator))); sub != "." {
+		if err := tlsRoot.MkdirAll(sub, 0o700); err != nil {
+			return fmt.Errorf("swap %s: mkdir: %w", rel, err)
+		}
+	}
+
+	kind := restoreJournalNew
+	_, statErr := dataRoot.Stat(clean)
+	switch {
+	case statErr == nil:
+		if err := dataRoot.MkdirAll(filepath.Dir(keepRel), 0o750); err != nil {
+			return fmt.Errorf("swap %s: keep dir: %w", rel, err)
+		}
+		kind = restoreJournalKeep
+	case !errors.Is(statErr, os.ErrNotExist):
+		return fmt.Errorf("swap %s: stat: %w", rel, statErr)
+	}
+	if err := appendRestoreJournal(stagingDir, rel, kind); err != nil {
+		return fmt.Errorf("swap %s: journal: %w", rel, err)
+	}
+	if kind == restoreJournalKeep {
+		if err := dataRoot.Rename(clean, keepRel); err != nil {
+			return fmt.Errorf("swap %s: keep previous: %w", rel, err)
+		}
+	}
+	if err := dataRoot.Rename(srcRel, clean); err != nil {
 		return fmt.Errorf("swap %s: %w", rel, err)
 	}
 	return nil

@@ -102,8 +102,7 @@ func TestRestoreRefusesASymlinkedTLSDirectory(t *testing.T) {
 	}
 }
 
-// A2: a re-upload at an unchanged path skips the save-time check, so the
-// upload itself must keep the configured pair consistent.
+// configureTLSPair uploads a pair and saves an https block pointing at it.
 func configureTLSPair(t *testing.T, svc *ConfigService, dir string, pair tlsTestPair) *model.HttpsConfig {
 	t.Helper()
 	keyPath, err := svc.StoreTLSFile("key", pair.keyPEM)
@@ -122,60 +121,130 @@ func configureTLSPair(t *testing.T, svc *ConfigService, dir string, pair tlsTest
 	return cfg.Https
 }
 
-func TestStoreTLSFile_RejectsAMismatchedReuploadAndKeepsTheOldFile(t *testing.T) {
-	for _, kind := range []string{"key", "cert"} {
-		t.Run(kind, func(t *testing.T) {
-			dir := t.TempDir()
-			svc := NewIsolatedConfigService(dir)
-			pair, other := newTLSTestPair(t), newTLSTestPair(t)
-			https := configureTLSPair(t, svc, dir, pair)
-			target, wrongContent, field := https.Key, other.keyPEM, "httpsKey"
-			if kind == "cert" {
-				target, wrongContent, field = https.Cert, other.certPEM, "httpsCert"
-			}
-			before := readFileString(t, target)
+// Uploads only check the PEM kind: a pair that no longer matches is reported
+// when it is saved, applied or validated, so replacing the key and then the
+// certificate (the usual rotation) never deadlocks on the first upload.
+func TestStoreTLSFile_RotatingKeyThenCertNeverRejectsAnUpload(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	https := configureTLSPair(t, svc, dir, newTLSTestPair(t))
+	next := newTLSTestPair(t)
 
-			_, err := svc.StoreTLSFile(kind, wrongContent)
+	if _, err := svc.StoreTLSFile("key", next.keyPEM); err != nil {
+		t.Fatalf("a new key must be accepted even though the old cert is still there: %v", err)
+	}
+	if _, err := svc.StoreTLSFile("cert", next.certPEM); err != nil {
+		t.Fatalf("a new cert must be accepted: %v", err)
+	}
 
-			if !errors.Is(err, ErrTLSPairMismatch) {
-				t.Fatalf("err = %v, want ErrTLSPairMismatch", err)
-			}
-			mustFailNaming(t, err, field, "does not match")
-			if readFileString(t, target) != before {
-				t.Errorf("a rejected upload must leave the existing %s untouched", kind)
+	cfg := model.DefaultNodeRedConfig()
+	cfg.Https = https
+	if err := svc.Save(cfg); err != nil {
+		t.Fatalf("the rotated pair must save: %v", err)
+	}
+}
+
+func TestSave_ReChecksManagedTLSFilesEvenWhenTheBlockIsUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	https := configureTLSPair(t, svc, dir, newTLSTestPair(t))
+
+	// Only the certificate is replaced: the pair is now broken.
+	if _, err := svc.StoreTLSFile("cert", newTLSTestPair(t).certPEM); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := model.DefaultNodeRedConfig()
+	cfg.Https = https
+	cfg.UIPort, cfg.Port = 1881, 1881 // an unrelated change
+	mustFailNaming(t, svc.Save(cfg), "httpsKey", "does not match", "httpsCert")
+	mustFailNaming(t, svc.ValidateChange(cfg, true), "httpsKey", "does not match")
+	if err := svc.ValidateChange(cfg, false); err != nil {
+		t.Fatalf("without file access nothing is inspected: %v", err)
+	}
+}
+
+func TestSave_ReChecksAManagedMissingFile(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	https := configureTLSPair(t, svc, dir, newTLSTestPair(t))
+	if err := os.Remove(https.Cert); err != nil {
+		t.Fatal(err)
+	}
+	cfg := model.DefaultNodeRedConfig()
+	cfg.Https = https
+	cfg.UIPort, cfg.Port = 1881, 1881
+	mustFailNaming(t, svc.Save(cfg), "httpsCert", "not found")
+}
+
+func TestSave_DoesNotRecheckAnExternalHandWrittenBlockThatIsUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	external := &model.HttpsConfig{Key: filepath.Join(t.TempDir(), "gone-key"), Cert: filepath.Join(t.TempDir(), "gone-cert")}
+	if _, err := svc.Update(func(c *model.NodeRedConfig) error { c.Https = external; return nil }); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := model.DefaultNodeRedConfig()
+	cfg.Https = external
+	cfg.UIPort, cfg.Port = 1881, 1881
+	if err := svc.Save(cfg); err != nil {
+		t.Fatalf("an unrelated save must not be blocked by an external file NRCC cannot judge: %v", err)
+	}
+	if err := svc.ValidateChange(cfg, true); err != nil {
+		t.Fatalf("nor must a dry-run: %v", err)
+	}
+}
+
+func TestIsManagedTLSPath(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	native := model.NodeRedEnvironment{}
+	docker := model.NodeRedEnvironment{Mode: model.InstallationModeDocker, UserDir: dir}
+	for name, tc := range map[string]struct {
+		env  model.NodeRedEnvironment
+		path string
+		want bool
+	}{
+		"native inside tls":        {native, filepath.Join(dir, "tls", "key.pem"), true},
+		"native sibling":           {native, filepath.Join(dir, "uploads", "key.pem"), false},
+		"native traversal":         {native, filepath.Join(dir, "tls", "..", "settings.js"), false},
+		"native external":          {native, "/etc/ssl/private/key.pem", false},
+		"native relative":          {native, "tls/key.pem", false},
+		"docker mapped":            {docker, "/data/tls/key.pem", true},
+		"docker traversal":         {docker, "/data/tls/../settings.js", false},
+		"docker outside the mount": {docker, "/etc/ssl/key.pem", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := svc.isManagedTLSPath(tc.env, tc.path); got != tc.want {
+				t.Errorf("isManagedTLSPath(%q) = %v, want %v", tc.path, got, tc.want)
 			}
 		})
 	}
 }
 
-func TestStoreTLSFile_AcceptsAMatchingReuploadAndUnconfiguredUploads(t *testing.T) {
+// A symlink that stays inside the data directory is still refused: it could
+// aim the key at the publicly served uploads directory.
+func TestStoreTLSFile_RefusesATLSSymlinkInsideTheDataDirectory(t *testing.T) {
 	dir := t.TempDir()
-	svc := NewIsolatedConfigService(dir)
-	pair := newTLSTestPair(t)
-	configureTLSPair(t, svc, dir, pair)
-
-	// Same key again: still a pair.
-	if _, err := svc.StoreTLSFile("key", pair.keyPEM); err != nil {
-		t.Fatalf("a matching re-upload must pass: %v", err)
+	uploads := filepath.Join(dir, "uploads")
+	if err := os.Mkdir(uploads, 0o750); err != nil {
+		t.Fatal(err)
 	}
-	// The CA is not part of the pair.
-	if _, err := svc.StoreTLSFile("ca", newTLSTestPair(t).certPEM); err != nil {
-		t.Fatalf("a CA upload must pass: %v", err)
+	if err := os.Symlink(uploads, filepath.Join(dir, "tls")); err != nil {
+		t.Fatal(err)
 	}
-
-	// Nothing configured: the first upload of each half has nothing to match.
-	fresh := NewIsolatedConfigService(t.TempDir())
-	if _, err := fresh.StoreTLSFile("key", newTLSTestPair(t).keyPEM); err != nil {
-		t.Fatalf("first key upload must pass: %v", err)
+	_, err := NewIsolatedConfigService(dir).StoreTLSFile("key", newTLSTestPair(t).keyPEM)
+	if !errors.Is(err, ErrTLSDirUnsafe) {
+		t.Fatalf("err = %v, want ErrTLSDirUnsafe", err)
 	}
-	if _, err := fresh.StoreTLSFile("cert", newTLSTestPair(t).certPEM); err != nil {
-		t.Fatalf("first cert upload must pass: %v", err)
+	if entries, _ := os.ReadDir(uploads); len(entries) != 0 {
+		t.Errorf("the key reached the uploads directory: %d entries", len(entries))
 	}
 }
 
-// An encrypted key cannot be matched until the operator enters its
-// passphrase, so it is never rejected on upload.
-func TestStoreTLSFile_DoesNotRejectAnEncryptedKeyItCannotOpen(t *testing.T) {
+// An encrypted key is accepted on upload; its passphrase is checked at save.
+func TestStoreTLSFile_AcceptsAnEncryptedKey(t *testing.T) {
 	dir := t.TempDir()
 	svc := NewIsolatedConfigService(dir)
 	configureTLSPair(t, svc, dir, newTLSTestPair(t))
