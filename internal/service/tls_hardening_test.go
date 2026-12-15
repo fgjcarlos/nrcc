@@ -296,3 +296,96 @@ func TestValidateChange_DoesNotRecheckAnUnchangedBlockAndKeepsTheStoredPassphras
 		t.Fatalf("an unchanged https block must not be re-checked: %v", err)
 	}
 }
+
+// R1: the destination of a TLS restore is bound to the tls directory that was
+// verified, not re-resolved by name for every file. A tls -> uploads symlink
+// swapped in mid-restore (uploads is served publicly) must not receive a key.
+func TestRestoreKeepsWritingToTheVerifiedTLSDirectoryWhenItIsSwappedForASymlink(t *testing.T) {
+	dataDir := t.TempDir()
+	pair := newTLSTestPair(t)
+	writeTestFile(t, filepath.Join(dataDir, "flows.json"), `[]`)
+	svc := NewIsolatedConfigService(dataDir)
+	for kind, data := range map[string][]byte{"key": pair.keyPEM, "cert": pair.certPEM, "ca": pair.certPEM} {
+		if _, err := svc.StoreTLSFile(kind, data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uploads := filepath.Join(dataDir, "uploads")
+	if err := os.MkdirAll(uploads, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	backups := NewBackupService(dataDir)
+	backup, err := backups.CreateTyped(model.BackupTypeManual, "tls-race")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An attacker's rename can only keep the verified directory alive: it is
+	// the swap target that must stay empty.
+	previous := restoreSwapHook
+	swapped := false
+	restoreSwapHook = func(rel string) error {
+		if swapped || !isTLSArchivePath(rel) {
+			return nil
+		}
+		swapped = true
+		tlsDir := filepath.Join(dataDir, "tls")
+		if err := os.Rename(tlsDir, filepath.Join(dataDir, "tls-moved")); err != nil {
+			return err
+		}
+		return os.Symlink(uploads, tlsDir)
+	}
+	t.Cleanup(func() { restoreSwapHook = previous })
+
+	if err := backups.Restore(backup.ID); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	if !swapped {
+		t.Fatal("the hook never ran")
+	}
+	if entries, _ := os.ReadDir(uploads); len(entries) != 0 {
+		t.Errorf("TLS material reached the publicly served uploads directory: %d entries", len(entries))
+	}
+	moved, _ := os.ReadDir(filepath.Join(dataDir, "tls-moved"))
+	if len(moved) != 3 {
+		t.Errorf("the remaining files must land in the verified directory, found %d of 3", len(moved))
+	}
+}
+
+func TestRestoreOfAnExistingTLSFileKeepsThePreviousOneForRollback(t *testing.T) {
+	dataDir := t.TempDir()
+	pair, later := newTLSTestPair(t), newTLSTestPair(t)
+	writeTestFile(t, filepath.Join(dataDir, "flows.json"), `[]`)
+	svc := NewIsolatedConfigService(dataDir)
+	if _, err := svc.StoreTLSFile("key", pair.keyPEM); err != nil {
+		t.Fatal(err)
+	}
+	backups := NewBackupService(dataDir)
+	backup, err := backups.CreateTyped(model.BackupTypeManual, "tls-keep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.StoreTLSFile("key", later.keyPEM); err != nil {
+		t.Fatal(err)
+	}
+
+	// Interrupt right after the TLS file is published: the rollback Restore
+	// runs must bring the newer key back.
+	previous := restoreSwapHook
+	restoreSwapHook = func(rel string) error {
+		if isTLSArchivePath(rel) {
+			return errors.New("simulated process death")
+		}
+		return nil
+	}
+	t.Cleanup(func() { restoreSwapHook = previous })
+	if err := backups.Restore(backup.ID); err == nil {
+		t.Fatal("expected the simulated interruption")
+	}
+	if got := readFileString(t, filepath.Join(dataDir, "tls", "key.pem")); got != string(later.keyPEM) {
+		t.Errorf("rollback must restore the key that was there before the restore")
+	}
+	info, err := os.Stat(filepath.Join(dataDir, "tls", "key.pem"))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("key mode after rollback = %v (err=%v), want 0600", info, err)
+	}
+}
