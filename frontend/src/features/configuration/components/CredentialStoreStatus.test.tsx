@@ -30,12 +30,13 @@ describe('credential store status', () => {
     const status = screen.getByTestId('credential-store-status');
     expect(status).toHaveTextContent(path);
     expect(status).toHaveTextContent(label);
+    const warning = screen.queryByText(state === 'generated' ? copy.warning.generated : copy.warning.plaintext);
     if (warns) {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        state === 'generated' ? copy.warning.generated : copy.warning.plaintext,
-      );
-    } else {
+      // A persistent hint, not an interrupting alert.
+      expect(warning).toHaveAttribute('role', 'status');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    } else {
+      expect(warning).not.toBeInTheDocument();
     }
   });
 
@@ -48,6 +49,13 @@ describe('credential store status', () => {
     await i18n.changeLanguage('es');
     renderStatus({ path, state: 'generated' });
     expect(screen.getByTestId('credential-store-status')).toHaveTextContent(esConfiguration.credentialStore.state.generated);
-    expect(screen.getByRole('alert')).toHaveTextContent(esConfiguration.credentialStore.warning.generated);
+    expect(screen.getByText(esConfiguration.credentialStore.warning.generated)).toBeVisible();
+  });
+
+  it('shows only the state when the path cannot be resolved', () => {
+    renderStatus({ path: '', state: 'configured' });
+    const status = screen.getByTestId('credential-store-status');
+    expect(status).toHaveTextContent(copy.state.configured);
+    expect(status.querySelector('code')).toBeNull();
   });
 });

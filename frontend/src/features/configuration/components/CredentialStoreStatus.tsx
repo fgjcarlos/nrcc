@@ -20,13 +20,13 @@ export function CredentialStoreStatus({ status }: { status?: CredentialStoreStat
     <div className="mt-3 space-y-2" data-testid="credential-store-status">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ds-text-secondary">
         <span>{t('configuration:credentialStore.label')}</span>
-        <code className="break-all font-mono text-ds-text-primary">{status.path}</code>
+        {status.path && <code className="break-all font-mono text-ds-text-primary">{status.path}</code>}
         <StatusChip variant={VARIANT[status.state]} size="sm">
           {t(`configuration:credentialStore.state.${status.state}`)}
         </StatusChip>
       </div>
       {warning && (
-        <p role="alert" className="rounded-box border border-ds-warning/40 bg-ds-warning/10 px-3 py-2 text-sm text-ds-on-tint-warning">
+        <p role="status" className="rounded-box border border-ds-warning/40 bg-ds-warning/10 px-3 py-2 text-sm text-ds-on-tint-warning">
           {t(`configuration:credentialStore.warning.${warning}`)}
         </p>
       )}

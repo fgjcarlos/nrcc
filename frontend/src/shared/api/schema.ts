@@ -2185,7 +2185,7 @@ export interface components {
         /** @description Read-only location and encryption state of Node-RED's credentials file (`<flowFile>_cred.json`), returned by `GET /api/config` to every role. It reports presence and path only: no secret or credential content is ever included. Never accepted from clients. */
         CredentialStoreStatus: {
             /**
-             * @description Credentials file path as Node-RED sees it (the container path, e.g. `/data/flows_cred.json`, for a Docker install).
+             * @description Credentials file path as Node-RED sees it (the container path, e.g. `/data/flows_cred.json`, for a Docker install). Empty when settings.js computes `flowFile`, so the path cannot be known; a relative `flowFile` with a directory part is returned as given, since Node-RED resolves it against its working directory.
              * @example /data/flows_cred.json
              */
             path: string;

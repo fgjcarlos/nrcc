@@ -51,12 +51,12 @@ func TestCredentialStoreStatus_States(t *testing.T) {
 		files    map[string]string
 		want     string
 	}{
-		{"configured", "module.exports = { credentialSecret: \"" + testCredentialSecret + "\" };", credsFile(), "configured"},
-		{"configured by expression", "module.exports = { credentialSecret: process.env.CRED_KEY };", credsFile(), "configured"},
-		{"generated", "module.exports = { uiPort: 1880 };", merge(credsFile(), runtime), "generated"},
-		{"plaintext", "module.exports = { credentialSecret: false };", credsFile(), "plaintext"},
-		{"none", "module.exports = { credentialSecret: \"" + testCredentialSecret + "\" };", nil, "none"},
-		{"no secret and no generated key is not claimed as generated", "module.exports = { uiPort: 1880 };", credsFile(), "unknown"},
+		{"configured", "module.exports = { flowFile: \"flows.json\", credentialSecret: \"" + testCredentialSecret + "\" };", credsFile(), "configured"},
+		{"configured by expression", "module.exports = { flowFile: \"flows.json\", credentialSecret: process.env.CRED_KEY };", credsFile(), "configured"},
+		{"generated", "module.exports = { flowFile: \"flows.json\", uiPort: 1880 };", merge(credsFile(), runtime), "generated"},
+		{"plaintext", "module.exports = { flowFile: \"flows.json\", credentialSecret: false };", credsFile(), "plaintext"},
+		{"none", "module.exports = { flowFile: \"flows.json\", credentialSecret: \"" + testCredentialSecret + "\" };", nil, "none"},
+		{"no secret and no generated key is not claimed as generated", "module.exports = { flowFile: \"flows.json\", uiPort: 1880 };", credsFile(), "unknown"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -87,6 +87,75 @@ func TestCredentialStoreStatus_CustomFlowFileNaming(t *testing.T) {
 	}
 }
 
+func TestCredentialStoreStatus_IgnoresCommentedAndNestedSettings(t *testing.T) {
+	// The stock Node-RED template carries commented-out examples; none of them
+	// is a setting. The launch userDir is the settings directory, never a
+	// userDir written in settings.js.
+	svc, dir := credentialStoreFixture(t, `module.exports = {
+    flowFile: "flows.json",
+    //userDir: '/home/nol/.node-red/',
+    //flowFile: 'other.json',
+    /* credentialSecret: "block-commented" */
+    //credentialSecret: "line-commented",
+    functionGlobalContext: { credentialSecret: "nested", flowFile: "nested.json" },
+};`, map[string]string{
+		"flows_cred.json":      "{}",
+		".config.runtime.json": `{"_credentialSecret":"` + testGeneratedKey + `"}`,
+	})
+	got, err := svc.CredentialStoreStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "flows_cred.json"); got.Path != want || got.State != "generated" {
+		t.Errorf("got %+v, want path %q state generated", got, want)
+	}
+}
+
+func TestCredentialStoreStatus_UnsetFlowFileIsNamedAfterTheHost(t *testing.T) {
+	host, err := os.Hostname()
+	if err != nil {
+		t.Skip("no hostname")
+	}
+	svc, dir := credentialStoreFixture(t, `module.exports = { credentialSecret: "x" };`,
+		map[string]string{"flows_" + host + "_cred.json": "{}"})
+	got, err := svc.CredentialStoreStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "flows_"+host+"_cred.json"); got.Path != want || got.State != "configured" {
+		t.Errorf("got %+v, want path %q state configured", got, want)
+	}
+}
+
+func TestCredentialStoreStatus_RelativeFlowFileWithADirectoryIsNotClaimedMissing(t *testing.T) {
+	// Node-RED resolves "./flows/f.json" against its working directory, which
+	// NRCC cannot know: report the path as given and the state from settings.
+	svc, _ := credentialStoreFixture(t, `module.exports = { flowFile: "./flows/f.json", credentialSecret: "x" };`, nil)
+	got, err := svc.CredentialStoreStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Path != filepath.Join("flows", "f_cred.json") || got.State != "configured" {
+		t.Errorf("got %+v, want path flows/f_cred.json state configured", got)
+	}
+}
+
+func TestCredentialStoreStatus_ManagedLaunchUserDirOverridesSettings(t *testing.T) {
+	launch := t.TempDir()
+	t.Setenv("NODE_RED_USER_DIR", launch)
+	svc, _ := credentialStoreFixture(t, `module.exports = { flowFile: "flows.json", userDir: "/somewhere/else", credentialSecret: "x" };`, nil)
+	svc.detectNodeRed = func() model.NodeRedEnvironment {
+		return model.NodeRedEnvironment{Detected: true, Mode: model.InstallationModeNative, ManagedByNRCC: true}
+	}
+	got, err := svc.CredentialStoreStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(launch, "flows_cred.json"); got.Path != want {
+		t.Errorf("path = %q, want %q (--userDir wins over settings.js userDir)", got.Path, want)
+	}
+}
+
 func TestCredentialStoreStatus_AbsoluteFlowFileAndUserDir(t *testing.T) {
 	other := t.TempDir()
 	svc, _ := credentialStoreFixture(t, `module.exports = { flowFile: "`+filepath.Join(other, "f.json")+`", credentialSecret: "x" };`, nil)
@@ -98,19 +167,10 @@ func TestCredentialStoreStatus_AbsoluteFlowFileAndUserDir(t *testing.T) {
 		t.Errorf("got %+v, want path %q state none", got, want)
 	}
 
-	userDir := t.TempDir()
-	svc, _ = credentialStoreFixture(t, `module.exports = { userDir: "`+userDir+`", credentialSecret: "x" };`, nil)
-	got, err = svc.CredentialStoreStatus()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(userDir, "flows_cred.json"); got.Path != want {
-		t.Errorf("path = %q, want %q", got.Path, want)
-	}
 }
 
 func TestCredentialStoreStatus_DockerReportsTheContainerPath(t *testing.T) {
-	svc, dir := credentialStoreFixture(t, `module.exports = { credentialSecret: "x" };`, credsFile())
+	svc, dir := credentialStoreFixture(t, `module.exports = { flowFile: "flows.json", credentialSecret: "x" };`, credsFile())
 	svc.detectNodeRed = func() model.NodeRedEnvironment {
 		return model.NodeRedEnvironment{Detected: true, Mode: model.InstallationModeDocker, UserDir: dir}
 	}
@@ -135,9 +195,9 @@ func TestCredentialStoreStatus_NeverExposesSecretsOrCredentials(t *testing.T) {
 	files := credsFile()
 	files[".config.runtime.json"] = `{"_credentialSecret":"` + testGeneratedKey + `"}`
 	for _, settings := range []string{
-		`module.exports = { credentialSecret: "` + testCredentialSecret + `" };`,
-		`module.exports = { };`,
-		`module.exports = { credentialSecret: false };`,
+		`module.exports = { flowFile: "flows.json", credentialSecret: "` + testCredentialSecret + `" };`,
+		`module.exports = { flowFile: "flows.json" };`,
+		`module.exports = { flowFile: "flows.json", credentialSecret: false };`,
 	} {
 		svc, _ := credentialStoreFixture(t, settings, files)
 		got, err := svc.CredentialStoreStatus()
@@ -150,5 +210,43 @@ func TestCredentialStoreStatus_NeverExposesSecretsOrCredentials(t *testing.T) {
 				t.Errorf("status %s leaks %q", raw, secret)
 			}
 		}
+	}
+}
+
+func TestCredentialStoreStatus_StockTemplateShapeAndDynamicFlowFile(t *testing.T) {
+	// Several top-level statements, like the stock template.
+	svc, dir := credentialStoreFixture(t, "var fs = require('fs');\nmodule.exports = { flowFile: 'flows.json', credentialSecret: false };\n", credsFile())
+	got, err := svc.CredentialStoreStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "flows_cred.json"); got.Path != want || got.State != "plaintext" {
+		t.Errorf("got %+v, want path %q state plaintext", got, want)
+	}
+
+	// A computed flowFile cannot be resolved statically: no path, and the
+	// state still comes from settings.
+	svc, _ = credentialStoreFixture(t, `module.exports = { flowFile: process.env.FLOWS, credentialSecret: "x" };`, nil)
+	got, err = svc.CredentialStoreStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Path != "" || got.State != "configured" {
+		t.Errorf("got %+v, want empty path and state configured", got)
+	}
+}
+
+func TestCredentialStoreStatus_DockerUnsetFlowFileIsFlowsJSON(t *testing.T) {
+	// The official image starts Node-RED with FLOWS=flows.json.
+	svc, dir := credentialStoreFixture(t, `module.exports = { credentialSecret: "x" };`, credsFile())
+	svc.detectNodeRed = func() model.NodeRedEnvironment {
+		return model.NodeRedEnvironment{Detected: true, Mode: model.InstallationModeDocker, UserDir: dir}
+	}
+	got, err := svc.CredentialStoreStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Path != "/data/flows_cred.json" || got.State != "configured" {
+		t.Errorf("got %+v, want /data/flows_cred.json configured", got)
 	}
 }

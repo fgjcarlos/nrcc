@@ -26,7 +26,7 @@ func TestConfigHandler_GetConfig_ReportsTheCredentialStoreWithoutSecrets(t *test
 			t.Fatal(err)
 		}
 	}
-	writeFile("settings.js", `module.exports = { uiPort: 1880, credentialSecret: "`+credentialStoreSecretFixture+`" };`)
+	writeFile("settings.js", `module.exports = { uiPort: 1880, flowFile: "flows.json", credentialSecret: "`+credentialStoreSecretFixture+`" };`)
 	writeFile("flows_cred.json", `{"$":"`+credentialStoreBlobFixture+`"}`)
 	writeFile(".config.runtime.json", `{"_credentialSecret":"`+credentialStoreKeyFixture+`"}`)
 
