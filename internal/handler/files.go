@@ -10,10 +10,9 @@ import (
 
 	"github.com/fgjcarlos/nrcc/internal/audit"
 	"github.com/fgjcarlos/nrcc/internal/model"
+	"github.com/fgjcarlos/nrcc/internal/service"
 	"github.com/go-chi/chi/v5"
 )
-
-const maxPublicImageBytes = 2 * 1024 * 1024
 
 // FilesHandler handles file upload/management endpoints
 type FilesHandler struct {
@@ -78,6 +77,15 @@ func (h *FilesHandler) PostUpload(w http.ResponseWriter, r *http.Request) {
 		model.RespondError(w, http.StatusInternalServerError, "UPLOAD_ERROR", err.Error())
 		return
 	}
+	if err := dst.Close(); err != nil {
+		model.RespondError(w, http.StatusInternalServerError, "UPLOAD_ERROR", err.Error())
+		return
+	}
+	// Publish to Node-RED's served directory only if this is a validated image.
+	if err := service.SyncPublicUpload(h.dataDir, filename); err != nil {
+		model.RespondError(w, http.StatusInternalServerError, "UPLOAD_ERROR", err.Error())
+		return
+	}
 
 	if h.audit != nil {
 		h.audit.Log(r, "", "FILE_UPLOAD", filename, "ok", nil)
@@ -104,6 +112,10 @@ func (h *FilesHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 
 	// #nosec G703 -- filePath is rooted to dataDir/uploads and validated against path traversal upstream.
 	if err := os.Remove(filePath); err != nil {
+		model.RespondError(w, http.StatusInternalServerError, "DELETE_ERROR", err.Error())
+		return
+	}
+	if err := service.SyncPublicUpload(h.dataDir, name); err != nil {
 		model.RespondError(w, http.StatusInternalServerError, "DELETE_ERROR", err.Error())
 		return
 	}
@@ -170,7 +182,7 @@ func (h *FilesHandler) ServeImage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
-	if err != nil || info.IsDir() || info.Size() > maxPublicImageBytes {
+	if err != nil || info.IsDir() || info.Size() > service.MaxPublicImageBytes {
 		model.RespondError(w, http.StatusNotFound, "NOT_FOUND", "Image not found")
 		return
 	}
@@ -180,8 +192,8 @@ func (h *FilesHandler) ServeImage(w http.ResponseWriter, r *http.Request) {
 		model.RespondError(w, http.StatusInternalServerError, "IMAGE_ERROR", err.Error())
 		return
 	}
-	contentType := http.DetectContentType(header[:n])
-	if !strings.HasPrefix(contentType, "image/") {
+	contentType, isImage := service.PublicImageContentType(header[:n])
+	if !isImage {
 		model.RespondError(w, http.StatusUnsupportedMediaType, "NOT_AN_IMAGE", "Uploaded file is not an image")
 		return
 	}

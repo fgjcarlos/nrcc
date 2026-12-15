@@ -1210,7 +1210,7 @@ func TestPatchSettingsJS_AddsHTTPStaticWhenMissing(t *testing.T) {
 
 	content := patchSettingsJS(existing, model.DefaultNodeRedConfig())
 
-	if !strings.Contains(content, `httpStatic: "uploads",`) {
+	if !strings.Contains(content, `httpStatic: "uploads-public",`) {
 		t.Fatalf("patched settings.js missing default httpStatic:\n%s", content)
 	}
 }
@@ -1236,8 +1236,8 @@ func TestEnsureHTTPStatic_Idempotent(t *testing.T) {
   uiPort: 1880,
 }`
 
-	once := ensureHTTPStatic(existing, "uploads")
-	twice := ensureHTTPStatic(once, "uploads")
+	once := ensureHTTPStatic(existing, PublicUploadsDir)
+	twice := ensureHTTPStatic(once, PublicUploadsDir)
 
 	if twice != once {
 		t.Fatalf("ensureHTTPStatic should be idempotent:\nonce:\n%s\ntwice:\n%s", once, twice)
