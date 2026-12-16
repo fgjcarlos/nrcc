@@ -97,7 +97,7 @@ func (s *ConfigService) StoreTLSFile(kind string, data []byte) (string, error) {
 		return "", fmt.Errorf("create tls directory: %w", err)
 	}
 	// MkdirAll leaves an existing directory's mode alone.
-	if err := os.Chmod(dir, 0o700); err != nil {
+	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // G302 a directory needs the execute bit; 0700 is owner-only.
 		return "", fmt.Errorf("secure tls directory: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".upload-*") // 0600
