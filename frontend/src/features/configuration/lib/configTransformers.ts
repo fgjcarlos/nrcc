@@ -94,6 +94,7 @@ export interface NodeRedConfigResponse {
     runningLevel?: string | null;
     status?: 'applied' | 'pending' | 'unknown';
   };
+  credentialStore?: { path: string; state: 'configured' | 'generated' | 'plaintext' | 'none' | 'unknown' };
   flowFile?: string;
   userDir?: string;
   nodesDir?: string;

@@ -2141,6 +2141,7 @@ export interface components {
             httpStaticAuth?: components["schemas"]["HTTPBasicAuth"];
             projectsEnabled?: boolean;
             runtimeConsoleLogging?: components["schemas"]["RuntimeConsoleLoggingStatus"];
+            credentialStore?: components["schemas"]["CredentialStoreStatus"];
             /** @example en-US */
             lang?: string;
             functionLibraries?: components["schemas"]["FunctionLibrary"][];
@@ -2180,6 +2181,19 @@ export interface components {
              * @enum {string}
              */
             status: "applied" | "pending" | "unknown";
+        };
+        /** @description Read-only location and encryption state of Node-RED's credentials file (`<flowFile>_cred.json`), returned by `GET /api/config` to every role. It reports presence and path only: no secret or credential content is ever included. Never accepted from clients. */
+        CredentialStoreStatus: {
+            /**
+             * @description Credentials file path as Node-RED sees it (the container path, e.g. `/data/flows_cred.json`, for a Docker install). Empty when settings.js computes `flowFile`, so the path cannot be known; a relative `flowFile` with a directory part is returned as given, since Node-RED resolves it against its working directory.
+             * @example /data/flows_cred.json
+             */
+            path: string;
+            /**
+             * @description `configured`: `credentialSecret` is set in settings.js. `generated`: no `credentialSecret`, Node-RED generated a key stored in `.config.runtime.json`. `plaintext`: `credentialSecret: false`. `none`: no credentials file exists. `unknown`: none of these could be established.
+             * @enum {string}
+             */
+            state: "configured" | "generated" | "plaintext" | "none" | "unknown";
         };
         /** @description Node-RED TLS listener block. There is no port: Node-RED serves HTTPS on `uiPort` and ignores an `https.port` entry. */
         HttpsConfig: {

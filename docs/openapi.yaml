@@ -3223,6 +3223,8 @@ components:
           type: boolean
         runtimeConsoleLogging:
           $ref: "#/components/schemas/RuntimeConsoleLoggingStatus"
+        credentialStore:
+          $ref: "#/components/schemas/CredentialStoreStatus"
         lang:
           type: string
           example: en-US
@@ -3298,6 +3300,35 @@ components:
           type: string
           enum: [applied, pending, unknown]
           description: Applied only when the ready child level matches the current configured literal.
+
+    CredentialStoreStatus:
+      type: object
+      readOnly: true
+      description: >-
+        Read-only location and encryption state of Node-RED's credentials file
+        (`<flowFile>_cred.json`), returned by `GET /api/config` to every role.
+        It reports presence and path only: no secret or credential content is
+        ever included. Never accepted from clients.
+      required: [path, state]
+      properties:
+        path:
+          type: string
+          description: >-
+            Credentials file path as Node-RED sees it (the container path, e.g.
+            `/data/flows_cred.json`, for a Docker install). Empty when
+            settings.js computes `flowFile`, so the path cannot be known; a
+            relative `flowFile` with a directory part is returned as given,
+            since Node-RED resolves it against its working directory.
+          example: /data/flows_cred.json
+        state:
+          type: string
+          enum: [configured, generated, plaintext, none, unknown]
+          description: >-
+            `configured`: `credentialSecret` is set in settings.js.
+            `generated`: no `credentialSecret`, Node-RED generated a key stored
+            in `.config.runtime.json`. `plaintext`: `credentialSecret: false`.
+            `none`: no credentials file exists. `unknown`: none of these could
+            be established.
 
     HttpsConfig:
       type: object

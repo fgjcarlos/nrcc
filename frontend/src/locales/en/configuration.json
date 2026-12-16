@@ -82,6 +82,20 @@
   "imageUploadPrompt": "Click to upload image",
   "security": "Security",
   "credentialEncryption": "Credential Encryption",
+  "credentialStore": {
+    "label": "Credential store",
+    "state": {
+      "configured": "Encrypted with the configured secret",
+      "generated": "Encrypted with an auto-generated key",
+      "plaintext": "Not encrypted (plain text)",
+      "none": "No credentials file yet",
+      "unknown": "Encryption state unknown"
+    },
+    "warning": {
+      "generated": "The key lives only in .config.runtime.json in the Node-RED user directory. If that file is lost, the stored credentials cannot be recovered. Set a credential secret to keep the key yourself.",
+      "plaintext": "Credentials are stored as plain text (credentialSecret is false). Set a credential secret to encrypt them."
+    }
+  },
   "httpsRedirect": "HTTPS Redirect",
   "tlsHttpsListener": "TLS (HTTPS Listener)",
   "noderedAppearance": {

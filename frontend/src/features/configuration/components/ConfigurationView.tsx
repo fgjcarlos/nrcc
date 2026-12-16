@@ -1,7 +1,7 @@
 import { useState, useEffect, useId, useMemo, useRef } from 'react';
 import { errorMessage } from '@/shared/lib/errorMessage';
 import { cn } from '@/shared/lib';
-import type { NodeRedConfigFormData } from '@/shared/types';
+import type { CredentialStoreStatus, NodeRedConfigFormData } from '@/shared/types';
 import { DEFAULT_HTTP_NODE_CORS_METHODS } from '@/shared/types';
 import { settingsRawSchema } from '@/shared/validation/schemas';
 import {
@@ -48,6 +48,7 @@ interface Section {
     configuredConsoleLevel?: string;
     runningConsoleLevel?: string;
     runtimeConsoleLoggingStatus?: 'applied' | 'pending' | 'unknown';
+    credentialStore?: CredentialStoreStatus;
   }>;
 }
 
@@ -576,7 +577,7 @@ export function ConfigurationView() {
           <div className="border-l-2 border-ds-warning py-1 pl-3 text-sm text-ds-on-tint-warning" role="status">
             {t('configuration:controlsUnavailable')}
           </div>
-        ) : <ActiveComponent settings={formData} onUpdate={handleUpdateField} disabled={isSaving} configuredConsoleLevel={data.config?.runtimeConsoleLogging ? data.config.runtimeConsoleLogging.configuredLevel ?? undefined : data.config?.logging?.console?.level} runningConsoleLevel={data.config?.runtimeConsoleLogging?.runningLevel ?? undefined} runtimeConsoleLoggingStatus={data.config?.runtimeConsoleLogging?.status ?? 'unknown'} fieldErrors={fieldValidationMap(diff.fields)} />}
+        ) : <ActiveComponent settings={formData} onUpdate={handleUpdateField} disabled={isSaving} configuredConsoleLevel={data.config?.runtimeConsoleLogging ? data.config.runtimeConsoleLogging.configuredLevel ?? undefined : data.config?.logging?.console?.level} runningConsoleLevel={data.config?.runtimeConsoleLogging?.runningLevel ?? undefined} runtimeConsoleLoggingStatus={data.config?.runtimeConsoleLogging?.status ?? 'unknown'} fieldErrors={fieldValidationMap(diff.fields)} credentialStore={data.config?.credentialStore} />}
       </TabPanel>
       </div>
       {/* T9 change circuit: a compact sticky card in the right column from lg up;

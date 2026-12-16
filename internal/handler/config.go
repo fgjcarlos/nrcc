@@ -88,6 +88,13 @@ func (h *ConfigHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 		cfg.RuntimeConsoleLogging = &status
 	}
 
+	// Credential store location and encryption state: presence and path
+	// only, same audience as the rest of this response. A failure leaves the
+	// field out rather than failing the read.
+	if status, err := h.configSvc.CredentialStoreStatus(); err == nil {
+		cfg.CredentialStore = &status
+	}
+
 	// MEDIUM-015: redact secrets for non-admin viewers. Password hashes and
 	// cleartext env values are not safe to expose to a logged-in viewer.
 	// Encrypted env blobs are cipher bytes, not cleartext, so they pass
