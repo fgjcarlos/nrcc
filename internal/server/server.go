@@ -209,6 +209,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	updateSvc.SetBackupCreator(backupSvc)
 	updateHandler := handler.NewUpdateHandler(updateSvc)
 	filesHandler := handler.NewFilesHandler(dataDir)
+	tlsHandler := handler.NewTLSHandler(configSvc)
 	dockerHandler := handler.NewDockerHandler()
 	// DockerService powers the native-host container endpoints
 	// (status, info, restart, stop) when nrcc itself runs natively.
@@ -278,6 +279,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	envHandler.SetAuditService(auditSvc)
 	updateHandler.SetAuditService(auditSvc)
 	filesHandler.SetAuditService(auditSvc)
+	tlsHandler.SetAuditService(auditSvc)
 	flowHandler.SetAuditService(auditSvc)
 	// One RateLimiter for the whole auth surface. Two instances would keep
 	// independent in-memory bucket maps while persisting to the same
@@ -379,6 +381,8 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 			// only be in flight from one place at a time.
 			r.With(middleware.RequireAdmin).Post("/apply", configApplyHandler.ApplyStructured)
 			r.With(middleware.RequireAdmin).Post("/apply/raw", configApplyHandler.ApplyRaw)
+			// TLS key/cert/CA upload: private files under <dataDir>/tls, never uploads.
+			r.With(middleware.RateLimitIP(30, time.Hour), middleware.RequireAdmin).Post("/tls/{kind}", tlsHandler.PostUpload)
 		})
 
 		r.Route("/api/settings", func(r chi.Router) {

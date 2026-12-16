@@ -82,6 +82,7 @@ var mutatingRoutes = []struct{ method, path string }{
 	{http.MethodDelete, "/api/libraries/some-pkg"},
 	{http.MethodPost, "/api/updates/apply"},
 	{http.MethodPost, "/api/files/upload"},
+	{http.MethodPost, "/api/config/tls/key"},
 	{http.MethodDelete, "/api/files/some-file"},
 	{http.MethodPost, "/api/dashboards/access"},
 }

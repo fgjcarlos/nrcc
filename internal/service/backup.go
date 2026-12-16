@@ -1188,7 +1188,11 @@ func (s *BackupService) filesForBackup(cfg model.BackupConfig) ([]backupFile, er
 	if err != nil {
 		return nil, err
 	}
-	return s.appendUploadFiles(libraries)
+	withUploads, err := s.appendUploadFiles(libraries)
+	if err != nil {
+		return nil, err
+	}
+	return s.appendTLSFiles(withUploads)
 }
 
 // appendLocalLibraryFiles includes only the manifest and generations it owns;
@@ -1304,6 +1308,34 @@ func (s *BackupService) appendUploadFiles(files []backupFile) ([]backupFile, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list uploads: %w", err)
+	}
+	return files, nil
+}
+
+// appendTLSFiles adds the uploaded TLS key, certificate and CA bundle under
+// <dataDir>/tls, so a restore onto a clean volume keeps TLS working. Like
+// settings.js, which can hold the key passphrase, they are always included.
+func (s *BackupService) appendTLSFiles(files []backupFile) ([]backupFile, error) {
+	root := filepath.Join(s.dataDir, tlsDirName)
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			if errors.Is(walkErr, os.ErrNotExist) {
+				return nil
+			}
+			return walkErr
+		}
+		if entry.IsDir() || !entry.Type().IsRegular() {
+			return nil
+		}
+		rel, relErr := filepath.Rel(root, path)
+		if relErr != nil {
+			return relErr
+		}
+		files = append(files, backupFile{src: path, dst: tlsDirName + "/" + filepath.ToSlash(rel)})
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list tls files: %w", err)
 	}
 	return files, nil
 }
@@ -1706,7 +1738,12 @@ func (s *BackupService) extractFileFromZip(file *zip.File, destDir string) error
 		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(destPath), 0750); err != nil {
+	// TLS material comes back private, whatever the umask or the archive says.
+	dirMode, fileMode := os.FileMode(0750), os.FileMode(0666)
+	if isTLSArchivePath(file.Name) {
+		dirMode, fileMode = 0700, 0600
+	}
+	if err := os.MkdirAll(filepath.Dir(destPath), dirMode); err != nil {
 		return err
 	}
 
@@ -1717,7 +1754,7 @@ func (s *BackupService) extractFileFromZip(file *zip.File, destDir string) error
 	defer func() { _ = reader.Close() }()
 
 	// #nosec G304 -- destPath is validated via sanitizeArchivePath against the dataDir by the caller.
-	writer, err := os.Create(destPath)
+	writer, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileMode)
 	if err != nil {
 		return err
 	}
@@ -1735,6 +1772,11 @@ func (s *BackupService) extractFileFromZip(file *zip.File, destDir string) error
 		return fmt.Errorf("archive entry %s exceeds maximum allowed size", file.Name)
 	}
 	return nil
+}
+
+// isTLSArchivePath reports whether an archive entry is uploaded TLS material.
+func isTLSArchivePath(name string) bool {
+	return strings.HasPrefix(filepath.ToSlash(filepath.Clean(name)), tlsDirName+"/")
 }
 
 // sanitizeArchivePath validates that a zip entry resolves within destDir.

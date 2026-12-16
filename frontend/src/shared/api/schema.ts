@@ -466,6 +466,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/tls/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a TLS key, certificate or CA bundle
+         * @description Admin only. Stores one PEM file as a fixed, private file (directory
+         *     0700, file 0600) under `<dataDir>/tls/`, never under `uploads`, and
+         *     returns the path Node-RED must use in `https.key`, `https.cert` or
+         *     `https.ca`. Natively that is the host path; for a Docker install it is
+         *     the container path under the `/data` mount (for example
+         *     `/data/tls/key.pem`). A new upload replaces the previous file of the
+         *     same kind. The file is checked for PEM structure: a key upload needs a
+         *     private key block, a certificate or CA upload only certificates that
+         *     parse. Maximum file size is 256 KiB; the form field name must be
+         *     `file`. The files are included in backups.
+         */
+        post: operations["uploadTlsFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/raw": {
         parameters: {
             query?: never;
@@ -2929,6 +2958,15 @@ export interface components {
              */
             path: string;
         };
+        TlsUploadResult: {
+            /** @enum {string} */
+            kind: "key" | "cert" | "ca";
+            /**
+             * @description Path Node-RED must use to read the file (container path under `/data` for Docker)
+             * @example /data/tls/key.pem
+             */
+            path: string;
+        };
         ContainerInfo: {
             /**
              * @description Container ID (12-char short hash). Present on the native-host path.
@@ -3477,6 +3515,14 @@ export interface components {
             timestamp: string;
         } & {
             data?: components["schemas"]["UploadResult"];
+        };
+        SuccessEnvelope_TlsUploadResult: {
+            /** @enum {boolean} */
+            success: true;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["TlsUploadResult"];
         };
         SuccessEnvelope_DockerStatusResult: {
             /** @enum {boolean} */
@@ -4379,6 +4425,60 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    uploadTlsFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "key" | "cert" | "ca";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PEM file (max 256 KiB)
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description File stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_TlsUploadResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Node-RED runs in a container that does not share the data directory, so it could not read the file (`TLS_PATH_UNMAPPABLE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The file exceeds the size limit (`BODY_TOO_LARGE`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getSettingsRaw: {
