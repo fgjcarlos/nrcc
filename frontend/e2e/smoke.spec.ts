@@ -206,7 +206,8 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     await expect(page.getByLabel('Private Key Path')).toBeVisible()
     await expect(page.getByLabel('Certificate Path')).toBeVisible()
     await expect(page.getByLabel('CA Bundle Path')).toBeVisible()
-    await expect(page.getByLabel('HTTPS Port')).toBeVisible()
+    // https.port is ignored by Node-RED (it listens on uiPort), so the field is gone.
+    await expect(page.getByLabel('HTTPS Port')).toHaveCount(0)
     await expect(page.getByLabel('Private Key Passphrase')).toBeVisible()
   })
 
