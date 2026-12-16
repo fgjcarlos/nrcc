@@ -48,7 +48,7 @@ func encryptPKCS8(t *testing.T, keyDER []byte, passphrase string) []byte {
 	for i := len(keyDER); i < len(padded); i++ {
 		padded[i] = byte(padLen)
 	}
-	cipher.NewCBCEncrypter(block, iv).CryptBlocks(padded, padded)
+	cipher.NewCBCEncrypter(block, iv).CryptBlocks(padded, padded) //nolint:gosec // G407 false positive: iv is filled by rand.Read above.
 
 	mustMarshal := func(v any) asn1.RawValue {
 		der, err := asn1.Marshal(v)
