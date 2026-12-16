@@ -128,6 +128,11 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	}
 	hostSvc := service.NewHostService(dataDir)
 	configSvc := service.NewConfigServiceWithHost(dataDir, hostSvc)
+	// Node-RED only serves the public images directory; publish validated
+	// images and retire the legacy httpStatic "uploads" that exposed every file.
+	if err := configSvc.MigratePublicUploads(); err != nil {
+		log.Printf("WARN: public uploads migration failed: %v", err)
+	}
 	configHandler := handler.NewConfigHandler(configSvc)
 	settingsHandler := handler.NewSettingsHandler(configSvc)
 	presetsHandler := handler.NewPresetsHandler()

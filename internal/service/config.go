@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"net"
 	"net/url"
@@ -211,6 +212,9 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 
 	if err := s.syncEditorStylesheet(committed); err != nil {
 		return fmt.Errorf("config JSON committed but editor stylesheet update failed: %w", err)
+	}
+	if err := SyncPublicUploads(s.dataDir); err != nil {
+		return fmt.Errorf("config JSON committed but public uploads sync failed: %w", err)
 	}
 	if _, err := s.writeSettingsFile(s.renderSettings(committed), false); err != nil {
 		return fmt.Errorf("config JSON committed but settings.js update failed: %w", err)
@@ -1307,7 +1311,7 @@ func patchSettingsJS(existingContent string, cfg model.NodeRedConfig) string {
 	}
 	content = replaceBlockKey(content, "editorTheme", renderEditorThemeBlock(cfg))
 	content = patchLoggingSettings(content, cfg.Logging)
-	content = ensureHTTPStatic(content, "uploads")
+	content = ensureHTTPStatic(content, PublicUploadsDir)
 
 	return content
 }
@@ -1379,19 +1383,62 @@ func (s *ConfigService) mapEditorThemeUploads(theme any, to func(name string) st
 	return out
 }
 
-// ensureHTTPStatic makes Node-RED serve the configured uploads directory
-// under its own origin so editorTheme image URLs (e.g. "/foo.png") resolve
-// at http://<host>:1880/<filename>. Relative paths resolve against
-// Node-RED's userDir; in the default all-in-one image, dataDir == userDir
-// so "uploads" lands at <dataDir>/uploads. Idempotent: existing
-// httpStatic (operator-authored, absolute or different relative path) is
-// preserved — we only add the default when missing.
+// legacyHTTPStaticRE matches the value older NRCC versions wrote, which
+// exposed every upload; it is rewritten to the public directory. Any other
+// httpStatic is operator-authored and left alone.
+var legacyHTTPStaticRE = regexp.MustCompile(`(?m)^(\s*httpStatic\s*:\s*)(?:"uploads"|'uploads')`)
+
+// ensureHTTPStatic makes Node-RED serve relDir (the public images directory,
+// never <dataDir>/uploads itself) under its own origin so editorTheme image
+// URLs (e.g. "/foo.png") resolve at http://<host>:1880/<filename>. A relative
+// path resolves against the Node-RED process working directory (express
+// static), which in the all-in-one image is the data dir. Idempotent: it adds the default
+// when httpStatic is missing, migrates the legacy "uploads" value, and
+// preserves any other operator-authored httpStatic.
 func ensureHTTPStatic(content, relDir string) string {
 	re := regexp.MustCompile(`(?m)^\s*httpStatic\s*:`)
 	if re.MatchString(content) {
-		return content
+		return legacyHTTPStaticRE.ReplaceAllString(content, "${1}"+strconv.Quote(relDir))
 	}
 	return appendPropertyBeforeClosingBrace(content, fmt.Sprintf("  httpStatic: %q,\n", relDir))
+}
+
+// MigratePublicUploads moves an install to the public uploads directory:
+// it publishes the validated images from uploads and, when settings.js still
+// carries the legacy httpStatic "uploads", points it at the public directory.
+// Idempotent; uploads are never modified and settings.js is only rewritten
+// when it changes. A missing settings.js is not created.
+func (s *ConfigService) MigratePublicUploads() error {
+	if err := SyncPublicUploads(s.dataDir); err != nil {
+		return fmt.Errorf("sync public uploads: %w", err)
+	}
+	settings := s.hostSvc.Detect().Settings
+	path := settings.Path
+	if path == "" {
+		path = filepath.Join(s.dataDir, "settings.js")
+	}
+	// #nosec G304 -- path is the configured settings.js path inside the dataDir; not request-derived.
+	existing, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	migrated := legacyHTTPStaticRE.ReplaceAllString(string(existing), "${1}"+strconv.Quote(PublicUploadsDir))
+	if migrated == string(existing) {
+		return nil
+	}
+	// The write replaces the file, so a protected settings.js (read-only,
+	// symlinked, or in a read-only location) is left to the operator.
+	info, statErr := os.Lstat(path)
+	if statErr != nil || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o200 == 0 || !settings.Writable {
+		log.Printf(`WARN: %s is protected (read-only or symlinked), so nrcc did not change it: its legacy httpStatic: "uploads" keeps exposing every upload through Node-RED until you change it to %q`, path, PublicUploadsDir) //nolint:gosec // G706 path comes from operator configuration.
+		//nolint:nilerr // a settings.js nrcc cannot inspect is left to the operator, like a protected one.
+		return nil
+	}
+	_, err = s.writeSettingsFile(migrated, false)
+	return err
 }
 
 // replaceScalarKey replaces or appends a scalar key:value pair
