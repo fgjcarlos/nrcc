@@ -7,6 +7,8 @@ import { LocalLibrariesSection } from './LocalLibrariesSection';
 
 const auth = vi.hoisted(() => ({ role: 'admin' }));
 vi.mock('@/features/auth/hooks/useAuth', () => ({ useAuth: () => ({ user: { role: auth.role } }) }));
+const { toastError, toastSuccess } = vi.hoisted(() => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { error: toastError, success: toastSuccess, warning: vi.fn() } }));
 vi.mock('@/features/libraries/services', () => ({
   localLibraryService: { list: vi.fn(), register: vi.fn(), remove: vi.fn() },
   libraryService: {},
@@ -37,8 +39,12 @@ describe('LocalLibrariesSection', () => {
     expect(screen.getByText('1.5 KB')).toBeInTheDocument();
     expect(screen.getByText(/Mar 8, 2025/)).toBeInTheDocument();
     expect(screen.getByText('sensor-kit')).toBeInTheDocument();
+    // The form lives in a sheet; the row's Replace opens it with the alias filled in.
+    expect(screen.queryByLabelText('Alias')).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Alias'), 'sensorKit');
+    await user.click(screen.getByRole('button', { name: 'Replace sensorKit' }));
+    expect(screen.getByRole('dialog', { name: 'Replace sensorKit' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Alias')).toHaveValue('sensorKit');
     await user.type(screen.getByLabelText('Entry point (optional)'), 'src/main.js');
     const main = new File(['export default 1'], 'main.js', { type: 'text/javascript' });
     Object.defineProperty(main, 'webkitRelativePath', { value: 'sensor-kit/src/main.js' });
@@ -56,12 +62,17 @@ describe('LocalLibrariesSection', () => {
       'sensor-kit/src/main.js', 'sensor-kit/package.json',
     ]);
     expect(vi.mocked(localLibraryService.register).mock.calls[0][4]).toBe(true);
+    // Success closes the sheet and says so in a toast.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(toastSuccess).toHaveBeenCalledWith('sensorKit registered. Available in the Modules tab as sensor-kit.');
   });
 
   it('allows opting a ZIP into Modules and shows the returned package name', async () => {
     vi.mocked(localLibraryService.register).mockResolvedValue({ ...library, packageName: 'zip-package' });
     const user = userEvent.setup();
+    vi.mocked(localLibraryService.register).mockResolvedValue({ ...library, alias: 'newLibrary', packageName: 'zip-package' });
     renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Add local library' }));
     await user.type(screen.getByLabelText('Alias'), 'newLibrary');
     await user.upload(screen.getByLabelText('Upload ZIP archive'), new File(['zip'], 'library.zip'));
     await user.click(screen.getByRole('checkbox', { name: /expose package in the modules/i }));
@@ -69,7 +80,7 @@ describe('LocalLibrariesSection', () => {
 
     await waitFor(() => expect(localLibraryService.register).toHaveBeenCalled());
     expect(vi.mocked(localLibraryService.register).mock.calls[0][4]).toBe(true);
-    expect(await screen.findByRole('status')).toHaveTextContent('zip-package');
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('newLibrary registered. Available in the Modules tab as zip-package.'));
   });
 
   it('does not request the admin-only local library endpoint for a viewer', () => {
@@ -84,6 +95,7 @@ describe('LocalLibrariesSection', () => {
     vi.mocked(localLibraryService.register).mockImplementation(() => new Promise((_resolve, reject) => { rejectUpload = reject; }));
     const user = userEvent.setup();
     renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Add local library' }));
     await user.type(screen.getByLabelText('Alias'), 'sensorKit');
     await user.upload(screen.getByLabelText('Upload JavaScript file'), new File(['module'], 'module.js'));
     await user.click(screen.getByRole('button', { name: 'Replace local library' }));
@@ -91,6 +103,9 @@ describe('LocalLibrariesSection', () => {
     expect(vi.mocked(localLibraryService.register).mock.calls[0][4]).toBeUndefined();
     rejectUpload?.(new Error('upload rejected'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not register local library.');
+    // A failure keeps the sheet open with the operator's input.
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Alias')).toHaveValue('sensorKit');
   });
 
   it('confirms removal before sending the delete request', async () => {
@@ -100,5 +115,15 @@ describe('LocalLibrariesSection', () => {
     expect(localLibraryService.remove).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(vi.mocked(localLibraryService.remove).mock.calls[0]?.[0]).toBe('sensorKit'));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('sensorKit removed.'));
+  });
+
+  it('reports a failed removal in a toast and closes the confirmation', async () => {
+    vi.mocked(localLibraryService.remove).mockRejectedValue(new Error('locked'));
+    const user = userEvent.setup();
+    renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Remove sensorKit' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Could not remove local library: locked'));
   });
 });

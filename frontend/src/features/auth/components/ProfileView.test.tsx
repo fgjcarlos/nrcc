@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ProfileView } from './ProfileView'
+
+/** Renders the profile and opens the Change password sheet. */
+function renderPasswordSheet() {
+  render(<ProfileView />)
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+}
 import { authService } from '../services/authService'
 import { i18n } from '@/i18n'
 
@@ -53,7 +59,7 @@ describe('ProfileView', () => {
 
   it('validates password confirmation before calling the API', async () => {
     const user = userEvent.setup()
-    render(<ProfileView />)
+    renderPasswordSheet()
 
     await user.type(screen.getByLabelText(/^new password$/i), 'new-password-123')
     await user.type(screen.getByLabelText(/confirm new password/i), 'different-password')
@@ -66,7 +72,7 @@ describe('ProfileView', () => {
   it('lets the signed-in user update their own password', async () => {
     const user = userEvent.setup()
     mockAuthService.changePassword.mockResolvedValue(undefined)
-    render(<ProfileView />)
+    renderPasswordSheet()
 
     await user.type(screen.getByLabelText(i18n.t('common:currentPasswordLabel')), 'old-password-123')
     await user.type(screen.getByLabelText(/^new password$/i), 'new-password-123')
@@ -76,12 +82,15 @@ describe('ProfileView', () => {
     await waitFor(() => {
       expect(mockAuthService.changePassword).toHaveBeenCalledWith(mockUser.id, 'new-password-123', 'old-password-123')
     })
+    // Success closes the sheet; reopening starts from empty fields.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
     expect(screen.getByLabelText(i18n.t('common:currentPasswordLabel'))).toHaveValue('')
   })
 
   it('requires the current password before calling the API', async () => {
     const user = userEvent.setup()
-    render(<ProfileView />)
+    renderPasswordSheet()
 
     await user.type(screen.getByLabelText(/^new password$/i), 'new-password-123')
     await user.type(screen.getByLabelText(/confirm new password/i), 'new-password-123')
@@ -104,7 +113,7 @@ describe('ProfileView', () => {
 
   it('shows the password requirements up front and the error inline', async () => {
     const user = userEvent.setup()
-    render(<ProfileView />)
+    renderPasswordSheet()
 
     const newPassword = screen.getByLabelText(/^new password$/i)
     expect(newPassword).toHaveAccessibleDescription(i18n.t('auth:setup.passwordHint'))

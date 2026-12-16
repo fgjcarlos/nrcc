@@ -47,8 +47,8 @@ NRCC_IMAGE="${NRCC_IMAGE:-ghcr.io/fgjcarlos/nrcc:latest}"
 
 # NRCC_ENCRYPTION_KEY is required by the :? form in
 # docker-compose.yml. The value below is only a seed: set_compose_env derives
-# a distinct key per Compose project, so no two stacks share a secret store
-#. A local developer can run the script without exporting anything;
+# a distinct key per Compose project, so no two stacks share a secret store.
+# A local developer can run the script without exporting anything;
 # CI supplies the same well-known seed via the workflow env block. The
 # fixture is never reused outside this script.
 ACCEPTANCE_KEY_SEED="${NRCC_ENCRYPTION_KEY:-acceptance-fixture-encryption-key-not-a-secret}"

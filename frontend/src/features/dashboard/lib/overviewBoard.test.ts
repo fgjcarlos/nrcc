@@ -71,6 +71,12 @@ describe('backupDays', () => {
 describe('attentionItems', () => {
   const posture = { adminAuth: true, httpNodeAuth: true, httpStaticAuth: true, requireHttps: true };
 
+  it('adds package updates as the lowest-priority item', () => {
+    const items = attentionItems({ posture: { ...posture, requireHttps: false }, libraryUpdates: 3, now: NOW });
+    expect(items.map((i) => [i.id, i.severity])).toEqual([['https', 'warn'], ['libraryUpdates', 'info']]);
+    expect(attentionItems({ posture, libraryUpdates: 0, now: NOW })).toEqual([]);
+  });
+
   it('is empty when every input is healthy', () => {
     expect(attentionItems({ posture, backups: observability(), runtime: { status: 'running', uptime: 1 }, now: NOW })).toEqual([]);
   });

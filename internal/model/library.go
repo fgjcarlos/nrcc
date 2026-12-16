@@ -50,3 +50,36 @@ type Flow struct {
 	Label string     `json:"label,omitempty"`
 	Nodes []FlowNode `json:"nodes,omitempty"`
 }
+
+// LibraryUpdate compares an installed package with the latest release on the
+// npm registry. Latest is "" when the registry could not be reached.
+type LibraryUpdate struct {
+	Name            string `json:"name"`
+	Installed       string `json:"installed"`
+	Latest          string `json:"latest"`
+	UpdateAvailable bool   `json:"updateAvailable"`
+	Homepage        string `json:"homepage,omitempty"`
+	Repository      string `json:"repository,omitempty"`
+}
+
+// ReleaseNote is one published release between the installed and the latest
+// version. Body is plain text (Markdown source), trimmed.
+type ReleaseNote struct {
+	Version     string `json:"version"`
+	Title       string `json:"title,omitempty"`
+	PublishedAt string `json:"publishedAt,omitempty"`
+	URL         string `json:"url"`
+	Body        string `json:"body,omitempty"`
+	Truncated   bool   `json:"truncated,omitempty"`
+}
+
+// LibraryChangelog lists what changed since the installed version. Notes is
+// empty when the package publishes no GitHub releases; ChangelogURL then
+// points at the best page to read instead.
+type LibraryChangelog struct {
+	Name         string        `json:"name"`
+	Installed    string        `json:"installed"`
+	Latest       string        `json:"latest"`
+	Notes        []ReleaseNote `json:"notes"`
+	ChangelogURL string        `json:"changelogUrl"`
+}

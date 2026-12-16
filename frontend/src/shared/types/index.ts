@@ -417,8 +417,8 @@ export interface NodeRedConfigFormData {
   runtimeStateEnabled: boolean;
   runtimeStateFile: string;
   lang: string;
-  // Authentication surfaces are deliberately absent from the form model
-  //: they are owned by the /security boundary cards, which
+  // Authentication surfaces are deliberately absent from the form model:
+  // they are owned by the /security boundary cards, which
   // edit every account, the per-account permission and the session
   // expiry. The configuration form neither reads nor writes them.
   // Security slice — optional; SecuritySettings uses
