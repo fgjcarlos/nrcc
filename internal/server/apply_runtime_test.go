@@ -216,6 +216,43 @@ func TestSettingsReadinessURLDoesNotGuessWhenUiPortIsOmitted(t *testing.T) {
 	}
 }
 
+func TestSettingsReadinessURLProbesUnderHTTPAdminRoot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.js")
+	if err := os.WriteFile(path, []byte("module.exports = { uiPort: 1881, httpAdminRoot: '/admin' };\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := settingsReadinessURL(path)
+	if err != nil || got != "http://127.0.0.1:1881/admin/settings" {
+		t.Fatalf("settingsReadinessURL = %q, %v; want the admin API under httpAdminRoot", got, err)
+	}
+}
+
+func TestDockerReadinessFollowsCandidateHTTPAdminRoot(t *testing.T) {
+	for _, tc := range []struct {
+		req  service.ApplyRequest
+		want string
+	}{
+		{service.ApplyRequest{Content: "module.exports = { uiPort: 1880, httpAdminRoot: '/admin' };"}, "http://127.0.0.1:18080/admin/settings"},
+		{service.ApplyRequest{StructuredConfig: &model.NodeRedConfig{Port: 1880, HTTPAdminRoot: "/red"}}, "http://127.0.0.1:18080/red/settings"},
+		{service.ApplyRequest{Content: "module.exports = { uiPort: 1880 };"}, "http://127.0.0.1:18080/settings"},
+	} {
+		adminPath, err := candidateAdminSettingsPath(tc.req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := dockerReadinessURL("http://127.0.0.1:18080/settings", adminPath); got != tc.want {
+			t.Fatalf("dockerReadinessURL = %q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestApplyRefusesDisabledAdminAPIBeforeRestart(t *testing.T) {
+	_, err := candidateAdminSettingsPath(service.ApplyRequest{Content: "module.exports = { uiPort: 1880, httpAdminRoot: false };"})
+	if !errors.Is(err, service.ErrAdminAPIDisabled) {
+		t.Fatalf("candidateAdminSettingsPath error = %v, want ErrAdminAPIDisabled", err)
+	}
+}
+
 func TestSettingsReadinessURLDoesNotGuessDynamicOrAmbiguousPorts(t *testing.T) {
 	for _, content := range []string{
 		"module.exports = { uiPort: process.env.PORT || 1880 };",

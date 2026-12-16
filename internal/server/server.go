@@ -688,7 +688,9 @@ func (s *Server) SetProcessManager(pm *service.ProcessManager) {
 			func(ctx context.Context) error {
 				return service.NewNpmPackageManager(backupDir).InstallDependencies(ctx)
 			},
-			service.ProbeNodeRedReady,
+			func(ctx context.Context) error {
+				return probeRestoredNodeRed(ctx, pm)
+			},
 		)
 	}
 	// Wire the library service so npm install/uninstall reloads a running

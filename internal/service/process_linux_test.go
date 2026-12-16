@@ -122,3 +122,33 @@ func TestReadConsoleLoggingLevelDoesNotEvaluateExpressions(t *testing.T) {
 }
 
 func stringPointer(value string) *string { return &value }
+
+func TestProcessManagerRuntimeStatusProbesUnderHTTPAdminRoot(t *testing.T) {
+	ready := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/admin/settings" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer ready.Close()
+	settingsPath := filepath.Join(t.TempDir(), "settings.js")
+	if err := os.WriteFile(settingsPath, []byte("module.exports = {\n  httpAdminRoot: '/admin',\n  logging: { console: { level: 'debug' } },\n};\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() })
+	pm := &ProcessManager{
+		running: true, currentCmd: cmd, runtimePort: ready.Listener.Addr().(*net.TCPAddr).Port,
+		runtimeSettingsPath: settingsPath, launchConsoleLevel: stringPointer("debug"),
+	}
+	if got := pm.RuntimeConsoleLoggingStatus(); got.Status != "applied" {
+		t.Fatalf("status = %q, want applied when the admin API lives under httpAdminRoot", got.Status)
+	}
+	if got := pm.RuntimeSettingsPath(); got != settingsPath {
+		t.Fatalf("RuntimeSettingsPath = %q, want %q", got, settingsPath)
+	}
+}

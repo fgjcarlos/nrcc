@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -870,6 +871,26 @@ func (s *ConfigService) writeSettingsFile(content string, syncStore bool) (model
 	return doc, nil
 }
 
+var hostLabelRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
+var dottedNumericRe = regexp.MustCompile(`^[0-9.]+$`)
+
+// validUIHost accepts an IP address or an RFC 1123 host name. Dotted numeric
+// names that are not valid IPv4 addresses (999.1.1.1) are rejected.
+func validUIHost(host string) bool {
+	if net.ParseIP(host) != nil {
+		return true
+	}
+	if len(host) > 253 || dottedNumericRe.MatchString(host) {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if !hostLabelRe.MatchString(label) {
+			return false
+		}
+	}
+	return true
+}
+
 // Validate validates a configuration
 func (s *ConfigService) Validate(cfg model.NodeRedConfig) error {
 	if err := validateEditorAppearance(cfg); err != nil {
@@ -888,9 +909,20 @@ func (s *ConfigService) Validate(cfg model.NodeRedConfig) error {
 	if cfg.HTTPAdminRoot == "" {
 		return fmt.Errorf("httpAdminRoot cannot be empty")
 	}
+	if !strings.HasPrefix(cfg.HTTPAdminRoot, "/") {
+		return fmt.Errorf("httpAdminRoot must start with /")
+	}
 
 	if cfg.HTTPNodeRoot == "" {
 		return fmt.Errorf("httpNodeRoot cannot be empty")
+	}
+	if !strings.HasPrefix(cfg.HTTPNodeRoot, "/") {
+		return fmt.Errorf("httpNodeRoot must start with /")
+	}
+
+	// An empty uiHost is omitted from settings.js and Node-RED binds all interfaces.
+	if cfg.UIHost != "" && !validUIHost(cfg.UIHost) {
+		return fmt.Errorf("uiHost must be a valid host name or IP address")
 	}
 
 	// Validate Admin Auth if configured
