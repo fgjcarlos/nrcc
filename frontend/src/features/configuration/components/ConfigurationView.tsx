@@ -14,7 +14,7 @@ import { AdvancedSettings } from './AdvancedSettings';
 import { ConfigurationHeader } from './ConfigurationHeader';
 import { ReviewChangesPanel } from './ReviewChangesPanel';
 import { ChangeCircuit } from './ChangeCircuit';
-import { applyErrorCode, deriveCircuit, type ApplyRun } from '../lib/changeCircuit';
+import { applyErrorCode, applyErrorMessage, deriveCircuit, type ApplyRun } from '../lib/changeCircuit';
 import { SETTINGS_KEYS } from '../lib/fieldLabels';
 import { pendingCountsByTab } from '../lib/sectionFields';
 
@@ -84,9 +84,6 @@ const INITIAL_FORM_DATA: NodeRedConfigFormData = {
   loggingConsoleLevel: 'info',
   loggingConsoleMetrics: false,
   loggingConsoleAudit: undefined,
-  loggingInternalLevel: 'info',
-  loggingInternalMetrics: false,
-  loggingInternalAudit: undefined,
 
   // Files
   flowFile: 'flows.json',
@@ -262,7 +259,7 @@ export function ConfigurationView() {
         outcome.ok
           ? { status: 'succeeded', count }
           : outcome.reason === 'mutation-failed'
-            ? { status: 'failed', count, code: applyErrorCode(outcome.error) }
+            ? { status: 'failed', count, code: applyErrorCode(outcome.error), message: applyErrorMessage(outcome.error) }
             // Gated outcomes stay on the circuit, not on a toast (THESIS).
             : outcome.reason === 'validation-errors'
               ? { status: 'held', count, reason: 'invalid', fields: settingsKeys(Object.keys(outcome.errors)) }

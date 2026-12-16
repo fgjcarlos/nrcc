@@ -45,22 +45,6 @@ func TestPatchSettingsJS_RendersSubmittedLoggingValues(t *testing.T) {
 	}
 }
 
-// TestPatchSettingsJS_RendersSubmittedLoggingHandler asserts the internal
-// handler the NRCC UI publishes reaches settings.js as well.
-func TestPatchSettingsJS_RendersSubmittedLoggingHandler(t *testing.T) {
-	cfg := model.DefaultNodeRedConfig()
-	cfg.Logging = map[string]any{
-		"console":  map[string]any{"level": "warn"},
-		"internal": map[string]any{"level": "trace", "metrics": true},
-	}
-
-	patched := patchSettingsJS(loggingFixture, cfg)
-
-	if !strings.Contains(patched, "internal: { level: 'trace', metrics: true }") {
-		t.Errorf("patched settings.js did not render the internal handler:\n%s", patched)
-	}
-}
-
 // TestPatchSettingsJS_PreservesCustomLoggingHandler asserts an
 // operator-owned logging entry survives a save that edits the managed
 // handlers. The custom handler carries a function the renderer cannot
@@ -182,8 +166,7 @@ func TestLoggingRoundTrip_RenderParseRender(t *testing.T) {
 	svc := NewIsolatedConfigService(t.TempDir())
 	cfg := model.DefaultNodeRedConfig()
 	cfg.Logging = map[string]any{
-		"console":  map[string]any{"level": "debug", "metrics": true, "audit": true},
-		"internal": map[string]any{"level": "warn"},
+		"console": map[string]any{"level": "debug", "metrics": true, "audit": true},
 	}
 
 	rendered := generateSettingsJS(cfg)
@@ -302,16 +285,13 @@ func TestPatchSettingsJS_KeepsConsoleHandlerInTheBlock(t *testing.T) {
 `
 	cfg := model.DefaultNodeRedConfig()
 	cfg.Logging = map[string]any{
-		"internal": map[string]any{"level": "warn"},
+		"console": map[string]any{"level": "warn"},
 	}
 
 	patched := patchSettingsJS(source, cfg)
 
-	if !strings.Contains(patched, "console: { level: 'info', metrics: false, audit: false }") {
+	if !strings.Contains(patched, "console: { level: 'warn' }") {
 		t.Errorf("patched settings.js has no console handler:\n%s", patched)
-	}
-	if !strings.Contains(patched, "internal: { level: 'warn' }") {
-		t.Errorf("patched settings.js did not render the internal handler:\n%s", patched)
 	}
 	if !strings.Contains(patched, "custom: { handler: function (options) { return { log: console.log }; } }") {
 		t.Errorf("patched settings.js dropped the custom logging handler:\n%s", patched)
@@ -319,12 +299,12 @@ func TestPatchSettingsJS_KeepsConsoleHandlerInTheBlock(t *testing.T) {
 }
 
 // TestGenerateSettingsJS_KeepsConsoleHandlerInTheBlock asserts a generated
-// block carries the console handler even when the model only holds the
-// internal handler.
+// block carries the console handler even when the model only holds a handler
+// NRCC does not write.
 func TestGenerateSettingsJS_KeepsConsoleHandlerInTheBlock(t *testing.T) {
 	cfg := model.DefaultNodeRedConfig()
 	cfg.Logging = map[string]any{
-		"internal": map[string]any{"level": "warn"},
+		"custom": map[string]any{"level": "warn"},
 	}
 
 	rendered := generateSettingsJS(cfg)
@@ -359,8 +339,7 @@ func TestPatchSettingsJS_RendersValidJavaScript(t *testing.T) {
 `
 	cfg := model.DefaultNodeRedConfig()
 	cfg.Logging = map[string]any{
-		"console":  map[string]any{"level": "info"},
-		"internal": map[string]any{"level": "info"},
+		"console": map[string]any{"level": "info"},
 	}
 
 	patched := patchSettingsJS(source, cfg)
@@ -382,13 +361,6 @@ func TestPatchSettingsJS_RendersValidJavaScript(t *testing.T) {
 	}
 	if console["metrics"] != false {
 		t.Errorf("the rendered console metrics = %v, want false", console["metrics"])
-	}
-	internal, ok := logging["internal"].(map[string]any)
-	if !ok {
-		t.Fatalf("the rendered settings.js has no internal handler: %+v", logging)
-	}
-	if internal["level"] != "info" {
-		t.Errorf("the rendered internal level = %v, want info", internal["level"])
 	}
 }
 

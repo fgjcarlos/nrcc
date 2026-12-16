@@ -32,9 +32,10 @@ import (
 // property NRCC does not model — byte for byte.
 
 // managedLoggingHandlers are the logging handlers NRCC's configuration UI
-// edits. They are rendered first, in this order, so the output does not
-// depend on the map iteration order.
-var managedLoggingHandlers = []string{"console", "internal"}
+// edits and writes. Node-RED only instantiates "console" or a handler with a
+// handler function, so NRCC writes nothing else: a hand-written `internal`
+// (or any other) entry is the operator's and is never touched.
+var managedLoggingHandlers = []string{"console"}
 
 // loggingProperties are the Node-RED per-handler properties NRCC models,
 // in the order they are rendered.
@@ -102,6 +103,18 @@ func (m loggingModel) value() map[string]any {
 		value[name] = entry
 	}
 	return value
+}
+
+// writableLoggingModel is the part of the submitted logging value NRCC
+// writes to settings.js: the managed handlers only.
+func writableLoggingModel(value any) loggingModel {
+	writable := loggingModel{}
+	for name, props := range newLoggingModel(value) {
+		if isManagedLoggingHandler(name) {
+			writable[name] = props
+		}
+	}
+	return writable
 }
 
 // handlerNames returns the handler names of the model in a stable order:
@@ -285,7 +298,7 @@ func quoteJSString(value string) string {
 // declares a block while the operator configured nothing is left untouched:
 // the operator's own logging block is not NRCC's to rewrite.
 func patchLoggingSettings(content string, value any) string {
-	logging := newLoggingModel(value)
+	logging := writableLoggingModel(value)
 	if len(logging) == 0 {
 		if _, ok := loggingBlockEntry(content); ok {
 			return content
