@@ -103,7 +103,7 @@ EXPOSE 3001 1880
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:3001/healthz || exit 1
 
-# Test-only FlowFuse image. It is selected exclusively by docker-compose.e2e.yml
+# Test-only FlowFuse image. It is selected exclusively by docker/docker-compose.e2e.yml
 # and seeds an isolated user directory before the standard NRCC entrypoint runs.
 FROM runtime AS flowfuse-e2e
 ARG FLOWFUSE_DASHBOARD_VERSION=1.31.0
