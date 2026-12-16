@@ -66,7 +66,10 @@ export function useConfigurationSave({ formData, diff, expectedRevision }: UseCo
           return { ok: false, reason: 'read-only' };
         }
 
-        const payload = formDataToConfigPayload(formData);
+        const changed = new Set(
+          (Object.keys(diff.fields) as Array<keyof NodeRedConfigFormData>).filter((key) => diff.fields[key].pending),
+        );
+        const payload = formDataToConfigPayload(formData, changed);
         try {
           await saveConfigMutation.mutateAsync({ config: payload, expectedRevision });
           return { ok: true };

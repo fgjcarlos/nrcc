@@ -26,4 +26,4 @@ export type {
   RuntimeStateSettings,
 } from '@/shared/types';
 
-export { configToFormData, formDataToConfig, DEFAULT_CONFIG } from '@/shared/types';
+export { configToFormData, DEFAULT_CONFIG } from '@/shared/types';

@@ -16,7 +16,6 @@ export const TAB_FIELDS: Record<'basic' | 'tls' | 'logging' | 'editor', FormFiel
   ],
   logging: [
     'loggingConsoleLevel', 'loggingConsoleMetrics', 'loggingConsoleAudit',
-    'loggingInternalLevel', 'loggingInternalMetrics', 'loggingInternalAudit',
   ],
   editor: [
     'editorPageTitle', 'editorPageFavicon', 'editorHeaderTitle', 'editorHeaderImage', 'editorHeaderUrl',

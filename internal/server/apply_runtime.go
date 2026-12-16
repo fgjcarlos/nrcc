@@ -1,11 +1,13 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/parser"
@@ -20,6 +22,12 @@ func serverApplyResolver(detect func() model.HostStatus, processManager func() *
 		nodeRed := status.NodeRed
 		pm := processManager()
 		var readinessResolver func() (string, error)
+		// Node-RED serves its admin API under httpAdminRoot. Refuse a
+		// candidate whose admin root cannot be probed before restarting.
+		adminPath, err := candidateAdminSettingsPath(req)
+		if err != nil {
+			return nil, err
+		}
 		switch {
 		case pm != nil:
 			_, err := applyCandidatePort(req)
@@ -48,6 +56,7 @@ func serverApplyResolver(detect func() model.HostStatus, processManager func() *
 			if port != 1880 {
 				return nil, fmt.Errorf("apply: Docker target publishes container port 1880, candidate port %d is unsupported", port)
 			}
+			nodeRed.ReadinessURL = dockerReadinessURL(nodeRed.ReadinessURL, adminPath)
 		case nodeRed.Mode == model.InstallationModeNative && !nodeRed.ManagedByNRCC:
 			// Bind the systemd readiness probe to the port the
 			// candidate settings define instead of a well-known default a
@@ -66,7 +75,7 @@ func serverApplyResolver(detect func() model.HostStatus, processManager func() *
 				if portErr == nil {
 					return settingsReadinessURL(req.Path)
 				}
-				return fmt.Sprintf("http://127.0.0.1:%d/settings", fallbackPort), nil
+				return fmt.Sprintf("http://127.0.0.1:%d%s", fallbackPort, adminPath), nil
 			}
 		}
 		return service.SelectApplyAdapter(req.Capabilities, nodeRed, service.ApplyAdapterDeps{
@@ -113,6 +122,20 @@ func managedSettingsReadinessURL(path string, pm *service.ProcessManager) (strin
 	return settingsReadinessURL(path)
 }
 
+// probeRestoredNodeRed waits for the restarted managed Node-RED on the port and
+// httpAdminRoot of the settings it was launched with after a restore.
+func probeRestoredNodeRed(ctx context.Context, pm *service.ProcessManager) error {
+	path := pm.RuntimeSettingsPath()
+	if path == "" {
+		return service.ProbeNodeRedReady(ctx)
+	}
+	url, err := managedSettingsReadinessURL(path, pm)
+	if err != nil {
+		return err
+	}
+	return service.ProbeNodeRedReadyAt(ctx, url)
+}
+
 func settingsReadinessURL(path string, runtimePort ...int) (string, error) {
 	if len(runtimePort) > 0 && (runtimePort[0] < 1 || runtimePort[0] > 65535) {
 		return "", fmt.Errorf("apply: managed Node-RED runtime port %d is outside 1-65535", runtimePort[0])
@@ -138,7 +161,34 @@ func settingsReadinessURL(path string, runtimePort ...int) (string, error) {
 		// CLI --port is the effective listener override, including NODE_RED_PORT.
 		port = runtimePort[0]
 	}
-	return fmt.Sprintf("http://127.0.0.1:%d/settings", port), nil
+	adminPath, err := service.AdminSettingsPath(string(content))
+	if err != nil {
+		return "", fmt.Errorf("apply: %w", err)
+	}
+	return fmt.Sprintf("http://127.0.0.1:%d%s", port, adminPath), nil
+}
+
+// candidateAdminSettingsPath resolves the admin `/settings` path the candidate
+// settings will serve once Node-RED restarts.
+func candidateAdminSettingsPath(req service.ApplyRequest) (string, error) {
+	if req.StructuredConfig != nil {
+		return service.AdminSettingsPathForRoot(req.StructuredConfig.HTTPAdminRoot), nil
+	}
+	adminPath, err := service.AdminSettingsPath(req.Content)
+	if err != nil {
+		return "", fmt.Errorf("apply: %w", err)
+	}
+	return adminPath, nil
+}
+
+// dockerReadinessURL moves the published `/settings` endpoint found at
+// detection under the candidate admin root.
+func dockerReadinessURL(detected, adminPath string) string {
+	base, ok := strings.CutSuffix(strings.TrimSpace(detected), "/settings")
+	if !ok || base == "" {
+		return detected
+	}
+	return base + adminPath
 }
 
 func applyCandidatePort(req service.ApplyRequest) (int, error) {

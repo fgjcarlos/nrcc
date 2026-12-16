@@ -122,6 +122,34 @@ describe('computeConfigurationDiff', () => {
     expect(diff.canSave).toBe(false);
   });
 
+  it('blocks save when CORS is enabled without a valid origin', () => {
+    for (const [origins, credentials, valid] of [
+      ['', false, false],
+      ['http://example.com/path', false, false],
+      ['*', true, false],
+      ['*', false, true],
+      ['http://example.com\nhttps://app.example.com:8443', true, true],
+    ] as const) {
+      const form = baseForm();
+      form.httpNodeCorsEnabled = true;
+      form.httpNodeCorsOrigins = origins;
+      form.httpNodeCorsCredentials = credentials;
+      const diff = computeConfigurationDiff(form, loadedConfig(), emptyHost(), '');
+      expect(diff.validationErrors['httpNodeCorsOrigins'] === undefined, `${origins} credentials=${credentials}`).toBe(valid);
+      expect(diff.canSave).toBe(valid);
+    }
+  });
+
+  it('ignores CORS origins while CORS is disabled', () => {
+    const form = baseForm();
+    form.httpNodeCorsEnabled = false;
+    form.httpNodeCorsOrigins = '';
+    form.uiPort = 2000;
+    const diff = computeConfigurationDiff(form, loadedConfig(), emptyHost(), '');
+    expect(diff.validationErrors['httpNodeCorsOrigins']).toBeUndefined();
+    expect(diff.canSave).toBe(true);
+  });
+
   it('canSave=true when there are pending changes but no validation errors', () => {
     const form = baseForm();
     form.uiPort = 2000;
