@@ -191,11 +191,10 @@ func (pm *ProcessManager) RuntimeConsoleLoggingStatus() model.RuntimeConsoleLogg
 	if err != nil {
 		return status
 	}
-	adminPath, err := AdminSettingsPath(string(content))
+	url, err := AdminReadinessURL(port, string(content))
 	if err != nil {
 		return status
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, adminPath)
 	client := defaultReadinessProbe{timeout: 500 * time.Millisecond}
 	if err := probeAttempt(ctx, client, "nrcc-runtime-status/1.0", url); err != nil {
 		return status
