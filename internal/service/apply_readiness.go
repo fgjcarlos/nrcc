@@ -35,6 +35,7 @@ package service
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -107,8 +108,38 @@ type defaultReadinessProbe struct {
 }
 
 func (d defaultReadinessProbe) Do(req *http.Request) (*http.Response, error) {
-	client := &http.Client{Timeout: d.timeout}
-	return client.Do(req)
+	return readinessHTTPClient(d.timeout, req.URL.Hostname()).Do(req)
+}
+
+// readinessHTTPClient builds the probe client for one target host. Node-RED
+// with an `https` block usually presents a self-signed certificate, so
+// verification is skipped for loopback targets only (127.0.0.1, ::1,
+// localhost); every other host keeps full verification, and a redirect may
+// never carry the relaxed client off loopback.
+func readinessHTTPClient(timeout time.Duration, host string) *http.Client {
+	client := &http.Client{Timeout: timeout}
+	if !isLoopbackHost(host) {
+		return client
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// #nosec G402 -- scoped to loopback probe targets by isLoopbackHost.
+	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
+	client.Transport = transport
+	client.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
+		if !isLoopbackHost(req.URL.Hostname()) {
+			return fmt.Errorf("readiness probe redirect to non-loopback host %q refused", req.URL.Hostname())
+		}
+		return nil
+	}
+	return client
+}
+
+func isLoopbackHost(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // readinessConfig configures probeAdminReady. Tests pass an explicit

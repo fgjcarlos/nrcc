@@ -56,7 +56,7 @@ func serverApplyResolver(detect func() model.HostStatus, processManager func() *
 			if port != 1880 {
 				return nil, fmt.Errorf("apply: Docker target publishes container port 1880, candidate port %d is unsupported", port)
 			}
-			nodeRed.ReadinessURL = dockerReadinessURL(nodeRed.ReadinessURL, adminPath)
+			nodeRed.ReadinessURL = dockerReadinessURL(nodeRed.ReadinessURL, adminPath, candidateDefinesHTTPS(req))
 		case nodeRed.Mode == model.InstallationModeNative && !nodeRed.ManagedByNRCC:
 			// Bind the systemd readiness probe to the port the
 			// candidate settings define instead of a well-known default a
@@ -75,7 +75,7 @@ func serverApplyResolver(detect func() model.HostStatus, processManager func() *
 				if portErr == nil {
 					return settingsReadinessURL(req.Path)
 				}
-				return fmt.Sprintf("http://127.0.0.1:%d%s", fallbackPort, adminPath), nil
+				return service.ReadinessURL(candidateDefinesHTTPS(req), fallbackPort, adminPath), nil
 			}
 		}
 		return service.SelectApplyAdapter(req.Capabilities, nodeRed, service.ApplyAdapterDeps{
@@ -161,11 +161,11 @@ func settingsReadinessURL(path string, runtimePort ...int) (string, error) {
 		// CLI --port is the effective listener override, including NODE_RED_PORT.
 		port = runtimePort[0]
 	}
-	adminPath, err := service.AdminSettingsPath(string(content))
+	url, err := service.AdminReadinessURL(port, string(content))
 	if err != nil {
 		return "", fmt.Errorf("apply: %w", err)
 	}
-	return fmt.Sprintf("http://127.0.0.1:%d%s", port, adminPath), nil
+	return url, nil
 }
 
 // candidateAdminSettingsPath resolves the admin `/settings` path the candidate
@@ -181,14 +181,31 @@ func candidateAdminSettingsPath(req service.ApplyRequest) (string, error) {
 	return adminPath, nil
 }
 
+// candidateDefinesHTTPS reports whether the candidate settings enable the
+// Node-RED TLS listener, so probes must use https.
+func candidateDefinesHTTPS(req service.ApplyRequest) bool {
+	if cfg := req.StructuredConfig; cfg != nil {
+		return cfg.Https != nil && *cfg.Https != (model.HttpsConfig{})
+	}
+	return service.SettingsDefineHTTPS(req.Content)
+}
+
 // dockerReadinessURL moves the published `/settings` endpoint found at
-// detection under the candidate admin root.
-func dockerReadinessURL(detected, adminPath string) string {
+// detection under the candidate admin root and onto the candidate scheme.
+func dockerReadinessURL(detected, adminPath string, https bool) string {
 	base, ok := strings.CutSuffix(strings.TrimSpace(detected), "/settings")
 	if !ok || base == "" {
 		return detected
 	}
-	return base + adminPath
+	_, hostPort, ok := strings.Cut(base, "://")
+	if !ok {
+		return detected
+	}
+	scheme := "http"
+	if https {
+		scheme = "https"
+	}
+	return scheme + "://" + hostPort + adminPath
 }
 
 func applyCandidatePort(req service.ApplyRequest) (int, error) {

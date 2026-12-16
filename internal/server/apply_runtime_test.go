@@ -240,7 +240,7 @@ func TestDockerReadinessFollowsCandidateHTTPAdminRoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := dockerReadinessURL("http://127.0.0.1:18080/settings", adminPath); got != tc.want {
+		if got := dockerReadinessURL("http://127.0.0.1:18080/settings", adminPath, false); got != tc.want {
 			t.Fatalf("dockerReadinessURL = %q, want %q", got, tc.want)
 		}
 	}
@@ -393,5 +393,38 @@ func TestSystemdStockTemplateStillApplies(t *testing.T) {
 	defer cancel()
 	if rerr := adapter.Ready(ctx); rerr != nil && strings.HasPrefix(rerr.Error(), "apply: settings") {
 		t.Fatalf("readiness resolution error for stock template: %v", rerr)
+	}
+}
+
+func TestSettingsReadinessURLUsesHTTPSWhenSettingsDefineTLS(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.js")
+	content := "module.exports = { uiPort: 1881, httpAdminRoot: '/admin', https: { key: require('fs').readFileSync('/k.pem'), cert: require('fs').readFileSync('/c.pem') } };\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := settingsReadinessURL(path)
+	if err != nil || got != "https://127.0.0.1:1881/admin/settings" {
+		t.Fatalf("settingsReadinessURL = %q, %v; want the https loopback admin URL", got, err)
+	}
+}
+
+func TestDockerReadinessSwitchesSchemeWithCandidateHTTPS(t *testing.T) {
+	tlsContent := "module.exports = { uiPort: 1880, https: { key: require('fs').readFileSync('/data/k.pem') } };"
+	for _, tc := range []struct {
+		req  service.ApplyRequest
+		want string
+	}{
+		{service.ApplyRequest{Content: tlsContent}, "https://127.0.0.1:18080/settings"},
+		{service.ApplyRequest{Content: "module.exports = { uiPort: 1880, https: false };"}, "http://127.0.0.1:18080/settings"},
+		{service.ApplyRequest{StructuredConfig: &model.NodeRedConfig{Port: 1880, Https: &model.HttpsConfig{Key: "/k", Cert: "/c"}}}, "https://127.0.0.1:18080/settings"},
+		{service.ApplyRequest{StructuredConfig: &model.NodeRedConfig{Port: 1880}}, "http://127.0.0.1:18080/settings"},
+	} {
+		adminPath, err := candidateAdminSettingsPath(tc.req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := dockerReadinessURL("http://127.0.0.1:18080/settings", adminPath, candidateDefinesHTTPS(tc.req)); got != tc.want {
+			t.Fatalf("dockerReadinessURL = %q, want %q", got, tc.want)
+		}
 	}
 }
