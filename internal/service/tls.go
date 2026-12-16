@@ -2,6 +2,7 @@ package service
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
@@ -83,9 +84,38 @@ func openPrivateTLSRoot(dataRoot *os.Root) (*os.Root, error) {
 	return tlsRoot, nil
 }
 
-// tlsFileNames fixes the stored file name per kind, so an upload never
-// chooses its own path.
-var tlsFileNames = map[string]string{"key": "key.pem", "cert": "cert.pem", "ca": "ca.pem"}
+// tlsFileStems fixes the stored file name prefix per kind, so an upload never
+// chooses its own path. Each upload is stored as <stem>-<content hash>.pem:
+// the file Node-RED uses now is never overwritten, and only an applied
+// configuration switches settings.js to the new path.
+var tlsFileStems = map[string]string{"key": "key", "cert": "cert", "ca": "ca"}
+
+// tlsHashLen is the number of hex digits of the content hash in a stored name.
+const tlsHashLen = 12
+
+// tlsStoredName is the content-addressed file name of an upload.
+func tlsStoredName(stem string, data []byte) string {
+	sum := sha256.Sum256(data)
+	return stem + "-" + hex.EncodeToString(sum[:])[:tlsHashLen] + ".pem"
+}
+
+// isStoredTLSName reports whether name is a file NRCC stored for stem: a
+// content-addressed upload or the fixed <stem>.pem of earlier versions.
+func isStoredTLSName(stem, name string) bool {
+	if name == stem+".pem" {
+		return true
+	}
+	hash, ok := strings.CutPrefix(name, stem+"-")
+	if !ok {
+		return false
+	}
+	hash, ok = strings.CutSuffix(hash, ".pem")
+	if !ok || len(hash) != tlsHashLen {
+		return false
+	}
+	_, err := hex.DecodeString(hash)
+	return err == nil
+}
 
 // tlsDir is the absolute directory TLS files are stored in.
 func (s *ConfigService) tlsDir() string {
@@ -126,18 +156,21 @@ func nodeRedPathFor(env model.NodeRedEnvironment, hostPath string) (string, bool
 	return path.Join(dockerDataMount, filepath.ToSlash(rel)), true
 }
 
-// StoreTLSFile validates an uploaded PEM file and stores it as the fixed file
-// for kind ("key", "cert" or "ca"). It returns the path Node-RED must use in
-// settings.js. Nothing is written when the kind or content is rejected or the
-// file would be invisible to Node-RED.
+// StoreTLSFile validates an uploaded PEM file and stores it under a
+// content-addressed name for kind ("key", "cert" or "ca"). It returns the path
+// Node-RED must use in settings.js. Nothing is written when the kind or
+// content is rejected or the file would be invisible to Node-RED. Older files
+// of the same kind that the stored configuration no longer references are
+// removed, so replaced keys do not linger in the data directory or backups.
 func (s *ConfigService) StoreTLSFile(kind string, data []byte) (string, error) {
-	name, ok := tlsFileNames[kind]
+	stem, ok := tlsFileStems[kind]
 	if !ok {
 		return "", fmt.Errorf("%w: %q", ErrTLSUnknownKind, kind)
 	}
 	if err := validateTLSUpload(kind, data); err != nil {
 		return "", err
 	}
+	name := tlsStoredName(stem, data)
 	hostPath := filepath.Join(s.tlsDir(), name)
 	nodeRedPath, ok := nodeRedPathFor(s.nodeRedEnvironment(), hostPath)
 	if !ok {
@@ -177,7 +210,41 @@ func (s *ConfigService) StoreTLSFile(kind string, data []byte) (string, error) {
 		_ = tlsRoot.Remove(tmpName)
 		return "", fmt.Errorf("publish tls file: %w", err)
 	}
+	s.pruneTLSFiles(tlsRoot, stem, name)
 	return nodeRedPath, nil
+}
+
+// pruneTLSFiles removes the files stored for stem that are neither keep nor
+// referenced by the stored configuration. Pruning is best effort: when the
+// configuration cannot be read nothing is removed.
+func (s *ConfigService) pruneTLSFiles(tlsRoot *os.Root, stem, keep string) {
+	cfg, _, err := s.patchBase()
+	if err != nil {
+		return
+	}
+	referenced := map[string]bool{keep: true}
+	if cfg.Https != nil {
+		for _, p := range []string{cfg.Https.Key, cfg.Https.Cert, cfg.Https.CA} {
+			if p != "" {
+				referenced[path.Base(filepath.ToSlash(p))] = true
+			}
+		}
+	}
+	dir, err := tlsRoot.Open(".")
+	if err != nil {
+		return
+	}
+	entries, err := dir.ReadDir(-1)
+	_ = dir.Close()
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.Type().IsRegular() && isStoredTLSName(stem, name) && !referenced[name] {
+			_ = tlsRoot.Remove(name)
+		}
+	}
 }
 
 // pemBlocks decodes every PEM block in data.

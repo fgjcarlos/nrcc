@@ -97,7 +97,7 @@ func TestRestoreRefusesASymlinkedTLSDirectory(t *testing.T) {
 	if err := backups.Restore(backup.ID); err == nil {
 		t.Fatal("restore must not publish TLS files through a symlinked tls directory")
 	}
-	if _, err := os.Stat(filepath.Join(outside, "key.pem")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(outside, tlsStoredName("key", pair.keyPEM))); !os.IsNotExist(err) {
 		t.Errorf("a key was written through the symlink (err=%v)", err)
 	}
 }
@@ -149,10 +149,8 @@ func TestSave_ReChecksManagedTLSFilesEvenWhenTheBlockIsUnchanged(t *testing.T) {
 	svc := NewIsolatedConfigService(dir)
 	https := configureTLSPair(t, svc, dir, newTLSTestPair(t))
 
-	// Only the certificate is replaced: the pair is now broken.
-	if _, err := svc.StoreTLSFile("cert", newTLSTestPair(t).certPEM); err != nil {
-		t.Fatal(err)
-	}
+	// Only the managed certificate file is replaced on disk: the pair is now broken.
+	writeTLSFixture(t, filepath.Dir(https.Cert), filepath.Base(https.Cert), newTLSTestPair(t).certPEM)
 
 	cfg := model.DefaultNodeRedConfig()
 	cfg.Https = https
@@ -356,7 +354,8 @@ func TestRestoreOfAnExistingTLSFileKeepsThePreviousOneForRollback(t *testing.T) 
 	pair, later := newTLSTestPair(t), newTLSTestPair(t)
 	writeTestFile(t, filepath.Join(dataDir, "flows.json"), `[]`)
 	svc := NewIsolatedConfigService(dataDir)
-	if _, err := svc.StoreTLSFile("key", pair.keyPEM); err != nil {
+	keyPath, err := svc.StoreTLSFile("key", pair.keyPEM)
+	if err != nil {
 		t.Fatal(err)
 	}
 	backups := NewBackupService(dataDir)
@@ -364,9 +363,9 @@ func TestRestoreOfAnExistingTLSFileKeepsThePreviousOneForRollback(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.StoreTLSFile("key", later.keyPEM); err != nil {
-		t.Fatal(err)
-	}
+	// Uploads get their own name, so the file the restore will overwrite is
+	// changed on disk directly.
+	writeTLSFixture(t, filepath.Dir(keyPath), filepath.Base(keyPath), later.keyPEM)
 
 	// Interrupt right after the TLS file is published: the rollback Restore
 	// runs must bring the newer key back.
@@ -381,10 +380,10 @@ func TestRestoreOfAnExistingTLSFileKeepsThePreviousOneForRollback(t *testing.T) 
 	if err := backups.Restore(backup.ID); err == nil {
 		t.Fatal("expected the simulated interruption")
 	}
-	if got := readFileString(t, filepath.Join(dataDir, "tls", "key.pem")); got != string(later.keyPEM) {
+	if got := readFileString(t, keyPath); got != string(later.keyPEM) {
 		t.Errorf("rollback must restore the key that was there before the restore")
 	}
-	info, err := os.Stat(filepath.Join(dataDir, "tls", "key.pem"))
+	info, err := os.Stat(keyPath)
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("key mode after rollback = %v (err=%v), want 0600", info, err)
 	}

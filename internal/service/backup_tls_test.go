@@ -16,10 +16,12 @@ func TestBackupIncludesTLSFilesAndRestoresThemPrivate(t *testing.T) {
 	pair := newTLSTestPair(t)
 	writeTestFile(t, filepath.Join(dataDir, "flows.json"), `[]`)
 	svc := NewIsolatedConfigService(dataDir)
-	if _, err := svc.StoreTLSFile("key", pair.keyPEM); err != nil {
+	keyPath, err := svc.StoreTLSFile("key", pair.keyPEM)
+	if err != nil {
 		t.Fatalf("store key: %v", err)
 	}
-	if _, err := svc.StoreTLSFile("cert", pair.certPEM); err != nil {
+	certPath, err := svc.StoreTLSFile("cert", pair.certPEM)
+	if err != nil {
 		t.Fatalf("store cert: %v", err)
 	}
 
@@ -35,8 +37,8 @@ func TestBackupIncludesTLSFilesAndRestoresThemPrivate(t *testing.T) {
 		t.Fatalf("Restore: %v", err)
 	}
 
-	for name, want := range map[string][]byte{"key.pem": pair.keyPEM, "cert.pem": pair.certPEM} {
-		path := filepath.Join(dataDir, "tls", name)
+	for path, want := range map[string][]byte{keyPath: pair.keyPEM, certPath: pair.certPEM} {
+		name := filepath.Base(path)
 		// #nosec G304 -- path is rooted to t.TempDir().
 		got, err := os.ReadFile(path)
 		if err != nil {

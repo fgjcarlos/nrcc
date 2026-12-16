@@ -482,13 +482,18 @@ export interface paths {
         put?: never;
         /**
          * Upload a TLS key, certificate or CA bundle
-         * @description Admin only. Stores one PEM file as a fixed, private file (directory
-         *     0700, file 0600) under `<dataDir>/tls/`, never under `uploads`, and
+         * @description Admin only. Stores one PEM file as a private file (directory 0700, file
+         *     0600) under `<dataDir>/tls/`, never under `uploads`, and
          *     returns the path Node-RED must use in `https.key`, `https.cert` or
          *     `https.ca`. Natively that is the host path; for a Docker install it is
          *     the container path under the `/data` mount (for example
-         *     `/data/tls/key.pem`). A new upload replaces the previous file of the
-         *     same kind. The file is checked for PEM structure: a key upload needs a
+         *     `/data/tls/key-3fa9c1d2b4e6.pem`). Each upload is stored under a
+         *     name derived from its content (`<kind>-<first 12 hex digits of the
+         *     SHA-256>.pem`), so it never overwrites the file Node-RED currently
+         *     uses: settings.js only changes to the new path when the configuration
+         *     is applied. Uploading the same content again returns the same path.
+         *     Older uploads of the same kind that the stored configuration no longer
+         *     references are removed. The file is checked for PEM structure: a key upload needs a
          *     private key block, a certificate or CA upload only certificates that
          *     parse. Maximum file size is 256 KiB; the form field name must be
          *     `file`. The files are included in backups.
@@ -2990,7 +2995,7 @@ export interface components {
             kind: "key" | "cert" | "ca";
             /**
              * @description Path Node-RED must use to read the file (container path under `/data` for Docker)
-             * @example /data/tls/key.pem
+             * @example /data/tls/key-3fa9c1d2b4e6.pem
              */
             path: string;
         };

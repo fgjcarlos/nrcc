@@ -6,8 +6,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"io"
@@ -124,17 +126,18 @@ func TestTLSHandler_StoresThePEMAndReturnsThePathNodeREDMustUse(t *testing.T) {
 
 	for kind, tc := range map[string]struct {
 		content []byte
-		file    string
+		stem    string
 	}{
-		"key":  {keyPEM, "key.pem"},
-		"cert": {certPEM, "cert.pem"},
-		"ca":   {certPEM, "ca.pem"},
+		"key":  {keyPEM, "key"},
+		"cert": {certPEM, "cert"},
+		"ca":   {certPEM, "ca"},
 	} {
 		rec, env := serveTLSUpload(t, dir, kind, tc.content)
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("%s: status = %d, body = %s", kind, rec.Code, rec.Body.String())
 		}
-		want := filepath.Join(dir, "tls", tc.file)
+		sum := sha256.Sum256(tc.content)
+		want := filepath.Join(dir, "tls", tc.stem+"-"+hex.EncodeToString(sum[:])[:12]+".pem")
 		if env.Data.Path != want || env.Data.Kind != kind {
 			t.Errorf("%s: data = %+v, want path %q", kind, env.Data, want)
 		}
@@ -255,9 +258,10 @@ func TestConfigHandler_ValidateConfig_ReportsABrokenManagedPairOfAnUnchangedBloc
 	if err := f.svc.Save(cfg); err != nil {
 		t.Fatalf("configure TLS: %v", err)
 	}
+	// The managed certificate file is replaced on disk, leaving a broken pair.
 	otherCert, _ := tlsPEMPair(t)
-	if _, err := f.svc.StoreTLSFile("cert", otherCert); err != nil {
-		t.Fatalf("a lone cert upload must be accepted: %v", err)
+	if err := os.WriteFile(certPath, otherCert, 0o600); err != nil {
+		t.Fatal(err)
 	}
 
 	body, err := json.Marshal(model.NodeRedConfig{
