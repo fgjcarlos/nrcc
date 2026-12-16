@@ -70,7 +70,6 @@ export const FIELD_LABELS: Record<keyof NodeRedConfigFormData, string> = {
   httpsKey: 'Private Key Path',
   httpsCert: 'Certificate Path',
   httpsCA: 'CA Bundle Path',
-  httpsPort: 'HTTPS Port',
   httpsPassphrase: 'Private Key Passphrase',
   // CORS
   httpNodeCorsEnabled: 'CORS Enabled',
@@ -135,7 +134,6 @@ export const SETTINGS_KEYS: Record<keyof NodeRedConfigFormData, string> = {
   httpsKey: 'https.key',
   httpsCert: 'https.cert',
   httpsCA: 'https.ca',
-  httpsPort: 'https.port',
   httpsPassphrase: 'https.passphrase',
   httpNodeCorsEnabled: 'httpNodeCors',
   httpNodeCorsOrigins: 'httpNodeCors.origin',

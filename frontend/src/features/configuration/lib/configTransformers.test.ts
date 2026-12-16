@@ -1014,6 +1014,23 @@ describe('configTransformers', () => {
   // httpNodeCors
   // ============================================
 
+  describe('https block', () => {
+    it('ignores an https.port from the server and never sends one back', () => {
+      const form = configToFormData({
+        https: { key: '/data/tls/key.pem', cert: '/data/tls/cert.pem', port: 8443 },
+      } as Parameters<typeof configToFormData>[0]);
+      expect(form).not.toHaveProperty('httpsPort');
+      const payload = formDataToConfigPayload(form);
+      expect(payload.https).toEqual({
+        key: '/data/tls/key.pem',
+        cert: '/data/tls/cert.pem',
+        ca: undefined,
+        passphrase: undefined,
+      });
+      expect(payload.https).not.toHaveProperty('port');
+    });
+  });
+
   describe('httpNodeCors', () => {
     it('carries the block from the API response into the save payload', () => {
       const cors = {

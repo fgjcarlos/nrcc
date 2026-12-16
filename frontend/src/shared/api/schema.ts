@@ -2139,7 +2139,7 @@ export interface components {
              */
             status: "applied" | "pending" | "unknown";
         };
-        /** @description Node-RED TLS listener block */
+        /** @description Node-RED TLS listener block. There is no port: Node-RED serves HTTPS on `uiPort` and ignores an `https.port` entry. */
         HttpsConfig: {
             /** @description Path to the TLS private key file */
             key?: string;
@@ -2147,8 +2147,6 @@ export interface components {
             cert?: string;
             /** @description Path to the TLS certificate authority file */
             ca?: string;
-            /** @description TLS listener port */
-            port?: number;
             /** @description Private-key passphrase. Write-only: the API never returns the stored value, for any role. An empty or redacted value on write keeps the stored passphrase; a new value rotates it. */
             passphrase?: string;
         };

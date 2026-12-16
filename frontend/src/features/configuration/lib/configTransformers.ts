@@ -320,14 +320,12 @@ export function formDataToConfigPayload(
     formData.httpsKey ||
     formData.httpsCert ||
     formData.httpsCA ||
-    (formData.httpsPort ?? 0) > 0 ||
     formData.httpsPassphrase
   ) {
     config.https = {
       key: formData.httpsKey || undefined,
       cert: formData.httpsCert || undefined,
       ca: formData.httpsCA || undefined,
-      port: formData.httpsPort || undefined,
       passphrase: formData.httpsPassphrase || undefined,
     };
   }
@@ -409,7 +407,6 @@ export function configToFormData(config: NodeRedConfigResponse): NodeRedConfigFo
     httpsKey: config.https?.key || '',
     httpsCert: config.https?.cert || '',
     httpsCA: config.https?.ca || '',
-    httpsPort: config.https?.port ?? 0,
     httpsPassphrase: config.https?.passphrase || '',
 
     // CORS for http-in endpoints — same shared mapping as

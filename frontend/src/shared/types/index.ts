@@ -424,7 +424,6 @@ export interface NodeRedConfigFormData {
   httpsKey?: string;
   httpsCert?: string;
   httpsCA?: string;
-  httpsPort?: number;
   httpsPassphrase?: string;
   // CORS slice — origins newline separated, methods and
   // allowed headers comma separated, so one flat model keeps working.
@@ -539,7 +538,6 @@ export function configToFormData(config: NodeRedConfig): NodeRedConfigFormData {
     httpsKey: config.https?.key || '',
     httpsCert: config.https?.cert || '',
     httpsCA: config.https?.ca || '',
-    httpsPort: config.https?.port ?? 0,
     httpsPassphrase: config.https?.passphrase || '',
     // CORS for http-in endpoints — the shared helper is the only mapping.
     ...httpNodeCorsToFormData(config.httpNodeCors),

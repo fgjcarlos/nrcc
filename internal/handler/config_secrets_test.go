@@ -32,7 +32,6 @@ func seedSecretBearingConfig(t *testing.T, svc *service.ConfigService) {
 	cfg.Https = &model.HttpsConfig{
 		Key:        "/tmp/key.pem",
 		Cert:       "/tmp/cert.pem",
-		Port:       1883,
 		Passphrase: tlsPassphraseFixture,
 	}
 	if err := svc.Save(cfg); err != nil {
@@ -94,9 +93,6 @@ func TestConfigHandler_GetConfig_AdminMustNotReceiveTLSOrCredentialSecrets(t *te
 	if resp.Data.Https.Key != "/tmp/key.pem" || resp.Data.Https.Cert != "/tmp/cert.pem" {
 		t.Errorf("non-secret TLS material must be preserved; got %+v", resp.Data.Https)
 	}
-	if resp.Data.Https.Port != 1883 {
-		t.Errorf("https.port must be preserved; got %d", resp.Data.Https.Port)
-	}
 }
 
 // TestConfigHandler_GetConfig_RedactionKeepsPersistedStateIntact asserts the
@@ -153,7 +149,6 @@ func TestConfigHandler_SaveConfig_RedactedSecretsKeepStoredValues(t *testing.T) 
 		Https: &model.HttpsConfig{
 			Key:  "/tmp/key.pem",
 			Cert: "/tmp/cert.pem",
-			Port: 1883,
 		},
 	}
 	body, err := json.Marshal(payload)
@@ -207,7 +202,6 @@ func TestConfigHandler_SaveConfig_ExplicitSecretRotatesStoredValue(t *testing.T)
 		Https: &model.HttpsConfig{
 			Key:        "/tmp/key.pem",
 			Cert:       "/tmp/cert.pem",
-			Port:       1883,
 			Passphrase: "rotated-tls-fixture",
 		},
 	}

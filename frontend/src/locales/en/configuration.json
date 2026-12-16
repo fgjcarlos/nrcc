@@ -167,7 +167,6 @@
       "httpsKey": "Path is required",
       "httpsCert": "Path is required",
       "httpsCA": "Path is required",
-      "httpsPort": "Port out of range",
       "httpsPassphrase": "Passphrase is too short",
       "httpNodeCorsOrigins": "Invalid CORS origins"
     },
@@ -182,7 +181,6 @@
       "httpsKey": "TLS key path pending",
       "httpsCert": "TLS cert path pending",
       "httpsCA": "TLS CA path pending",
-      "httpsPort": "TLS port pending",
       "httpsPassphrase": "TLS passphrase pending"
     }
   },
@@ -366,10 +364,6 @@
     "httpsCA": {
       "label": "CA Bundle Path",
       "help": "Optional path to the PEM-encoded CA bundle for client certificate verification."
-    },
-    "httpsPort": {
-      "label": "HTTPS Port",
-      "help": "Port for the HTTPS listener. Defaults to uiPort when zero."
     },
     "httpsPassphrase": {
       "label": "Private Key Passphrase",

@@ -118,7 +118,6 @@ const FIELD_SOURCE: Record<keyof NodeRedConfigFormData, FieldSource> = {
   httpsKey: 'settings.js',
   httpsCert: 'settings.js',
   httpsCA: 'settings.js',
-  httpsPort: 'settings.js',
   httpsPassphrase: 'form default',
   // CORS slice — every field is read back from settings.js.
   httpNodeCorsEnabled: 'settings.js',
