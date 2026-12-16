@@ -1,6 +1,6 @@
 # golangci-lint v2 configuration.
 #
-# The CI job (.github/workflows/pr.yml) runs `golangci-lint run ./...` (no
+# The CI job (.github/workflows/pr.yml) runs `golangci-lint run --config=.config/golangci.yml ./...` (no
 # only-new-issues) so the gate is repo-wide.
 # Extends the security-focused linter set.
 version: "2"

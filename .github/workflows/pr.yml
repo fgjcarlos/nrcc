@@ -220,6 +220,8 @@ jobs:
           # Repo-wide gate, not a ratchet: the prior ~72 findings were cleaned
           # up. Keep CI exit 0 = green.
           only-new-issues: false
+          # The config lives under .config/ to keep the repository root short.
+          args: --config=.config/golangci.yml
 
   # ── Release publication policy ─────────────────────────────────────
   # The release workflow decides what may be published (strict semver,

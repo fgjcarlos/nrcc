@@ -1,3 +1,5 @@
+# Live reload for local development. Run from the repository root:
+#   air -c .config/air.toml
 root = "."
 tmp_dir = "tmp"
 

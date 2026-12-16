@@ -12,7 +12,7 @@ Report them privately through [GitHub Security Advisories](https://github.com/fg
 |------|---------------|-------------|----------------|
 | **govulncheck** | Known Go module CVEs | Yes | Yes |
 | **pnpm audit** | npm advisory DB (high + critical) | Yes | Yes |
-| **Trivy** | Container image CVEs (high + critical) | **No** — advisory: uploads SARIF to the Security tab and never fails the job | **Yes** — any critical or high finding not listed in `.trivyignore` |
+| **Trivy** | Container image CVEs (high + critical) | **No** — advisory: uploads SARIF to the Security tab and never fails the job | **Yes** — any critical or high finding not listed in `.config/trivyignore` |
 | **Dependabot** | Outdated deps across Go, npm, Docker, Actions | No (opens PRs) | No |
 
 Scans run on every PR, every push to `main`, and weekly on Monday at 06:00 UTC.
@@ -21,14 +21,14 @@ Scans run on every PR, every push to `main`, and weekly on Monday at 06:00 UTC.
 
 The release workflow reuses `.github/workflows/security.yml` with
 `fail-on-findings: true`. That turns on an extra Trivy step that fails
-on any critical or high image finding not listed in `.trivyignore`, so
+on any critical or high image finding not listed in `.config/trivyignore`, so
 the package and image jobs never run and nothing is published. A
 `workflow_dispatch` dry run applies the same gate, so it previews the
 outcome of a tag push. Pull requests, pushes to `main`, and the weekly
 scan stay advisory.
 
 To unblock a release, fix the finding (usually a base-image or
-dependency bump), or have a maintainer accept it in `.trivyignore`:
+dependency bump), or have a maintainer accept it in `.config/trivyignore`:
 
 ```
 # <why it is accepted: not reachable, no upstream fix, ...> (#<issue>)
@@ -49,6 +49,6 @@ the Security tab report.
 
 ## Triaging Failures
 
-1. **Critical / High** — fix or pin before merging. If the vulnerability is in a transitive dependency with no available fix, document the exception in the PR description and request maintainer approval. For container findings the approved exception goes to `.trivyignore` (see [Release gate](#release-gate)); without it the next release fails.
+1. **Critical / High** — fix or pin before merging. If the vulnerability is in a transitive dependency with no available fix, document the exception in the PR description and request maintainer approval. For container findings the approved exception goes to `.config/trivyignore` (see [Release gate](#release-gate)); without it the next release fails.
 2. **Medium / Low** — tracked but not merge-blocking. Dependabot PRs handle these over time.
-3. **False positives** — add a `.trivyignore` entry (container) or inline ignore comment with justification.
+3. **False positives** — add a `.config/trivyignore` entry (container) or inline ignore comment with justification.
