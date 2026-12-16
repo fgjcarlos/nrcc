@@ -492,7 +492,8 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(secretInput.value).toBe('');
 
-    // Re-enter and confirm: the value sticks after acknowledgement.
+    // Re-enter and confirm: the save goes through and, as a write-only
+    // secret, the field is cleared so no change stays pending.
     await user.type(secretInput, 'final-rotation-passphrase');
     await user.click(reviewAction());
     const secondReview = await screen.findByTestId('review-changes-panel');
@@ -501,7 +502,7 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
     await user.click(within(secondDialog).getByTestId('confirmation-dialog-ack'));
     await user.click(within(secondDialog).getByRole('button', { name: /confirm/i }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(secretInput.value).toBe('final-rotation-passphrase');
+    expect(secretInput.value).toBe('');
   });
 
   // PRODUCT.md: secrets are masked before any diff is shown.
@@ -937,6 +938,24 @@ describe('ConfigurationView (change circuit)', () => {
     const { toast } = await import('sonner');
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByTestId('change-circuit-live')).toHaveTextContent('Ready: Closed. Readiness OK');
+  });
+
+  // The server never returns a write-only secret, so a reload of an otherwise
+  // unchanged configuration cannot clear it: the form must drop it itself.
+  it('leaves no pending change after applying a TLS passphrase', async () => {
+    const user = userEvent.setup();
+    await spyUpdate(vi.fn().mockResolvedValue({ data: { data: {}, success: true, timestamp: '' } }));
+    renderConfiguration();
+
+    await user.click(await screen.findByRole('tab', { name: /^TLS & Secrets$/ }));
+    const passphrase = screen.getByLabelText('Private Key Passphrase (https.passphrase)') as HTMLInputElement;
+    await user.type(passphrase, 'typed-key-passphrase');
+    await user.click(screen.getByRole('button', { name: 'Review 1 change' }));
+    await user.click(within(await screen.findByTestId('review-changes-panel')).getByTestId('review-changes-panel-apply'));
+
+    await waitFor(() => expect(screen.getByTestId('change-circuit-live')).toHaveTextContent('Ready: Closed. Readiness OK'));
+    expect(screen.queryByRole('button', { name: /^Review \d+ changes?$/ })).not.toBeInTheDocument();
+    expect(passphrase.value).toBe('');
   });
 
   it('opens the Ready contact and shows the rollback branch when readiness fails', async () => {

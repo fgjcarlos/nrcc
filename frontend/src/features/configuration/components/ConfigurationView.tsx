@@ -256,6 +256,9 @@ export function ConfigurationView() {
     setApplyRun({ status: 'running', count });
     try {
       const outcome = await save.save();
+      // Write-only secrets never come back from the server, and an otherwise
+      // unchanged reload keeps the same query data, so clear them here.
+      if (outcome.ok) setFormData((prev) => ({ ...prev, credentialSecret: '', httpsPassphrase: '' }));
       setApplyRun(
         outcome.ok
           ? { status: 'succeeded', count }
