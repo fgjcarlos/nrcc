@@ -87,25 +87,37 @@ interface InputFieldProps {
   error?: boolean;
   /** Status chip shown in the row's right-hand cell. */
   status?: ReactNode;
+  /** Control placed beside the input (for example an upload button). */
+  action?: ReactNode;
 }
 
-export function InputField({ label, field, value, onChange, type = 'text', placeholder, help, disabled, error, status }: InputFieldProps) {
+export function InputField({ label, field, value, onChange, type = 'text', placeholder, help, disabled, error, status, action }: InputFieldProps) {
   const { key, id, accessibleName } = fieldIdentity(field, label);
+  const input = (
+    <Input
+      id={id}
+      aria-label={accessibleName}
+      type={type}
+      value={value}
+      onChange={(e) => onChange(type === 'number' ? Number(e.target.value) : e.target.value)}
+      placeholder={placeholder}
+      disabled={disabled}
+      error={error}
+      // The shared Input sets border-none; the global input rule supplies
+      // the control-border colour (--ds-border-strong, >=3:1, WCAG 1.4.11).
+      className="border border-solid"
+    />
+  );
   return (
     <FieldRow label={<FieldLabel label={label} settingKey={key} htmlFor={id} />} status={status}>
-      <Input
-        id={id}
-        aria-label={accessibleName}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(type === 'number' ? Number(e.target.value) : e.target.value)}
-        placeholder={placeholder}
-        disabled={disabled}
-        error={error}
-        // The shared Input sets border-none; the global input rule supplies
-        // the control-border colour (--ds-border-strong, >=3:1, WCAG 1.4.11).
-        className="border border-solid"
-      />
+      {action ? (
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">{input}</div>
+          {action}
+        </div>
+      ) : (
+        input
+      )}
       {help && <p className="text-xs text-ds-text-muted">{help}</p>}
     </FieldRow>
   );

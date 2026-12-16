@@ -14,6 +14,8 @@ import type { NodeRedConfig, ApiResponse, SettingsDocument } from '@/shared/type
  */
 export const CONFIG_APPLY_TIMEOUT_MS = 120_000;
 
+export type TlsFileKind = 'key' | 'cert' | 'ca';
+
 export const configService = {
   getConfig: () => api.get<ApiResponse<NodeRedConfig>>('/config'),
 
@@ -44,6 +46,18 @@ export const configService = {
   
   getDefaultConfig: () => 
     api.get<ApiResponse<NodeRedConfig>>('/config/default'),
+
+  /**
+   * Upload one TLS file. The server stores it privately and answers with the
+   * path Node-RED must use (a container path for a Docker install).
+   */
+  uploadTlsFile: (kind: TlsFileKind, file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post<ApiResponse<{ kind: TlsFileKind; path: string }>>(`/config/tls/${kind}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
 };
 
 export const fileService = {

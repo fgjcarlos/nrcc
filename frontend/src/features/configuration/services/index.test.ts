@@ -120,3 +120,18 @@ describe('requests that restart Node-RED', () => {
     }
   });
 });
+
+describe('configService.uploadTlsFile', () => {
+  it('posts the file as multipart form data to the endpoint of its kind', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: { success: true, data: { kind: 'cert', path: '/data/tls/cert.pem' } } });
+    const file = new File(['pem'], 'whatever.crt');
+
+    await configService.uploadTlsFile('cert', file);
+
+    const [url, body, options] = mockApi.post.mock.calls[0];
+    expect(url).toBe('/config/tls/cert');
+    expect(body).toBeInstanceOf(FormData);
+    expect((body as FormData).get('file')).toBe(file);
+    expect(options).toMatchObject({ headers: { 'Content-Type': 'multipart/form-data' } });
+  });
+});

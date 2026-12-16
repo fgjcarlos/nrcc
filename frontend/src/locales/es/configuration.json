@@ -377,9 +377,18 @@
     "misc": "Otros"
   },
   "tls": {
-    "description": "Rutas en disco a ficheros PEM. Node-RED lee cada fichero al arrancar; deben seguir siendo legibles por el proceso de Node-RED, y hay que reiniciarlo para aplicar los cambios.",
+    "description": "Sube aquí cada fichero PEM o escribe la ruta de un fichero que Node-RED pueda leer. NRCC guarda los ficheros subidos de forma privada y los incluye en las copias de seguridad. Node-RED lee cada fichero al arrancar y hay que reiniciarlo para aplicar los cambios.",
     "notConfigured": "Node-RED sirve HTTP sin cifrar. Añade un certificado para servir el editor y los flujos por HTTPS.",
-    "configure": "Configurar HTTPS"
+    "configure": "Configurar HTTPS",
+    "upload": "Subir",
+    "uploadLabel": {
+      "key": "Subir la clave privada",
+      "cert": "Subir el certificado",
+      "ca": "Subir el bundle de CA"
+    },
+    "uploaded": "Subido. La ruta ahora es {{path}}.",
+    "uploadFailed": "No se pudo subir el fichero TLS",
+    "tooLarge": "El fichero debe pesar menos de 256 KB"
   },
   "image": {
     "notImage": "Elige un fichero de imagen (PNG, JPG, GIF…)",

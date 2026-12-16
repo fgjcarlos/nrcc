@@ -29,15 +29,55 @@ import (
 // maxTLSFileReadBytes bounds what validation reads from a configured path.
 const maxTLSFileReadBytes = 4 << 20
 
-// validateHTTPSChange is the K3 check for the TLS listener. It runs only when
-// the https block differs from the previous one: a save that leaves TLS alone
-// must not be rejected because of a file NRCC cannot judge (for example one
-// readable only by the Node-RED user).
+// validateHTTPSChange is the K3 check for the TLS listener. A changed https
+// block is checked in full. An unchanged one is still re-checked for the files
+// NRCC manages (under <dataDir>/tls): NRCC can always read those, so a broken
+// pair left by an upload is caught on the next save, apply or validation.
+// Hand-written paths elsewhere are left alone until the block changes, so an
+// unrelated save is never rejected for a file NRCC cannot judge (for example
+// one readable only by the Node-RED user).
 func (s *ConfigService) validateHTTPSChange(previous, candidate *model.HttpsConfig) error {
-	if candidate == nil || reflect.DeepEqual(previous, candidate) {
+	if candidate == nil {
 		return nil
 	}
+	if reflect.DeepEqual(previous, candidate) {
+		return s.validateHTTPSFilesWhere(candidate, s.isManagedTLSPath)
+	}
 	return s.validateHTTPSFiles(candidate)
+}
+
+// isManagedTLSPath reports whether a configured path (as Node-RED sees it)
+// is a file under <dataDir>/tls that NRCC can read: the native host path, or
+// the /data/tls mapping of a Docker install.
+func (s *ConfigService) isManagedTLSPath(env model.NodeRedEnvironment, nodeRedPath string) bool {
+	hostPath, ok := hostPathFor(env, nodeRedPath)
+	if !ok {
+		return false
+	}
+	if env.Mode == model.InstallationModeDocker {
+		return strings.HasPrefix(path.Clean(nodeRedPath), dockerDataMount+"/"+tlsDirName+"/")
+	}
+	return strings.HasPrefix(filepath.Clean(hostPath), s.tlsDir()+string(filepath.Separator))
+}
+
+// ValidateChange is the dry-run counterpart of save/apply: the structural
+// Validate plus, when inspectFiles is set, the TLS file checks of a changed
+// https block. The write-only passphrase an echoed form omits is restored from
+// the stored configuration first, as a save does. Callers allow inspectFiles
+// only for roles that may learn what the filesystem holds.
+func (s *ConfigService) ValidateChange(cfg model.NodeRedConfig, inspectFiles bool) error {
+	if err := s.Validate(cfg); err != nil {
+		return err
+	}
+	if !inspectFiles {
+		return nil
+	}
+	base, _, err := s.patchBase()
+	if err != nil {
+		return err
+	}
+	preserveWriteOnlySecrets(&base, &cfg)
+	return s.validateHTTPSChange(base.Https, cfg.Https)
 }
 
 // validateHTTPSFiles checks that each configured TLS path exists, is readable
@@ -46,20 +86,33 @@ func (s *ConfigService) validateHTTPSChange(previous, candidate *model.HttpsConf
 // field it concerns. A path NRCC cannot map to a host file is skipped, never
 // rejected.
 func (s *ConfigService) validateHTTPSFiles(https *model.HttpsConfig) error {
+	return s.validateHTTPSFilesWhere(https, nil)
+}
+
+// validateHTTPSFilesWhere is validateHTTPSFiles limited to the paths include
+// accepts (nil accepts all). A file left out counts as not checked, so the
+// pairing is only judged between files that were both inspected.
+func (s *ConfigService) validateHTTPSFilesWhere(https *model.HttpsConfig, include func(model.NodeRedEnvironment, string) bool) error {
 	if https == nil || (https.Key == "" && https.Cert == "" && https.CA == "") {
 		return nil
 	}
 	env := s.nodeRedEnvironment()
+	read := func(field, nodeRedPath string) ([]byte, bool, error) {
+		if include != nil && !include(env, nodeRedPath) {
+			return nil, false, nil
+		}
+		return readTLSFile(env, field, nodeRedPath)
+	}
 
-	keyData, keyChecked, err := readTLSFile(env, "httpsKey", https.Key)
+	keyData, keyChecked, err := read("httpsKey", https.Key)
 	if err != nil {
 		return err
 	}
-	certData, certChecked, err := readTLSFile(env, "httpsCert", https.Cert)
+	certData, certChecked, err := read("httpsCert", https.Cert)
 	if err != nil {
 		return err
 	}
-	caData, caChecked, err := readTLSFile(env, "httpsCA", https.CA)
+	caData, caChecked, err := read("httpsCA", https.CA)
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FieldList, FieldRow, InputField, ToggleField, FieldLabel } from './FormFields';
 import { FieldStatusChip } from './FieldStatusChip';
+import { TlsFileUpload } from './TlsFileUpload';
 import { Textarea } from '@/shared/components/ui';
 import { DEFAULT_HTTP_NODE_CORS_METHODS, HTTP_NODE_CORS_METHODS } from '@/shared/types';
 import type { NodeRedConfigFormData } from '@/shared/types';
@@ -109,6 +110,7 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
                 disabled={disabled}
                 error={fieldErrors?.httpsKey?.state === 'invalid'}
                 status={<FieldStatusChip validation={fieldErrors?.httpsKey ?? { state: 'valid' }} fieldKey="httpsKey" />}
+                action={<TlsFileUpload kind="key" disabled={disabled} onUploaded={(path) => onUpdate('httpsKey', path)} />}
               />
               <InputField
                 label={t('configuration:fields.httpsCert.label')}
@@ -120,6 +122,7 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
                 disabled={disabled}
                 error={fieldErrors?.httpsCert?.state === 'invalid'}
                 status={<FieldStatusChip validation={fieldErrors?.httpsCert ?? { state: 'valid' }} fieldKey="httpsCert" />}
+                action={<TlsFileUpload kind="cert" disabled={disabled} onUploaded={(path) => onUpdate('httpsCert', path)} />}
               />
               <InputField
                 label={t('configuration:fields.httpsCA.label')}
@@ -131,6 +134,7 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
                 disabled={disabled}
                 error={fieldErrors?.httpsCA?.state === 'invalid'}
                 status={<FieldStatusChip validation={fieldErrors?.httpsCA ?? { state: 'valid' }} fieldKey="httpsCA" />}
+                action={<TlsFileUpload kind="ca" disabled={disabled} onUploaded={(path) => onUpdate('httpsCA', path)} />}
               />
               <InputField
                 label={t('configuration:fields.httpsPassphrase.label')}
