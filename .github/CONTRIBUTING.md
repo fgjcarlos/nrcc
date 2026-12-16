@@ -4,10 +4,10 @@ Thanks for your interest. This document covers how to get set up locally, what t
 
 ## Supported platforms
 
-nrcc is **Linux-only at compile time** (see [ADR 0004 — Linux-only build](docs/adr/0004-linux-only-build.md)). The Go backend uses POSIX-only syscall symbols (`syscall.Flock`, `syscall.Stat_t`, `syscall.O_NOFOLLOW`, …) that don't exist on Windows or macOS, and the rest of the codebase (`/proc/stat`, `syscall.Sysinfo`, lockfiles) is Linux-specific by design.
+nrcc is **Linux-only at compile time** (see [ADR 0004 — Linux-only build](../docs/adr/0004-linux-only-build.md)). The Go backend uses POSIX-only syscall symbols (`syscall.Flock`, `syscall.Stat_t`, `syscall.O_NOFOLLOW`, …) that don't exist on Windows or macOS, and the rest of the codebase (`/proc/stat`, `syscall.Sysinfo`, lockfiles) is Linux-specific by design.
 
 - **Build & test on Linux** (amd64, arm64) — the only supported path.
-- **On macOS or Windows:** use Docker ([ADR 0003](docs/adr/0003-one-nrcc-per-node-red.md) is the reference deployment anyway). A Linux VM also works.
+- **On macOS or Windows:** use Docker ([ADR 0003](../docs/adr/0003-one-nrcc-per-node-red.md) is the reference deployment anyway). A Linux VM also works.
 
 If `go build ./...` fails on your machine with `undefined: syscall.Flock` or `undefined: syscall.Stat_t`, the build is failing because you're not on Linux — not because of a bug. Either run the build inside the project's Docker image or move to a Linux host.
 
@@ -16,7 +16,7 @@ If `go build ./...` fails on your machine with `undefined: syscall.Flock` or `un
 Requirements:
 
 - Go 1.27+
-- Node.js 22+ and pnpm 11+ (npm is intentionally not supported — see [`pnpm-workspace.yaml`](pnpm-workspace.yaml))
+- Node.js 22+ and pnpm 11+ (npm is intentionally not supported — see [`pnpm-workspace.yaml`](../pnpm-workspace.yaml))
 - Node-RED in `$PATH` (`npm install -g node-red`)
 
 Get the code and install frontend dependencies:
@@ -49,7 +49,7 @@ cd frontend && pnpm i18n:check        # no hardcoded JSX copy
 cd frontend && pnpm test:e2e          # Playwright against mocked fixtures
 ```
 
-CI runs the same commands on every PR — see [`.github/workflows/pr.yml`](.github/workflows/pr.yml). A PR that's red locally will be red in CI.
+CI runs the same commands on every PR — see [`.github/workflows/pr.yml`](workflows/pr.yml). A PR that's red locally will be red in CI.
 
 ## Workflow
 
@@ -103,4 +103,4 @@ translation). `pnpm i18n:check` rejects hardcoded JSX copy.
 
 ## License
 
-By contributing, you agree your contributions will be licensed under the [Apache License 2.0](LICENSE).
+By contributing, you agree your contributions will be licensed under the [Apache License 2.0](../LICENSE).

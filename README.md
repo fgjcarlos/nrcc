@@ -90,7 +90,7 @@ task up                             # full stack from source (Taskfile.yml)
 ```
 
 The HTTP API is described in [docs/openapi.yaml](docs/openapi.yaml). See
-[CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+[CONTRIBUTING.md](.github/CONTRIBUTING.md) and [SECURITY.md](.github/SECURITY.md).
 
 ## License
 

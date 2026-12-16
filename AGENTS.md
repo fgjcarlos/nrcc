@@ -7,7 +7,7 @@ repository's language, testing, and review conventions.
 ## Language
 
 All repository-maintained technical artifacts are written in English.
-See CONTRIBUTING.md for the full rule.
+See .github/CONTRIBUTING.md for the full rule.
 
 Concretely:
 
