@@ -450,7 +450,7 @@ func TestProbeRefusesSelfSignedTLSOnNonLoopbackHost(t *testing.T) {
 		t.Skipf("cannot listen on %s: %v", ip, err)
 	}
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	srv.Listener.Close()
+	_ = srv.Listener.Close()
 	srv.Listener = ln
 	srv.StartTLS()
 	defer srv.Close()
