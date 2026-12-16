@@ -102,9 +102,6 @@ describe('configTransformers', () => {
       expect(result.loggingConsoleLevel).toBe('debug');
       expect(result.loggingConsoleMetrics).toBe(true);
       expect(result.loggingConsoleAudit).toBe(true);
-      expect(result.loggingInternalLevel).toBe('info');
-      expect(result.loggingInternalMetrics).toBe(true);
-      expect(result.loggingInternalAudit).toBe(true);
       expect(result.flowFile).toBe('/data/flows.json');
       expect(result.userDir).toBe('/data/node-red-home');
       expect(result.nodesDir).toBe('/data/nodes');
@@ -149,8 +146,6 @@ describe('configTransformers', () => {
       expect(result.projectsEnabled).toBe(false);
       expect(result.loggingConsoleLevel).toBe('');
       expect(result.loggingConsoleMetrics).toBe(false);
-      expect(result.loggingInternalLevel).toBe('');
-      expect(result.loggingInternalMetrics).toBe(false);
       expect(result.flowFile).toBe('flows.json');
       expect(result.userDir).toBe('');
       expect(result.nodesDir).toBe('');
@@ -330,8 +325,6 @@ describe('configTransformers', () => {
         projectsEnabled: true,
         loggingConsoleLevel: 'debug',
         loggingConsoleMetrics: true,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: true,
         flowFile: '/data/flows.json',
         userDir: '/data/node-red-home',
         nodesDir: '/data/nodes',
@@ -370,9 +363,7 @@ describe('configTransformers', () => {
       expect(result.logging?.console?.level).toBe('debug');
       expect(result.logging?.console?.metrics).toBe(true);
       expect(result.logging?.console).not.toHaveProperty('audit');
-      expect(result.logging?.internal?.level).toBe('info');
-      expect(result.logging?.internal?.metrics).toBe(true);
-      expect(result.logging?.internal).not.toHaveProperty('audit');
+      expect(result.logging).not.toHaveProperty('internal');
       expect(result.flowFile).toBe('/data/flows.json');
       expect(result.userDir).toBe('/data/node-red-home');
       expect(result.nodesDir).toBe('/data/nodes');
@@ -387,21 +378,51 @@ describe('configTransformers', () => {
       const payload = formDataToConfigPayload(configToFormData({
         uiPort: 1880,
         projectsEnabled: false,
-        logging: { console: { level: 'warn' }, internal: { level: 'info' } },
+        logging: { console: { level: 'warn' } },
       }));
 
       expect(payload.logging?.console).not.toHaveProperty('audit');
-      expect(payload.logging?.internal).not.toHaveProperty('audit');
     });
 
     it('round-trips explicit false metrics and audit flags without inventing a level', () => {
       const formData = configToFormData({ uiPort: 1880, projectsEnabled: false });
       formData.loggingConsoleAudit = false;
-      formData.loggingInternalAudit = false;
       const payload = formDataToConfigPayload(formData);
 
       expect(payload.logging?.console).toEqual({ metrics: false, audit: false });
-      expect(payload.logging?.internal).toEqual({ metrics: false, audit: false });
+    });
+
+    // S5: only the logging properties the operator changed are sent, so an
+    // unreadable hand-written value (shown as false) is never overwritten.
+    it('sends only the logging properties listed as changed', () => {
+      const formData = configToFormData({
+        uiPort: 1880,
+        projectsEnabled: false,
+        logging: { console: { level: 'info', audit: false } }, // metrics is a non-literal expression
+      });
+
+      const levelOnly = formDataToConfigPayload({ ...formData, loggingConsoleLevel: 'debug' }, new Set(['loggingConsoleLevel']));
+      expect(levelOnly.logging).toEqual({ console: { level: 'debug' } });
+
+      const unrelated = formDataToConfigPayload({ ...formData, uiPort: 1881 }, new Set(['uiPort']));
+      expect(unrelated).not.toHaveProperty('logging');
+      expect(unrelated.uiPort).toBe(1881);
+    });
+
+    it('sends every changed console property: level, metrics and audit', () => {
+      const formData = {
+        ...configToFormData({ uiPort: 1880, projectsEnabled: false, logging: { console: { level: 'info', metrics: false, audit: false } } }),
+        loggingConsoleLevel: 'trace' as const,
+        loggingConsoleMetrics: true,
+        loggingConsoleAudit: true,
+      };
+
+      const payload = formDataToConfigPayload(
+        formData,
+        new Set(['loggingConsoleLevel', 'loggingConsoleMetrics', 'loggingConsoleAudit']),
+      );
+
+      expect(payload.logging).toEqual({ console: { level: 'trace', metrics: true, audit: true } });
     });
 
     it('never emits an adminAuth surface, even when the loaded config has accounts', () => {
@@ -472,8 +493,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -534,8 +553,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -583,8 +600,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -630,8 +645,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -675,8 +688,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -720,8 +731,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -767,8 +776,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -811,8 +818,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -855,8 +860,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: 'flows.json',
         userDir: '',
         nodesDir: '',
@@ -900,8 +903,6 @@ describe('configTransformers', () => {
         projectsEnabled: false,
         loggingConsoleLevel: 'info',
         loggingConsoleMetrics: false,
-        loggingInternalLevel: 'info',
-        loggingInternalMetrics: false,
         flowFile: '',
         userDir: '',
         nodesDir: '',
@@ -977,8 +978,7 @@ describe('configTransformers', () => {
       // Check logging survives
       expect(reconstructedPayload.logging?.console?.level).toBe('debug');
       expect(reconstructedPayload.logging?.console?.metrics).toBe(true);
-      expect(reconstructedPayload.logging?.internal?.level).toBe('info');
-      expect(reconstructedPayload.logging?.internal?.metrics).toBe(true);
+      expect(reconstructedPayload.logging).not.toHaveProperty('internal');
 
       // Check catalogues survive (split and rejoin)
       expect(reconstructedPayload.editorTheme?.palette?.catalogues).toEqual([

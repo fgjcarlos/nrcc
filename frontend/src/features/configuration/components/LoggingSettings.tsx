@@ -55,37 +55,6 @@ export function LoggingSettings({ settings, onUpdate, disabled, configuredConsol
                 : t('configuration:runtimeLevelUnknown')}
           </p>
         </div>
-
-        {/* Internal Handler */}
-        <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">{t('configuration:internalHandler')}</h4>
-          <FieldList>
-            <SelectField
-              label={t('configuration:fields.loggingInternalLevel.label')}
-              field="loggingInternalLevel"
-              value={settings.loggingInternalLevel}
-              onChange={(v) => onUpdate('loggingInternalLevel', v)}
-              options={[...(!settings.loggingInternalLevel ? [{ value: '', label: t('configuration:levelNotSet'), disabled: true }] : []), ...LOGGING_LEVELS]}
-              disabled={disabled}
-            />
-            <ToggleField
-              label={t('configuration:fields.loggingInternalMetrics.label')}
-              field="loggingInternalMetrics"
-              value={settings.loggingInternalMetrics}
-              onChange={(v) => onUpdate('loggingInternalMetrics', v)}
-              help={t('configuration:fields.loggingInternalMetrics.help')}
-              disabled={disabled}
-            />
-            <ToggleField
-              label={t('configuration:enableAudit')}
-              field="loggingInternalAudit"
-              value={settings.loggingInternalAudit ?? false}
-              onChange={(v) => onUpdate('loggingInternalAudit', v)}
-              help={t('configuration:internalAuditHelp')}
-              disabled={disabled}
-            />
-          </FieldList>
-        </div>
       </div>
     </div>
   );

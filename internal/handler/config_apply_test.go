@@ -493,7 +493,7 @@ func TestApplyStructuredHandler_LoggingRoundTrip(t *testing.T) {
 		"uiPort": 1880, "httpAdminRoot": "/", "httpNodeRoot": "/",
 		"logging": map[string]interface{}{
 			"console":  map[string]interface{}{"level": "debug", "metrics": true},
-			"internal": map[string]interface{}{"level": "warn"},
+			"internal": map[string]interface{}{"level": "warn"}, // ignored: NRCC does not write it
 		},
 		"expectedRevision": f.liveRevision(t).Fingerprint,
 	})
@@ -513,8 +513,8 @@ func TestApplyStructuredHandler_LoggingRoundTrip(t *testing.T) {
 	if !strings.Contains(string(source), "console: { level: 'debug', metrics: true }") {
 		t.Errorf("settings.js does not carry the submitted logging values:\n%s", source)
 	}
-	if !strings.Contains(string(source), "internal: { level: 'warn' }") {
-		t.Errorf("settings.js does not carry the submitted internal handler:\n%s", source)
+	if strings.Contains(string(source), "internal") {
+		t.Errorf("settings.js carries an internal handler NRCC must not write:\n%s", source)
 	}
 
 	var envelope model.ApiResponse[ApplyStructuredResponse]
@@ -630,5 +630,142 @@ func TestReleaseAuditRapidAppliesMustKeepExactPreviousBytes(t *testing.T) {
 		if string(data) != wantStates[i] {
 			t.Errorf("snapshot %d holds %q, want %q", i, data, wantStates[i])
 		}
+	}
+}
+
+// TestApplyStructuredHandler_RejectsInvalidLoggingLevel asserts a level
+// outside Node-RED's set is a 400 VALIDATION_ERROR naming the field, and
+// settings.js stays untouched.
+func TestApplyStructuredHandler_RejectsInvalidLoggingLevel(t *testing.T) {
+	f := newApplyHandlerFixture(t)
+	before, err := os.ReadFile(f.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]interface{}{
+		"uiPort": 1880, "httpAdminRoot": "/", "httpNodeRoot": "/",
+		"logging":          map[string]interface{}{"console": map[string]interface{}{"level": "verbose"}},
+		"expectedRevision": f.liveRevision(t).Fingerprint,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, w := adminRequest(t, http.MethodPost, "/api/config/apply", body)
+	f.handler.ApplyStructured(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body = %s", w.Code, w.Body.String())
+	}
+	var envelope struct {
+		Error struct{ Code, Message string }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Error.Code != "VALIDATION_ERROR" || !strings.Contains(envelope.Error.Message, "logging.console.level") {
+		t.Errorf("unexpected error envelope: %s", w.Body.String())
+	}
+	after, err := os.ReadFile(f.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Errorf("rejected save changed settings.js:\n%s", after)
+	}
+}
+
+// invalidLevelOnDisk are hand-written logging entries with a level Node-RED
+// does not know. They are the operator's: an unrelated save keeps them.
+var invalidLevelOnDisk = map[string]string{
+	"internal typo":  "  logging: {\n    console: { level: 'info' },\n    internal: { level: 'verbos' },\n  },\n",
+	"custom handler": "  logging: {\n    console: { level: 'info' },\n    audit: { level: 'nope', handler: function () { return function () {}; } },\n  },\n",
+	"console typo":   "  logging: {\n    console: { level: 'verbos' },\n  },\n",
+}
+
+func seedLoggingBlock(t *testing.T, f *applyHandlerFixture, block string) string {
+	t.Helper()
+	source := strings.Replace(validSettingsJSDoc(t), "  adminAuth: null,\n", "  adminAuth: null,\n"+block, 1)
+	if err := os.WriteFile(f.settingsPath, []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return block
+}
+
+func TestApplyStructuredHandler_UnrelatedSaveIgnoresHandWrittenInvalidLevel(t *testing.T) {
+	for name, block := range invalidLevelOnDisk {
+		t.Run(name, func(t *testing.T) {
+			f := newApplyHandlerFixture(t)
+			seedLoggingBlock(t, f, block)
+			body, err := json.Marshal(map[string]interface{}{
+				"uiPort": 1881, "httpAdminRoot": "/", "httpNodeRoot": "/",
+				"expectedRevision": f.liveRevision(t).Fingerprint,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			req, w := adminRequest(t, http.MethodPost, "/api/config/apply", body)
+			f.handler.ApplyStructured(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body = %s", w.Code, w.Body.String())
+			}
+			got, err := os.ReadFile(f.settingsPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(got), block) {
+				t.Errorf("hand-written logging block changed:\n%s", got)
+			}
+			if !strings.Contains(string(got), "uiPort: 1881") {
+				t.Errorf("uiPort was not saved:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestApplyStructuredHandler_IgnoresInternalLevelInPayload(t *testing.T) {
+	f := newApplyHandlerFixture(t)
+	body, err := json.Marshal(map[string]interface{}{
+		"uiPort": 1880, "httpAdminRoot": "/", "httpNodeRoot": "/",
+		"logging":          map[string]interface{}{"internal": map[string]interface{}{"level": "verbose"}},
+		"expectedRevision": f.liveRevision(t).Fingerprint,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, w := adminRequest(t, http.MethodPost, "/api/config/apply", body)
+	f.handler.ApplyStructured(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body = %s", w.Code, w.Body.String())
+	}
+	got, err := os.ReadFile(f.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(got), "verbose") {
+		t.Errorf("an internal level in the payload was written:\n%s", got)
+	}
+}
+
+func TestApplyRawHandler_KeepsHandWrittenInvalidLevel(t *testing.T) {
+	f := newApplyHandlerFixture(t)
+	block := invalidLevelOnDisk["internal typo"]
+	source := seedLoggingBlock(t, f, block)
+	content := strings.Replace(validSettingsJSDoc(t), "  adminAuth: null,\n", "  adminAuth: null,\n"+block, 1)
+	content = strings.Replace(content, "uiPort: 1880", "uiPort: 1881", 1)
+	_ = source
+	body, err := json.Marshal(ApplyRawRequest{Content: content, ExpectedRevision: f.liveRevision(t).Fingerprint})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, w := adminRequest(t, http.MethodPost, "/api/config/apply/raw", body)
+	f.handler.ApplyRaw(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body = %s", w.Code, w.Body.String())
+	}
+	got, err := os.ReadFile(f.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), block) || !strings.Contains(string(got), "uiPort: 1881") {
+		t.Errorf("raw save did not keep the block and apply the edit:\n%s", got)
 	}
 }

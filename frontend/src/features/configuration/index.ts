@@ -25,6 +25,5 @@ export {
   type BasicAuthSettings,
   type RuntimeStateSettings,
   configToFormData,
-  formDataToConfig,
   DEFAULT_CONFIG,
 } from './types';
