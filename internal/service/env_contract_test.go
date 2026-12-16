@@ -13,7 +13,7 @@ import (
 
 // canonicalBootstrap is the authoritative list of bootstrap env var
 // names read via os.Getenv in the nrcc binary. Adding a new
-// os.Getenv call in main.go or internal/ without extending this list
+// os.Getenv call in cmd/nrcc/main.go or internal/ without extending this list
 // (and .env.example + docs/configuration/env-contract.md) makes
 // TestEnvContract_BinaryReadsAllCanonicalNames fail.
 //

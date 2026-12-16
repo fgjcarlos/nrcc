@@ -34,7 +34,7 @@ task up                               # full stack from source in Docker (Taskfi
 
 # or, natively, two terminals:
 cd frontend && pnpm build && cd ..    # go:embed needs frontend/dist
-go run .                              # Go backend on :3001 (supervises Node-RED)
+go run ./cmd/nrcc                    # Go backend on :3001 (supervises Node-RED)
 cd frontend && pnpm dev               # Vite with HMR on :5173, proxies /api to :3001
 ```
 

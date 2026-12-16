@@ -28,7 +28,7 @@ Adding a new variable requires extending both the test list and
 Two layers, two restart requirements:
 
 - **Bootstrap** (`NRCC_*`, plus the framework-shaped `PORT`, `DATA_DIR`,
-  `JWT_SECRET`, `EDGE_MODE`): read once during `main.go` /
+  `JWT_SECRET`, `EDGE_MODE`): read once during `cmd/nrcc/main.go` /
   `runServer()` / `internal/server/server.go` startup. Changing them
   requires restarting the container.
 - **Node-RED runtime** (`NODE_RED_*`): resolved by
@@ -184,7 +184,7 @@ keep today's behavior.
 
 ## Placeholder rejection
 
-`main.go:resolveJWTSecret` (and the equivalent path for
+`cmd/nrcc/main.go:resolveJWTSecret` (and the equivalent path for
 `NRCC_ENCRYPTION_KEY`) refuse to start when the secret is set to one
 of three well-known placeholder values:
 

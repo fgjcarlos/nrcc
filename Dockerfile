@@ -48,7 +48,7 @@ COPY --from=builder /build/frontend/dist ./frontend/dist
 COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w -X main.Version=${VERSION}" -o nrcc .
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w -X main.Version=${VERSION}" -o nrcc ./cmd/nrcc
 
 # Download the matching official Restic release asset and verify its
 # upstream SHA256SUMS digest before it can enter the runtime image.
