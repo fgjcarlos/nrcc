@@ -56,7 +56,7 @@ func TestSyncPublicUploads_OnlyValidatedImagesArePublic(t *testing.T) {
 	if len(got) != 1 || got[0] != "logo.png" {
 		t.Fatalf("public dir = %v, want only [logo.png]", got)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, PublicUploadsDir, "logo.png")); string(b) != pngBytes {
+	if b, _ := os.ReadFile(filepath.Join(dir, PublicUploadsDir, "logo.png")); string(b) != pngBytes { //nolint:gosec // G304 path is under t.TempDir().
 		t.Fatalf("published image content differs")
 	}
 }
@@ -72,7 +72,7 @@ func TestSyncPublicUploads_IdempotentAndLosesNothing(t *testing.T) {
 	if after := listDir(t, filepath.Join(dir, "uploads")); strings.Join(after, ",") != strings.Join(before, ",") {
 		t.Fatalf("uploads changed: before %v after %v", before, after)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "uploads", "notes.txt")); string(b) != "secret notes" {
+	if b, _ := os.ReadFile(filepath.Join(dir, "uploads", "notes.txt")); string(b) != "secret notes" { //nolint:gosec // G304 path is under t.TempDir().
 		t.Fatalf("source upload content changed")
 	}
 	if got := listDir(t, filepath.Join(dir, PublicUploadsDir)); len(got) != 1 {
@@ -206,7 +206,7 @@ func TestMigratePublicUploads(t *testing.T) {
 			if pub := listDir(t, filepath.Join(dir, PublicUploadsDir)); len(pub) != 1 || pub[0] != "logo.png" {
 				t.Fatalf("public dir = %v", pub)
 			}
-			if b, _ := os.ReadFile(filepath.Join(dir, "uploads", "notes.txt")); string(b) != "secret notes" {
+			if b, _ := os.ReadFile(filepath.Join(dir, "uploads", "notes.txt")); string(b) != "secret notes" { //nolint:gosec // G304 path is under t.TempDir().
 				t.Fatal("upload lost")
 			}
 		})
@@ -273,7 +273,7 @@ func TestMigratePublicUploads_SkipsProtectedSettings(t *testing.T) {
 		dir := publicUploadsFixture(t)
 		settings := filepath.Join(dir, "settings.js")
 		writeTestFile(t, settings, legacySettings)
-		if err := os.Chmod(settings, 0o444); err != nil {
+		if err := os.Chmod(settings, 0o444); err != nil { //nolint:gosec // G302 read-only settings.js is the case under test.
 			t.Fatal(err)
 		}
 		logs := captureLog(t)

@@ -1351,6 +1351,7 @@ func (s *ConfigService) MigratePublicUploads() error {
 	info, statErr := os.Lstat(path)
 	if statErr != nil || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o200 == 0 || !settings.Writable {
 		log.Printf(`WARN: %s is protected (read-only or symlinked), so nrcc did not change it: its legacy httpStatic: "uploads" keeps exposing every upload through Node-RED until you change it to %q`, path, PublicUploadsDir) //nolint:gosec // G706 path comes from operator configuration.
+		//nolint:nilerr // a settings.js nrcc cannot inspect is left to the operator, like a protected one.
 		return nil
 	}
 	_, err = s.writeSettingsFile(migrated, false)
