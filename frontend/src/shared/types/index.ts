@@ -362,7 +362,6 @@ export const DEFAULT_CONFIG: NodeRedConfig = {
   projectsEnabled: false,
   logging: {
     console: { level: 'info', metrics: false },
-    internal: { level: 'info', metrics: false },
   },
   flowFile: 'flows.json',
 };
@@ -381,9 +380,6 @@ export interface NodeRedConfigFormData {
   loggingConsoleLevel: LoggingLevel;
   loggingConsoleMetrics: boolean;
   loggingConsoleAudit?: boolean;
-  loggingInternalLevel: LoggingLevel;
-  loggingInternalMetrics: boolean;
-  loggingInternalAudit?: boolean;
   flowFile: string;
   userDir: string;
   nodesDir: string;
@@ -506,8 +502,6 @@ export function configToFormData(config: NodeRedConfig): NodeRedConfigFormData {
     projectsEnabled: config.projectsEnabled,
     loggingConsoleLevel: config.logging?.console?.level || config.loggingLevel || 'info',
     loggingConsoleMetrics: config.logging?.console?.metrics || false,
-    loggingInternalLevel: config.logging?.internal?.level || 'info',
-    loggingInternalMetrics: config.logging?.internal?.metrics || false,
     flowFile: config.flowFile || 'flows.json',
     userDir: config.userDir || '',
     nodesDir: config.nodesDir || '',
@@ -548,107 +542,6 @@ export function configToFormData(config: NodeRedConfig): NodeRedConfigFormData {
     // CORS for http-in endpoints — the shared helper is the only mapping.
     ...httpNodeCorsToFormData(config.httpNodeCors),
   };
-}
-
-export function formDataToConfig(formData: NodeRedConfigFormData): Partial<NodeRedConfig> {
-  const config: Partial<NodeRedConfig> = {
-    uiPort: formData.uiPort,
-    uiHost: formData.uiHost || undefined,
-    httpAdminRoot: formData.httpAdminRoot || '/',
-    httpNodeRoot: formData.httpNodeRoot || '/',
-    disableEditor: formData.disableEditor || undefined,
-    projectsEnabled: formData.projectsEnabled,
-    logging: {
-      console: {
-        level: formData.loggingConsoleLevel,
-        metrics: formData.loggingConsoleMetrics || undefined,
-      },
-      internal: {
-        level: formData.loggingInternalLevel,
-        metrics: formData.loggingInternalMetrics || undefined,
-      },
-    },
-    flowFile: formData.flowFile || undefined,
-    userDir: formData.userDir || undefined,
-    nodesDir: formData.nodesDir || undefined,
-    editorTheme: {
-      page: formData.editorPageTitle || formData.editorPageFavicon || formData.editorPageCss ? {
-        title: formData.editorPageTitle || undefined,
-        favicon: formData.editorPageFavicon || undefined,
-        css: formData.editorPageCss || undefined,
-      } : undefined,
-      header: formData.editorHeaderTitle || formData.editorHeaderImage || formData.editorHeaderUrl ? {
-        title: formData.editorHeaderTitle || undefined,
-        image: formData.editorHeaderImage || undefined,
-        url: formData.editorHeaderUrl || undefined,
-      } : undefined,
-      deployButton: formData.editorDeployType !== 'default' || formData.editorDeployLabel !== 'Deploy' ? {
-        type: formData.editorDeployType,
-        label: formData.editorDeployLabel || undefined,
-        icon: formData.editorDeployIcon || undefined,
-      } : undefined,
-      palette: formData.editorPaletteCatalogues ? {
-        editable: formData.editorPaletteEditable,
-        catalogues: formData.editorPaletteCatalogues.split('\n').filter(Boolean),
-      } : undefined,
-      projects: formData.editorProjectsEnabled ? {
-        enabled: true,
-      } : undefined,
-      codeEditor: formData.editorCodeLib !== 'ace' || formData.editorCodeTheme !== 'vs' ? {
-        lib: formData.editorCodeLib,
-        options: {
-          theme: formData.editorCodeTheme,
-          fontSize: formData.editorCodeFontSize,
-        },
-      } : undefined,
-      theme: formData.editorThemePreset || undefined,
-      userMenu: formData.editorUserMenu ? true : false,
-      tours: formData.editorTours ? true : false,
-      login: formData.editorLoginImage ? {
-        image: formData.editorLoginImage,
-      } : undefined,
-      logout: formData.editorLogoutRedirect ? {
-        redirect: formData.editorLogoutRedirect,
-      } : undefined,
-    },
-    runtimeState: formData.runtimeStateEnabled ? {
-      enabled: true,
-      file: formData.runtimeStateFile || undefined,
-    } : undefined,
-    lang: formData.lang || undefined,
-    // Security slice — credentialSecret preserved unless rotation.
-    // requireHttps always round-trips. https emitted only when at
-    // least one field is set (mirrors the backend parser that returns
-    // nil for an empty block).
-    credentialSecret: formData.credentialSecret || undefined,
-    requireHttps: !!formData.requireHttps,
-    https: (formData.httpsKey || formData.httpsCert || formData.httpsCA || formData.httpsPassphrase) ? {
-      key: formData.httpsKey || undefined,
-      cert: formData.httpsCert || undefined,
-      ca: formData.httpsCA || undefined,
-      passphrase: formData.httpsPassphrase || undefined,
-    } : undefined,
-  };
-
-  // CORS for http-in endpoints — disabled omits the key entirely.
-  const httpNodeCors = httpNodeCorsFromFormData(formData);
-  if (httpNodeCors) config.httpNodeCors = httpNodeCors;
-
-  const editorColors = editorColorsFromFormData(formData);
-  if (editorColors) config.editorColors = editorColors;
-
-  if (config.editorTheme) {
-    Object.keys(config.editorTheme).forEach(key => {
-      if (config.editorTheme && config.editorTheme[key as keyof typeof config.editorTheme] === undefined) {
-        delete config.editorTheme[key as keyof typeof config.editorTheme];
-      }
-    });
-    if (Object.keys(config.editorTheme).length === 0) {
-      delete config.editorTheme;
-    }
-  }
-  
-  return config;
 }
 
 // ============================================

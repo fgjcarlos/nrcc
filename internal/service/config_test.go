@@ -437,6 +437,41 @@ func TestConfigService_Validate_RequiredFields(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "HTTPAdminRoot without leading slash",
+			cfg:     model.NodeRedConfig{Port: 1880, HTTPAdminRoot: "admin", HTTPNodeRoot: "/"},
+			wantErr: true,
+		},
+		{
+			name:    "HTTPNodeRoot without leading slash",
+			cfg:     model.NodeRedConfig{Port: 1880, HTTPAdminRoot: "/", HTTPNodeRoot: "api"},
+			wantErr: true,
+		},
+		{
+			name:    "uiHost with spaces",
+			cfg:     model.NodeRedConfig{Port: 1880, UIHost: "abc def", HTTPAdminRoot: "/", HTTPNodeRoot: "/"},
+			wantErr: true,
+		},
+		{
+			name:    "uiHost out-of-range IPv4",
+			cfg:     model.NodeRedConfig{Port: 1880, UIHost: "999.1.1.1", HTTPAdminRoot: "/", HTTPNodeRoot: "/"},
+			wantErr: true,
+		},
+		{
+			name:    "uiHost IPv4 with custom roots",
+			cfg:     model.NodeRedConfig{Port: 1880, UIHost: "127.0.0.1", HTTPAdminRoot: "/admin", HTTPNodeRoot: "/api"},
+			wantErr: false,
+		},
+		{
+			name:    "uiHost IPv6 any",
+			cfg:     model.NodeRedConfig{Port: 1880, UIHost: "::", HTTPAdminRoot: "/", HTTPNodeRoot: "/"},
+			wantErr: false,
+		},
+		{
+			name:    "uiHost hostname",
+			cfg:     model.NodeRedConfig{Port: 1880, UIHost: "node-red.local", HTTPAdminRoot: "/", HTTPNodeRoot: "/"},
+			wantErr: false,
+		},
+		{
 			name: "missing HTTPNodeRoot",
 			cfg: model.NodeRedConfig{
 				Port:          1880,
@@ -1210,7 +1245,7 @@ func TestPatchSettingsJS_AddsHTTPStaticWhenMissing(t *testing.T) {
 
 	content := patchSettingsJS(existing, model.DefaultNodeRedConfig())
 
-	if !strings.Contains(content, `httpStatic: "uploads",`) {
+	if !strings.Contains(content, `httpStatic: "uploads-public",`) {
 		t.Fatalf("patched settings.js missing default httpStatic:\n%s", content)
 	}
 }
@@ -1236,8 +1271,8 @@ func TestEnsureHTTPStatic_Idempotent(t *testing.T) {
   uiPort: 1880,
 }`
 
-	once := ensureHTTPStatic(existing, "uploads")
-	twice := ensureHTTPStatic(once, "uploads")
+	once := ensureHTTPStatic(existing, PublicUploadsDir)
+	twice := ensureHTTPStatic(once, PublicUploadsDir)
 
 	if twice != once {
 		t.Fatalf("ensureHTTPStatic should be idempotent:\nonce:\n%s\ntwice:\n%s", once, twice)

@@ -186,8 +186,12 @@ export function SecuritySettings({ settings, onUpdate, disabled, fieldErrors }: 
                       placeholder={t('configuration:httpNodeCors.originsPlaceholder')}
                       disabled={disabled}
                       rows={3}
+                      aria-invalid={fieldErrors?.httpNodeCorsOrigins?.state === 'invalid' || undefined}
                     />
                     <p className="text-xs text-ds-text-muted">{t('configuration:httpNodeCors.originsHelp')}</p>
+                    {fieldErrors?.httpNodeCorsOrigins?.state === 'invalid' && (
+                      <FieldStatusChip validation={fieldErrors.httpNodeCorsOrigins} fieldKey="httpNodeCorsOrigins" />
+                    )}
                   </FieldRow>
 
                   <FieldRow label={<span id="cfg-httpNodeCorsMethods-label" className="text-xs text-ds-text-secondary">{t('configuration:httpNodeCors.methods')}</span>}>

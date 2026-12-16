@@ -128,6 +128,11 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	}
 	hostSvc := service.NewHostService(dataDir)
 	configSvc := service.NewConfigServiceWithHost(dataDir, hostSvc)
+	// Node-RED only serves the public images directory; publish validated
+	// images and retire the legacy httpStatic "uploads" that exposed every file.
+	if err := configSvc.MigratePublicUploads(); err != nil {
+		log.Printf("WARN: public uploads migration failed: %v", err)
+	}
 	configHandler := handler.NewConfigHandler(configSvc)
 	settingsHandler := handler.NewSettingsHandler(configSvc)
 	presetsHandler := handler.NewPresetsHandler()
@@ -688,7 +693,9 @@ func (s *Server) SetProcessManager(pm *service.ProcessManager) {
 			func(ctx context.Context) error {
 				return service.NewNpmPackageManager(backupDir).InstallDependencies(ctx)
 			},
-			service.ProbeNodeRedReady,
+			func(ctx context.Context) error {
+				return probeRestoredNodeRed(ctx, pm)
+			},
 		)
 	}
 	// Wire the library service so npm install/uninstall reloads a running

@@ -118,6 +118,56 @@ describe('useConfigurationSave', () => {
     expect(payload.config).toBeDefined();
   });
 
+  // S5: the payload of a save carries only the logging properties the diff
+  // marks as pending.
+  it('sends only the pending logging properties', async () => {
+    const formData = {
+      ...emptyForm(),
+      loggingConsoleLevel: 'debug',
+      loggingConsoleMetrics: false,
+      loggingConsoleAudit: false,
+    } as NodeRedConfigFormData;
+    const field = (pending: boolean) => ({ pending }) as ConfigurationDiffSummary['fields']['uiPort'];
+    const { result } = renderHook(
+      () =>
+        useConfigurationSave({
+          formData,
+          diff: diffFixture({
+            pendingCount: 2,
+            canSave: true,
+            fields: {
+              uiPort: field(true),
+              loggingConsoleLevel: field(true),
+              loggingConsoleMetrics: field(false),
+              loggingConsoleAudit: field(false),
+            } as ConfigurationDiffSummary['fields'],
+          }),
+        }),
+      { wrapper: makeWrapper() },
+    );
+
+    await act(async () => {
+      await result.current.save();
+    });
+
+    const [payload] = mocks.mutateAsync.mock.calls[0] as [{ config: { logging?: unknown } }];
+    expect(payload.config.logging).toEqual({ console: { level: 'debug' } });
+  });
+
+  it('omits logging when no logging field is pending', async () => {
+    const { result } = renderHook(
+      () => useConfigurationSave({ formData: emptyForm(), diff: diffFixture({ pendingCount: 1, canSave: true }) }),
+      { wrapper: makeWrapper() },
+    );
+
+    await act(async () => {
+      await result.current.save();
+    });
+
+    const [payload] = mocks.mutateAsync.mock.calls[0] as [{ config: object }];
+    expect(payload.config).not.toHaveProperty('logging');
+  });
+
   it('omits the revision when the operator never read one', async () => {
     const { result } = renderHook(
       () => useConfigurationSave({ formData: emptyForm(), diff: diffFixture({ pendingCount: 1, canSave: true }) }),
