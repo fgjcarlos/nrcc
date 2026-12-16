@@ -177,7 +177,7 @@
       "httpNodeRoot": "Debe comenzar con /",
       "disableEditor": "Conmutador de editor inválido",
       "credentialSecret": "El secreto es demasiado corto",
-      "requireHttps": "Conmutador HTTPS inválido",
+      "requireHttps": "Necesita clave y certificado TLS",
       "httpsKey": "La ruta es obligatoria",
       "httpsCert": "La ruta es obligatoria",
       "httpsCA": "La ruta es obligatoria",

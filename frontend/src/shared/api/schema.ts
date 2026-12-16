@@ -2146,7 +2146,7 @@ export interface components {
             lang?: string;
             functionLibraries?: components["schemas"]["FunctionLibrary"][];
             envVars?: components["schemas"]["EnvVar"][];
-            /** @description Redirect HTTP requests to HTTPS */
+            /** @description Redirect HTTP requests to HTTPS. Requires https.key and https.cert; otherwise the config is rejected. */
             requireHttps?: boolean;
             https?: components["schemas"]["HttpsConfig"];
             httpNodeCors?: components["schemas"]["HTTPNodeCorsConfig"];

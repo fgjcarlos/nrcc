@@ -991,6 +991,11 @@ func (s *ConfigService) validateCandidate(cfg model.NodeRedConfig) error {
 	if err := validateHTTPNodeCors(cfg.HTTPNodeCors); err != nil {
 		return err
 	}
+	// requireHttps redirects plain http to https; without a TLS listener the
+	// editor and the readiness probe become unreachable.
+	if cfg.RequireHttps && (cfg.Https == nil || cfg.Https.Key == "" || cfg.Https.Cert == "") {
+		return fmt.Errorf("requireHttps needs a TLS listener: set the https key and cert paths")
+	}
 	return nil
 }
 

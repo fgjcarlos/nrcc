@@ -3238,7 +3238,7 @@ components:
             $ref: "#/components/schemas/EnvVar"
         requireHttps:
           type: boolean
-          description: Redirect HTTP requests to HTTPS
+          description: Redirect HTTP requests to HTTPS. Requires https.key and https.cert; otherwise the config is rejected.
         https:
           $ref: "#/components/schemas/HttpsConfig"
         httpNodeCors:

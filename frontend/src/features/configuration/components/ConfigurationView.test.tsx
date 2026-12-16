@@ -69,6 +69,12 @@ const baseConfig = {
   },
 };
 
+// requireHttps is only a valid change with a TLS listener configured.
+const tlsConfig = { ...baseConfig, https: { key: '/etc/node-red/tls-private', cert: '/etc/node-red/tls-cert' } };
+function loadTlsConfig() {
+  mocks.getConfig.mockResolvedValue({ data: { data: tlsConfig, success: true, timestamp: '' } });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getConfig.mockResolvedValue({ data: { data: baseConfig, success: true, timestamp: '' } });
@@ -518,6 +524,19 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
     expect(document.body.textContent).not.toContain('typed-key-passphrase');
   });
 
+  // Without a TLS listener the redirect would make Node-RED unreachable, so
+  // the change is flagged and cannot reach the review drawer.
+  it('blocks requireHttps without a TLS key and certificate', async () => {
+    const user = userEvent.setup();
+    renderConfiguration();
+
+    await user.click(await screen.findByRole('tab', { name: /^TLS & Secrets$/ }));
+    await user.click(findToggleButton(/^Require HTTPS$/));
+
+    expect(await screen.findByText('Needs a TLS key and certificate')).toBeInTheDocument();
+    expect(reviewAction()).toBeDisabled();
+  });
+
   // Rotation is opt-in: blank credentialSecret must NOT be sent.
   it('omits credentialSecret from the save payload when the rotation field is blank', async () => {
     const user = userEvent.setup();
@@ -530,6 +549,7 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
     await user.click(await screen.findByRole('tab', { name: /^TLS & Secrets$/ }));
     await user.click(findToggleButton(/^Require HTTPS$/));
     await user.type(screen.getByLabelText('Private Key Path (https.key)'), '/etc/node-red/key.pem');
+    await user.type(screen.getByLabelText('Certificate Path (https.cert)'), '/etc/node-red/tls-cert');
     // The review action opens the panel first;
     // the actual save dispatches when the operator clicks Apply.
     await user.click(reviewAction());
@@ -563,6 +583,7 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
         timestamp: '',
       },
     });
+    loadTlsConfig();
 
     renderConfiguration();
 
@@ -578,6 +599,8 @@ describe('ConfigurationView (Security tab for credentialSecret / requireHttps / 
 });
 
 describe('ConfigurationView (review drawer Apply — single confirmation, feedback, single submit)', () => {
+  beforeEach(loadTlsConfig);
+
   function deferredUpdate() {
     const handle: { resolve: (v: unknown) => void; reject: (e: unknown) => void } = {
       resolve: () => undefined,
@@ -749,6 +772,8 @@ describe('ConfigurationView (review drawer Apply — single confirmation, feedba
 // T9 — the change circuit replaces the floating Save button. It is the
 // gated sequence Edit → Diff → Validate → Backup → Apply → Ready.
 describe('ConfigurationView (change circuit)', () => {
+  beforeEach(loadTlsConfig);
+
   const STEP_NAMES = ['Edit', 'Diff', 'Validate', 'Backup', 'Apply', 'Ready'];
 
   async function circuitSteps() {

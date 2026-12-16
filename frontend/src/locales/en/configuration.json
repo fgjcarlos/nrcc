@@ -177,7 +177,7 @@
       "httpNodeRoot": "Must start with /",
       "disableEditor": "Invalid editor toggle",
       "credentialSecret": "Secret is too short",
-      "requireHttps": "Invalid HTTPS toggle",
+      "requireHttps": "Needs a TLS key and certificate",
       "httpsKey": "Path is required",
       "httpsCert": "Path is required",
       "httpsCA": "Path is required",
