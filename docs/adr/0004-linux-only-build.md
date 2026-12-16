@@ -66,6 +66,6 @@ Adopt Option B. The project is Linux-only at compile time.
 
 ## Related
 
-- `CONTRIBUTING.md` — "Supported platforms" section lists Linux as the
+- `.github/CONTRIBUTING.md` — "Supported platforms" section lists Linux as the
   only build target.
 - ADR 0003 — one NRCC per Node-RED, Docker or native Linux service (the basis for picking Option B).

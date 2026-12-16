@@ -4,10 +4,10 @@ Thanks for your interest. This document covers how to get set up locally, what t
 
 ## Supported platforms
 
-nrcc is **Linux-only at compile time** (see [ADR 0004 — Linux-only build](docs/adr/0004-linux-only-build.md)). The Go backend uses POSIX-only syscall symbols (`syscall.Flock`, `syscall.Stat_t`, `syscall.O_NOFOLLOW`, …) that don't exist on Windows or macOS, and the rest of the codebase (`/proc/stat`, `syscall.Sysinfo`, lockfiles) is Linux-specific by design.
+nrcc is **Linux-only at compile time** (see [ADR 0004 — Linux-only build](../docs/adr/0004-linux-only-build.md)). The Go backend uses POSIX-only syscall symbols (`syscall.Flock`, `syscall.Stat_t`, `syscall.O_NOFOLLOW`, …) that don't exist on Windows or macOS, and the rest of the codebase (`/proc/stat`, `syscall.Sysinfo`, lockfiles) is Linux-specific by design.
 
 - **Build & test on Linux** (amd64, arm64) — the only supported path.
-- **On macOS or Windows:** use Docker ([ADR 0003](docs/adr/0003-one-nrcc-per-node-red.md) is the reference deployment anyway). A Linux VM also works.
+- **On macOS or Windows:** use Docker ([ADR 0003](../docs/adr/0003-one-nrcc-per-node-red.md) is the reference deployment anyway). A Linux VM also works.
 
 If `go build ./...` fails on your machine with `undefined: syscall.Flock` or `undefined: syscall.Stat_t`, the build is failing because you're not on Linux — not because of a bug. Either run the build inside the project's Docker image or move to a Linux host.
 
@@ -16,7 +16,7 @@ If `go build ./...` fails on your machine with `undefined: syscall.Flock` or `un
 Requirements:
 
 - Go 1.27+
-- Node.js 22+ and pnpm 11+ (npm is intentionally not supported — see [`pnpm-workspace.yaml`](pnpm-workspace.yaml))
+- Node.js 22+ and pnpm 11+ (npm is intentionally not supported — see [`pnpm-workspace.yaml`](../pnpm-workspace.yaml))
 - Node-RED in `$PATH` (`npm install -g node-red`)
 
 Get the code and install frontend dependencies:
@@ -34,7 +34,7 @@ task up                               # full stack from source in Docker (Taskfi
 
 # or, natively, two terminals:
 cd frontend && pnpm build && cd ..    # go:embed needs frontend/dist
-go run .                              # Go backend on :3001 (supervises Node-RED)
+go run ./cmd/nrcc                    # Go backend on :3001 (supervises Node-RED)
 cd frontend && pnpm dev               # Vite with HMR on :5173, proxies /api to :3001
 ```
 
@@ -49,7 +49,7 @@ cd frontend && pnpm i18n:check        # no hardcoded JSX copy
 cd frontend && pnpm test:e2e          # Playwright against mocked fixtures
 ```
 
-CI runs the same commands on every PR — see [`.github/workflows/pr.yml`](.github/workflows/pr.yml). A PR that's red locally will be red in CI.
+CI runs the same commands on every PR — see [`.github/workflows/pr.yml`](workflows/pr.yml). A PR that's red locally will be red in CI.
 
 ## Workflow
 
@@ -82,7 +82,7 @@ If the bug involves backups, configuration, or anything that touches stored stat
 
 ## Code style
 
-- **Go**: idiomatic Go, `gofmt`, `go vet`. The CI lint gate is `golangci-lint run --config=.golangci.yml ./...` and it is repo-wide (not a ratchet) — a green CI requires zero findings. Run it locally before pushing: `golangci-lint run --config=.golangci.yml ./...`. Tests follow table-driven patterns where useful.
+- **Go**: idiomatic Go, `gofmt`, `go vet`. The CI lint gate is `golangci-lint run --config=.config/golangci.yml ./...` and it is repo-wide (not a ratchet) — a green CI requires zero findings. Run it locally before pushing: `golangci-lint run --config=.config/golangci.yml ./...`. Tests follow table-driven patterns where useful.
 - **TypeScript / React**: feature-folders under `frontend/src/features/`, shared primitives under `frontend/src/shared/`. Avoid `any` — if you reach for it, that's a signal to reshape the type. Tests use Vitest + Testing Library; mocks for `useAuth` go through the helpers in `features/auth/__test-utils__/`.
 - **Installer script**: `docs/install.sh` is the canonical POSIX `sh` installer, published at `https://raw.githubusercontent.com/fgjcarlos/nrcc/main/docs/install.sh`. Edit that file directly; the URL is the contract. Keep it portable to `/bin/sh` (no Bash-only syntax).
 
@@ -103,4 +103,4 @@ translation). `pnpm i18n:check` rejects hardcoded JSX copy.
 
 ## License
 
-By contributing, you agree your contributions will be licensed under the [Apache License 2.0](LICENSE).
+By contributing, you agree your contributions will be licensed under the [Apache License 2.0](../LICENSE).

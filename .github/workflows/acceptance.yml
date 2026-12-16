@@ -125,7 +125,7 @@ jobs:
       # The FlowFuse fixture is intentionally isolated from the production-like
       # default stack so the default acceptance coverage remains unchanged.
       - name: Start isolated FlowFuse E2E stack
-        run: docker compose -p nrcc-flowfuse-e2e -f docker-compose.e2e.yml up -d --build --wait --wait-timeout 180
+        run: docker compose -p nrcc-flowfuse-e2e -f docker/docker-compose.e2e.yml up -d --build --wait --wait-timeout 180
 
       - name: Playwright FlowFuse stack acceptance
         id: flowfuse-stack-e2e
@@ -135,7 +135,7 @@ jobs:
           E2E_NODE_RED_URL: http://127.0.0.1:31880
         run: |
           set -Eeuo pipefail
-          setup_token=$(docker compose -p nrcc-flowfuse-e2e -f ../docker-compose.e2e.yml exec -T -u node-red nrcc cat /data/.nrcc-setup-token | sed -nE 's/.*"token":"([0-9a-f]{64})".*/\1/p' | tail -n 1)
+          setup_token=$(docker compose -p nrcc-flowfuse-e2e -f ../docker/docker-compose.e2e.yml exec -T -u node-red nrcc cat /data/.nrcc-setup-token | sed -nE 's/.*"token":"([0-9a-f]{64})".*/\1/p' | tail -n 1)
           if [[ ! "$setup_token" =~ ^[0-9a-f]{64}$ ]]; then
             echo "Could not read the first-run setup token file in the FlowFuse stack container" >&2
             exit 1
@@ -157,12 +157,12 @@ jobs:
       - name: Upload FlowFuse compose logs on failure
         if: failure()
         run: |
-          docker compose -p nrcc-flowfuse-e2e -f docker-compose.e2e.yml logs --no-color --tail=200 \
+          docker compose -p nrcc-flowfuse-e2e -f docker/docker-compose.e2e.yml logs --no-color --tail=200 \
             | sed -E 's/(auth setup token: )[0-9a-f]{64}/\1[REDACTED]/g' || true
 
       - name: Stop isolated FlowFuse E2E stack
         if: always()
-        run: docker compose -p nrcc-flowfuse-e2e -f docker-compose.e2e.yml down -v --remove-orphans
+        run: docker compose -p nrcc-flowfuse-e2e -f docker/docker-compose.e2e.yml down -v --remove-orphans
 
       - name: Install jq for JSON parsing
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends jq

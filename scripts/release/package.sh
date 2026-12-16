@@ -112,7 +112,7 @@ build_binary() {
             -tags netgo \
             -ldflags="-s -w -X main.Version=${VERSION} -extldflags=-static" \
             -o "${output}" \
-            .
+            ./cmd/nrcc
     ) || die "go build failed for linux/${goarch}${goarm:+ v${goarm}}"
 }
 

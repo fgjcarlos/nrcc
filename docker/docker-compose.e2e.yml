@@ -1,7 +1,7 @@
 services:
   nrcc:
     build:
-      context: .
+      context: ..
       dockerfile: Dockerfile
       target: flowfuse-e2e
     restart: "no"

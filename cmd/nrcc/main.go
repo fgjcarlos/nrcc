@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/fgjcarlos/nrcc"
 	"github.com/fgjcarlos/nrcc/internal/middleware"
 	"github.com/fgjcarlos/nrcc/internal/model"
 	"github.com/fgjcarlos/nrcc/internal/server"
@@ -154,7 +155,7 @@ func runServer() {
 	corsCfg := corsConfigFromEnv()
 
 	// Set embedded filesystem in server package
-	server.SetEmbedFS(frontendFS)
+	server.SetEmbedFS(nrcc.FrontendFS)
 
 	// Create and configure server
 	srv := server.NewServerWithConfig(authSvc, server.Config{

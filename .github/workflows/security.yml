@@ -128,7 +128,7 @@ jobs:
       # Release gate: only when the caller opts in (release.yml).
       # A separate scan because the action reports every severity in SARIF
       # and would otherwise fail on LOW/MEDIUM. Accepted exceptions live in
-      # .trivyignore, each with a reason.
+      # .config/trivyignore, each with a reason.
       - name: Trivy release gate (CRITICAL,HIGH)
         if: inputs.fail-on-findings
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # pin to commit (v0.36.0)
@@ -137,5 +137,5 @@ jobs:
           format: table
           severity: CRITICAL,HIGH
           exit-code: "1"
-          trivyignores: .trivyignore
+          trivyignores: .config/trivyignore
           skip-setup-trivy: true

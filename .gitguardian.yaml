@@ -1,5 +1,5 @@
 version: 2
-# Test fixtures live under frontend/e2e and docker-compose.e2e.yml. They
+# Test fixtures live under frontend/e2e and docker/docker-compose.e2e.yml. They
 # contain deliberately-fake credentials (e.g.
 # `e2e-flowfuse-access-secret`, `acceptance-fixture-pw-not-a-secret`)
 # that get Base64-encoded for loopback-only acceptance runs. The
@@ -9,4 +9,4 @@ version: 2
 # security gate focused on real surfaces.
 paths-ignore:
   - frontend/e2e/**
-  - docker-compose.e2e.yml
+  - docker/docker-compose.e2e.yml

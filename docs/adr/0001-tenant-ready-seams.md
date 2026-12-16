@@ -11,7 +11,7 @@ NRCC is currently a mono-tenant, single-instance control center. Most runtime se
 - `internal/store/json_store.go` persists typed JSON documents at concrete file paths.
 - `internal/service/auth.go` signs access tokens with user identity and role claims only.
 - `internal/service/process.go` owns one `ProcessManager` with one `dataDir`, one log buffer, and one Node-RED lifecycle.
-- `main.go` wires services from the process-wide configuration and passes a single `dataDir` through the app.
+- `cmd/nrcc/main.go` wires services from the process-wide configuration and passes a single `dataDir` through the app.
 
 That is the right default for Raspberry Pi, NAS, and single-node self-hosted deployments. However, future multi-tenant or SaaS-style work would be risky if tenant boundaries are added late by branching inside every service.
 

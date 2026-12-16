@@ -503,8 +503,8 @@ class TestTrivyReleaseGate(unittest.TestCase):
         self.assertEqual(step_condition(self.gate_steps()[0]), "inputs.fail-on-findings")
 
     def test_gate_honours_the_reviewed_exceptions_file(self):
-        self.assertIn("trivyignores: .trivyignore", self.gate_steps()[0])
-        self.assertTrue((REPO_ROOT / ".trivyignore").is_file())
+        self.assertIn("trivyignores: .config/trivyignore", self.gate_steps()[0])
+        self.assertTrue((REPO_ROOT / ".config" / "trivyignore").is_file())
 
     def test_sarif_report_stays_advisory(self):
         sarif = [s for s in self.trivy_steps if "format: sarif" in s]

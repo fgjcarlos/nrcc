@@ -7,7 +7,7 @@ repository's language, testing, and review conventions.
 ## Language
 
 All repository-maintained technical artifacts are written in English.
-See CONTRIBUTING.md for the full rule.
+See .github/CONTRIBUTING.md for the full rule.
 
 Concretely:
 
@@ -33,7 +33,7 @@ When in doubt, write in English.
 For substantial work (multi-step implementation, multi-file changes,
 or anything that needs recoverable state), follow the Organic Driven
 Development (ODD) workflow. Track tasks under
-`odd/tasks/<feature-name>.md` before the first write and mirror them in
+`odd/tasks/<feature-name>.md` (local only, gitignored) before the first write and mirror them in
 a visible todo list.
 
 ## Commits

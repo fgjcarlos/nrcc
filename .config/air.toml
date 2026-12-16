@@ -1,9 +1,11 @@
+# Live reload for local development. Run from the repository root:
+#   air -c .config/air.toml
 root = "."
 tmp_dir = "tmp"
 
 [build]
   # Command to build the binary
-  cmd = "go build -buildvcs=false -o ./tmp/nrcc ."
+  cmd = "go build -buildvcs=false -o ./tmp/nrcc ./cmd/nrcc"
   # Binary to run after build
   bin = "./tmp/nrcc"
   # Arguments passed to the binary

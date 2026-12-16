@@ -7,7 +7,7 @@ Accepted.
 ## Context
 
 The runtime assumes one process that owns one data directory and one
-Node-RED lifecycle (`main.go`, `internal/service/process_linux.go`).
+Node-RED lifecycle (`cmd/nrcc/main.go`, `internal/service/process_linux.go`).
 Operators install NRCC in two ways: as a container image, or directly on
 a Linux host next to an existing Node-RED. Both must keep the same
 boundary so backups, environment variables, logs and restores always

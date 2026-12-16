@@ -48,7 +48,7 @@ COPY --from=builder /build/frontend/dist ./frontend/dist
 COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w -X main.Version=${VERSION}" -o nrcc .
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w -X main.Version=${VERSION}" -o nrcc ./cmd/nrcc
 
 # Download the matching official Restic release asset and verify its
 # upstream SHA256SUMS digest before it can enter the runtime image.
@@ -103,7 +103,7 @@ EXPOSE 3001 1880
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:3001/healthz || exit 1
 
-# Test-only FlowFuse image. It is selected exclusively by docker-compose.e2e.yml
+# Test-only FlowFuse image. It is selected exclusively by docker/docker-compose.e2e.yml
 # and seeds an isolated user directory before the standard NRCC entrypoint runs.
 FROM runtime AS flowfuse-e2e
 ARG FLOWFUSE_DASHBOARD_VERSION=1.31.0

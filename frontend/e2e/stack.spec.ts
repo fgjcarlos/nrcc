@@ -981,7 +981,7 @@ test('FlowFuse policy protects deployed HTTP and Socket.IO endpoints', async () 
       // The isolated FlowFuse Compose fixture is optional for local runs.
     }
     if (flowFuseRouteStatus === 0 || flowFuseRouteStatus === 404) {
-      test.skip(true, 'FlowFuse Compose stack unavailable locally; start docker-compose.e2e.yml on port 31880 to run this acceptance case')
+      test.skip(true, 'FlowFuse Compose stack unavailable locally; start docker/docker-compose.e2e.yml on port 31880 to run this acceptance case')
     }
   }
 
