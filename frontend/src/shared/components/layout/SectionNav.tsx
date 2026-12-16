@@ -2,7 +2,9 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useT } from '@/i18n';
 import { cn } from '@/shared/lib/utils';
-import { sectionForPath, visiblePages } from '@/shared/constants/routes';
+import { usePendingUpdates } from '@/features/updates/hooks/usePendingUpdates';
+import { CountBadge } from '@/shared/components/ui';
+import { ROUTES, sectionForPath, visiblePages } from '@/shared/constants/routes';
 
 /**
  * The pages of the current section as a row of links (route-based, so a
@@ -13,6 +15,11 @@ export function SectionNav() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   const { t } = useT();
+  const pending = usePendingUpdates();
+  const badgeCount: Record<string, number> = {
+    [ROUTES.libraries]: pending.libraries,
+    [ROUTES.updates]: pending.nodeRed ? 1 : 0,
+  };
   const section = sectionForPath(pathname);
   if (!section) return null;
   const pages = visiblePages(section, user?.role === 'admin');
@@ -36,6 +43,11 @@ export function SectionNav() {
               }
             >
               {t(page.labelKey)}
+              <CountBadge
+                count={badgeCount[page.to] ?? 0}
+                label={t('updates:badge', { count: badgeCount[page.to] ?? 0 })}
+                className="ml-2"
+              />
             </NavLink>
           </li>
         ))}

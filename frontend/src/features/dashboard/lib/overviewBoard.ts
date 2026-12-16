@@ -94,10 +94,19 @@ export function backupDays(
   return result;
 }
 
-export type AttentionSeverity = 'alarm' | 'warn';
+export type AttentionSeverity = 'alarm' | 'warn' | 'info';
 
 export interface AttentionItem {
-  id: 'hostNotReady' | 'runtimeDown' | 'adminAuth' | 'noBackup' | 'staleBackup' | 'schedulerOff' | 'lastRunFailed' | 'https';
+  id:
+    | 'hostNotReady'
+    | 'runtimeDown'
+    | 'adminAuth'
+    | 'noBackup'
+    | 'staleBackup'
+    | 'schedulerOff'
+    | 'lastRunFailed'
+    | 'https'
+    | 'libraryUpdates';
   severity: AttentionSeverity;
   to: string;
 }
@@ -107,6 +116,8 @@ export interface AttentionInput {
   runtime?: RuntimeInfo;
   posture?: SecurityPosture;
   backups?: BackupObservability;
+  /** Installed npm packages with a newer release; undefined when unknown. */
+  libraryUpdates?: number;
   now: number;
 }
 
@@ -117,7 +128,7 @@ export const STALE_BACKUP_MS = 2 * DAY;
  * What needs the operator, most severe first. Each item names one risk and
  * the page that fixes it; unknown inputs add nothing.
  */
-export function attentionItems({ host, runtime, posture, backups, now }: AttentionInput): AttentionItem[] {
+export function attentionItems({ host, runtime, posture, backups, libraryUpdates, now }: AttentionInput): AttentionItem[] {
   const items: AttentionItem[] = [];
   if (host && !host.ready) items.push({ id: 'hostNotReady', severity: 'alarm', to: ROUTES.host });
   if (runtime && (runtime.status === 'stopped' || runtime.status === 'error')) {
@@ -134,7 +145,9 @@ export function attentionItems({ host, runtime, posture, backups, now }: Attenti
     if (backups.scheduler?.lastError) items.push({ id: 'lastRunFailed', severity: 'warn', to: ROUTES.backups });
   }
   if (posture && posture.adminAuth && !posture.requireHttps) items.push({ id: 'https', severity: 'warn', to: ROUTES.security });
-  return items.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'alarm' ? -1 : 1));
+  if (libraryUpdates && libraryUpdates > 0) items.push({ id: 'libraryUpdates', severity: 'info', to: ROUTES.libraries });
+  const rank: Record<AttentionSeverity, number> = { alarm: 0, warn: 1, info: 2 };
+  return items.sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
 
 export interface ActivityItem {

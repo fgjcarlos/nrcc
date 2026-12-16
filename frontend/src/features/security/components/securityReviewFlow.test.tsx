@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { openSurfaceSheet } from './openSurfaceSheet.testutil';
 import { I18nProvider } from '@/i18n';
 import { server } from '@/test/msw/server';
 import { AdminAuthBoundaryCard } from './AdminAuthBoundaryCard';
@@ -31,11 +32,11 @@ function capture(response: () => Response = () => ok({ configuration: {}, docume
 
 function wrap(node: React.ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  return openSurfaceSheet(render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider>{node}</I18nProvider>
     </QueryClientProvider>,
-  );
+  ));
 }
 
 function renderAdmin(users: Array<{ username: string; permissions: '*' | 'read'; password?: string }>, raw = '') {
@@ -54,7 +55,7 @@ function renderAdmin(users: Array<{ username: string; permissions: '*' | 'read';
 }
 
 const drawer = () => screen.getByTestId('review-changes-panel');
-const live = (surface: string) => within(screen.getByTestId(surface)).getByTestId('change-circuit-live');
+const live = (surface: string) => (void surface, screen.getByTestId('change-circuit-live'));
 
 describe('Security review drawer + change circuit (P1 #1)', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -92,13 +93,13 @@ describe('Security review drawer + change circuit (P1 #1)', () => {
     expect(screen.queryByTestId('review-changes-panel')).toBeNull();
     expect(bodies).toHaveLength(0);
     // Reviewing closes the Diff contact (K2); nothing ran on the server.
-    const steps = within(screen.getByTestId('boundary-admin-auth')).getByTestId('change-circuit-steps').children;
+    const steps = screen.getByTestId('change-circuit-steps').children;
     expect([...steps].map((step) => step.getAttribute('data-state'))).toEqual([
       'passed', 'passed', 'idle', 'idle', 'idle', 'idle',
     ]);
   });
 
-  it('Apply sends the existing payload and the circuit carries the outcome, with no toast', async () => {
+  it('Apply sends the existing payload, the circuit carries the steps and a toast confirms', async () => {
     const user = userEvent.setup();
     const bodies = capture();
     const onApplied = renderAdmin([{ username: 'admin', permissions: '*' }]);
@@ -119,7 +120,7 @@ describe('Security review drawer + change circuit (P1 #1)', () => {
     ]);
     expect(screen.queryByTestId('review-changes-panel')).toBeNull();
     expect(live('boundary-admin-auth')).toHaveTextContent('Ready: Closed. Readiness OK');
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Node-RED admin auth applied. Node-RED restarted with the new settings.');
     expect(toast.error).not.toHaveBeenCalled();
   });
 
@@ -217,6 +218,6 @@ describe('HttpBasicAuthBoundaryCard review drawer', () => {
     await waitFor(() => expect(onApplied).toHaveBeenCalled());
     expect(bodies).toEqual([{ httpNodeAuth: { user: 'nodes', pass: TYPED }, expectedRevision: 'rev' }]);
     expect(live('boundary-httpNodeAuth')).toHaveTextContent('Ready: Closed');
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledTimes(1);
   });
 });

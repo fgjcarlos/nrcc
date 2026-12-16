@@ -223,6 +223,12 @@ async function login(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
 }
 
+// Environment variables is a page of the Configuration section.
+async function openEnvironmentPage(page: Page): Promise<void> {
+  await page.getByTestId('app-sidebar').getByRole('link', { name: 'Configuration' }).click()
+  await page.getByRole('navigation', { name: 'Section navigation' }).getByRole('link', { name: 'Environment variables', exact: true }).click()
+}
+
 async function seedProbeFlow(): Promise<void> {
   await expect.poll(async () => {
     try {
@@ -739,7 +745,7 @@ test('dashboard labels container-scoped resource metrics returned by the API', a
   const response = await nrcc.get('/api/system/info', { headers })
   await expect(response).toBeOK()
   const payload = await response.json() as {
-    data?: { resourceScope?: string; memory?: { available?: boolean; total?: number; free?: number; used?: number } }
+    data?: { resourceScope?: string; cpu?: { available?: boolean }; memory?: { available?: boolean; total?: number; free?: number; used?: number } }
   }
   expect(payload.data?.resourceScope).toBe('container')
   const memory = payload.data?.memory
@@ -757,16 +763,16 @@ test('dashboard labels container-scoped resource metrics returned by the API', a
   }
 
   await login(page)
-  const resourceMetrics = page.getByTestId('resource-metrics')
-  await expect(resourceMetrics).toContainText('Container scope')
-  // T8: an unavailable metric is labelled, not dashed.
-  if (!memory?.available) await expect(resourceMetrics).toContainText('Not reported')
+  // The CPU tile names the scope its figures come from.
+  if (payload.data?.cpu?.available) await expect(page.getByTestId('stat-cpu')).toContainText('· container')
+  // An unavailable metric is labelled, not dashed.
+  if (!memory?.available) await expect(page.getByTestId('stat-memory')).toContainText('Not reported')
 })
 
 test('environment action reaches a live Node-RED flow after its restart', async ({ page }) => {
   await seedProbeFlow()
   await login(page)
-  await page.getByRole('link', { name: 'Environment variables', exact: true }).click()
+  await openEnvironmentPage(page)
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByPlaceholder('MY_VARIABLE').fill('NRCC_E2E_PROBE')
   await page.getByTestId('env-var-value-field').locator('input').fill('propagated-through-node-red')
@@ -794,7 +800,7 @@ test('environment action reaches a live Node-RED flow after its restart', async 
 test('environment page shows Node-RED drift without importing, and Adopt takes it over', async ({ page }) => {
   await seedProbeFlow()
   await login(page)
-  await page.getByRole('link', { name: 'Environment variables', exact: true }).click()
+  await openEnvironmentPage(page)
 
   // Opening the page only reads: the entry is listed as Node-RED drift.
   await expect(page.getByText('NODE_RED_E2E_IMPORTED')).toBeVisible()

@@ -55,4 +55,42 @@ describe('Tabs', () => {
     expect(tabs[2]).toHaveFocus()
     expect(tabs[2]).toHaveAttribute('aria-selected', 'true')
   })
+
+  it('draws an aria-hidden divider before flagged items and keeps keyboard order over tabs only', async () => {
+    const user = userEvent.setup()
+    render(
+      <Tabs
+        label="Sections"
+        idBase="sep"
+        items={[ITEMS[0], ITEMS[1], { ...ITEMS[2], separatorBefore: true }]}
+        selected="two"
+        onSelect={() => {}}
+      />,
+    )
+    const tablist = screen.getByRole('tablist')
+    const dividers = tablist.querySelectorAll('[data-testid="tab-separator"]')
+    expect(dividers).toHaveLength(1)
+    expect(dividers[0]).toHaveAttribute('aria-hidden', 'true')
+    expect(dividers[0].nextElementSibling).toBe(screen.getByRole('tab', { name: 'Three' }))
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(3)
+    screen.getByRole('tab', { name: 'Two' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Three' })).toHaveFocus()
+  })
+
+  it('shows a count badge without changing the tab name, spoken through the description', () => {
+    render(
+      <Tabs
+        label="Sections"
+        idBase="cnt"
+        items={[{ ...ITEMS[0], count: 2, countLabel: '2 pending' }, { ...ITEMS[1], count: 0, countLabel: 'none' }]}
+        selected="one"
+        onSelect={() => {}}
+      />,
+    )
+    const one = screen.getByRole('tab', { name: 'One' })
+    expect(one).toHaveAccessibleDescription('2 pending')
+    expect(within(one).getByText('2')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('tab', { name: 'Two' })).not.toHaveAccessibleDescription()
+  })
 })

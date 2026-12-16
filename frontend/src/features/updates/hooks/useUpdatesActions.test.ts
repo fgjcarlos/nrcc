@@ -32,7 +32,7 @@ describe('useUpdatesActions check', () => {
 
     await act(() => result.current.checkMutation.mutateAsync());
 
-    expect(toastSuccess).toHaveBeenCalledWith('Check completed');
+    expect(toastSuccess).toHaveBeenCalledWith('Node-RED 4.1.0 is available');
     expect(toastError).not.toHaveBeenCalled();
   });
 
@@ -44,5 +44,39 @@ describe('useUpdatesActions check', () => {
 
     expect(toastError).toHaveBeenCalledWith('Error checking for updates');
     expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it('says the runtime is current when no update was found', async () => {
+    vi.mocked(updateService.check).mockResolvedValue({ ...checked, latestVersion: '4.0.0', updateAvailable: false });
+    const { result } = setup();
+
+    await act(() => result.current.checkMutation.mutateAsync());
+
+    expect(toastSuccess).toHaveBeenCalledWith('Node-RED 4.0.0 is up to date');
+  });
+});
+
+describe('useUpdatesActions apply', () => {
+  beforeEach(() => {
+    toastError.mockReset();
+    toastSuccess.mockReset();
+  });
+
+  it('keeps the server reason when the apply is refused', async () => {
+    vi.mocked(updateService.applyUpdate).mockResolvedValue({ success: false, message: 'An update is already running' });
+    const { result } = setup();
+
+    await act(() => result.current.applyMutation.mutateAsync());
+
+    expect(toastError).toHaveBeenCalledWith('Error applying update: An update is already running');
+  });
+
+  it('falls back to the plain message for a bare HTTP status', async () => {
+    vi.mocked(updateService.applyUpdate).mockResolvedValue({ success: false, message: 'Request failed with status code 500' });
+    const { result } = setup();
+
+    await act(() => result.current.applyMutation.mutateAsync());
+
+    expect(toastError).toHaveBeenCalledWith('Error applying update');
   });
 });

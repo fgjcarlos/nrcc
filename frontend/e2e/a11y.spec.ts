@@ -55,12 +55,13 @@ test.describe('WCAG 2.1 AA gate', () => {
     await login(page)
     await page.goto('/configuration')
     await expect(page.getByRole('heading', { name: 'Configuration', exact: true })).toBeVisible()
-    // The raw settings.js editor sits behind a closed disclosure; open it so
-    // axe scans the lock banner and the textarea too. It renders after its
-    // fixture loads.
-    await page.getByText('Show the settings.js editor', { exact: true }).click()
-    await expect(page.getByRole('textbox', { name: 'Advanced settings.js' })).toHaveValue(/fixture settings\.js/)
+    // Scan the form tab with the status tiles first.
     await expectNoAxeBlockers(page, 'configuration')
+    // The raw settings.js editor is its own tab; open it so axe scans the lock
+    // banner and the textarea too. It renders after its fixture loads.
+    await page.getByRole('tab', { name: 'settings.js', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: 'Advanced settings.js' })).toHaveValue(/fixture settings\.js/)
+    await expectNoAxeBlockers(page, 'configuration settings.js tab')
   })
 
   test('security page has no critical or serious axe violations', async ({ page }) => {
@@ -68,8 +69,8 @@ test.describe('WCAG 2.1 AA gate', () => {
     await page.goto('/configuration/security')
     await expect(page.getByRole('heading', { name: 'Node-RED admin auth' })).toBeVisible()
     await expectNoAxeBlockers(page, 'security')
-    // T10: scan an expanded surface form too, not only the collapsed rows.
-    await page.getByTestId('boundary-admin-auth').locator('summary').click()
+    // Scan an open surface sheet too, not only the summary rows.
+    await page.getByTestId('boundary-admin-auth-edit').click()
     await expect(page.getByTestId('boundary-admin-auth-fieldset')).toBeVisible()
     await expectNoAxeBlockers(page, 'security')
   })

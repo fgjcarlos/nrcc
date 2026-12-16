@@ -63,7 +63,8 @@
       "empty": "Nothing needs you right now.",
       "severity": {
         "alarm": "Critical",
-        "warn": "Warning"
+        "warn": "Warning",
+        "info": "Update"
       },
       "items": {
         "hostNotReady": {
@@ -105,6 +106,12 @@
           "title": "HTTPS is not enforced",
           "body": "Passwords and flows can travel in clear text on the network.",
           "action": "Review"
+        },
+        "libraryUpdates": {
+          "title_one": "{{count}} package can be updated",
+          "title_other": "{{count}} packages can be updated",
+          "body": "Newer releases are on npm. Read what changed before you update.",
+          "action": "Review updates"
         }
       }
     },

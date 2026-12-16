@@ -71,6 +71,7 @@ export function createNrccApiHandlers(scenario: NrccMswScenario = 'initialized')
     http.delete('/api/backups/:id', () => ok({ message: 'Deleted in test mode' })),
 
     http.get('/api/libraries', () => ok(libraries)),
+    http.get('/api/libraries/updates', () => ok([])),
     http.post('/api/libraries/search', () => ok([])),
     http.post('/api/libraries/install', () => ok({ message: 'Install skipped in test mode', installed: true })),
     http.get('/api/libraries/:name/check', ({ params }) => ok({ name: String(params.name), installed: true })),

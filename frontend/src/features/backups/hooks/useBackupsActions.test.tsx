@@ -30,7 +30,7 @@ describe('useBackupsActions retentionMutation', () => {
     const config = { ...backupConfig, retentionManual: 7, retentionAuto: 14, retentionPreRestore: 3 };
 
     await act(async () => {
-      await result.current.retentionMutation.mutateAsync(config);
+      await result.current.saveConfigMutation.mutateAsync(config);
     });
 
     expect(bodies).toEqual([
