@@ -123,7 +123,7 @@ func readTLSFile(env model.NodeRedEnvironment, field, nodeRedPath string) (data 
 	case errors.Is(err, os.ErrNotExist):
 		return nil, false, fmt.Errorf("%s: file not found: %s", field, nodeRedPath)
 	case err != nil:
-		return nil, false, fmt.Errorf("%s: file is not readable: %s (%v)", field, nodeRedPath, errors.Unwrap(err))
+		return nil, false, fmt.Errorf("%s: file is not readable: %s (%w)", field, nodeRedPath, errors.Unwrap(err))
 	}
 	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
