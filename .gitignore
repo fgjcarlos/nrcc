@@ -65,3 +65,7 @@ frontend/blob-report/
 
 # Python bytecode (scripts/release tests)
 __pycache__/
+
+# Local working artifacts (design mockups, ODD task notes); kept out of the repository.
+design/
+odd/
