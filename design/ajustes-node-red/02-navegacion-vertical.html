@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>02 Navegación vertical</title><style>
+:root{--bg:#07090b;--surface:#121519;--elev:#191d22;--bs:#23272d;--bd:#2a2f36;--bst:#5f6670;--t1:#e7e9ec;--t2:#c2c7ce;--tm:#8a929d;--acc:#2dd4bf;--accdim:#0f3a36;--acct:#5eead4;--onacc:#042f2b;--ok:#34d399;--warn:#fbbf24;--err:#f87171;--info:#38bdf8;--infot:#7dd3fc;--rail:#07090b;--railm:#a3aab4;--railsel:#14272a;--railh:#1b1f24;--rs:6px;--rf:8px;--rb:14px;--sh:0 1px 0 rgb(255 255 255 / .03) inset,0 1px 2px rgb(0 0 0 / .4);--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--t1);font:14px/1.43 "Inter Variable",system-ui,sans-serif;min-height:900px}
+.mono{font-family:"JetBrains Mono Variable",ui-monospace,monospace}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc);border-radius:var(--rs)}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:900px}
+.rail{background:var(--rail);border-right:1px solid var(--railh);padding:16px 10px;display:flex;flex-direction:column;gap:2px}
+.brand{font-weight:700;padding:4px 10px 16px;display:flex;gap:8px;align-items:center}.brand i{width:22px;height:22px;border-radius:6px;background:var(--acc);display:inline-block}
+.rail a{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:var(--rf);color:var(--railm)}
+.rail a:hover{background:#12161a;color:var(--t1)}
+.rail a.sel{background:var(--railsel);color:var(--t1);box-shadow:inset 2px 0 0 var(--acc)}
+.rail .sub{padding-left:22px;font-size:13px}
+.rail .grp{color:var(--t1);font-weight:600;margin-top:6px}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--warn);color:#2b1d02;font-size:11px;font-weight:700;display:inline-grid;place-items:center}
+.badge.dot{min-width:8px;height:8px;padding:0}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{height:64px;border-bottom:1px solid var(--bs);display:flex;align-items:center;gap:12px;padding:0 24px}
+.pill{display:flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--bd);border-radius:999px;font-size:13px;color:var(--t2)}
+.pill b{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.sp{flex:1}
+.ctl{height:40px;min-width:40px;display:grid;place-items:center;border:1px solid var(--bd);border-radius:var(--rf);background:var(--surface);color:var(--t2);padding:0 10px;font-size:13px}
+.content{padding:24px;display:flex;flex-direction:column;gap:16px}
+.subnav{display:flex;gap:4px;border-bottom:1px solid var(--bs)}
+.subnav a{padding:10px 14px;color:var(--tm);border-bottom:2px solid transparent;margin-bottom:-1px}
+.subnav a.sel{color:var(--t1);border-color:var(--acc);font-weight:600}
+h1{font-size:20px;margin:0;font-weight:700}h2{font-size:14px;margin:0;font-weight:600}
+.muted{color:var(--tm)}.sec{color:var(--t2)}.xs{font-size:12px}
+.card{background:var(--surface);border:1px solid var(--bd);border-radius:var(--rb);box-shadow:var(--sh);padding:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat .k{font-size:12px;color:var(--tm);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.stat .v{font-size:18px;font-weight:700;margin-top:4px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.acc{color:var(--acct)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--bs);flex-wrap:wrap}
+.tabs a{padding:9px 12px;color:var(--tm);border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:6px;align-items:center;font-size:13px}
+.tabs a.sel{color:var(--t1);border-color:var(--acc);font-weight:600}
+.tabs .sepv{width:1px;background:var(--bs);margin:8px 6px}
+.field{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--bs)}
+.field:first-child{border-top:0}
+.field label{color:var(--t2)}
+.input{height:36px;border:1px solid var(--bst);border-radius:var(--rf);background:var(--bg);padding:0 10px;display:flex;align-items:center;color:var(--t1)}
+.chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--bd);color:var(--tm)}
+.chip.pend{border-color:var(--warn);color:var(--warn)}
+.chip.rst{border-color:var(--info);color:var(--infot)}
+.btn{height:36px;padding:0 14px;border-radius:var(--rf);border:1px solid var(--bst);background:var(--surface);color:var(--t1);display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.btn:hover{background:var(--elev)}.btn.pri:hover{background:var(--acct)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+.circuit{position:sticky;top:16px}
+.gate{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--bs);font-size:13px}
+.gate i{width:10px;height:10px;border-radius:50%;border:2px solid var(--bst)}
+.gate i.on{background:var(--ok);border-color:var(--ok)}.gate i.wait{border-color:var(--warn)}
+.note{border-left:2px solid var(--bst);padding:4px 12px;color:var(--t2);font-size:13px}
+.annot{position:absolute;background:#fde68a;color:#2b1d02;font-size:12px;font-weight:600;padding:6px 10px;border-radius:6px;max-width:240px;box-shadow:0 2px 6px rgb(0 0 0 / .5)}
+.rel{position:relative}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><div class="app">
+<nav class="rail" aria-label="Navegación principal">
+  <div class="brand"><i aria-hidden="true"></i>NRCC</div>
+  <a href="#">Resumen</a>
+  <a href="#" class="grp sel">Configuración</a>
+  <a href="#" class="sub">Seguridad</a>
+  <a href="#" class="sub">Entorno</a>
+  <a href="#">Respaldos</a>
+  <a href="#" class="grp">Node-RED </a>
+  <a href="#" class="sub">Host</a>
+  <a href="#" class="sub">Bibliotecas </a>
+  <a href="#" class="sub">Actualizaciones </a>
+  <a href="#" class="sub">Logs</a>
+  <a href="#">Admin</a>
+</nav><div class="main">
+<header class="top">
+  <span class="pill"><b aria-hidden="true"></b>Node-RED en ejecución · 4.0.9</span>
+  <span class="sp"></span>
+  <span class="ctl">Buscar… <span class="muted mono xs">&nbsp;Ctrl K</span></span>
+  
+  <span class="ctl">ES</span><span class="ctl" aria-label="Tema">◐</span>
+</header><main class="content">
+<div style="display:flex;align-items:baseline;gap:12px"><h1>Configuración</h1><span class="mono xs muted">REV a41f09c2</span></div><nav class="subnav" aria-label="Páginas de Configuración"><a href="#" class="sel">Ajustes de Node-RED</a><a href="#" class="">Seguridad</a><a href="#" class="">Entorno</a></nav>
+<div style="display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:24px;align-items:start">
+  <nav class="card" aria-label="Grupos de ajustes" style="padding:8px">
+    <p class="xs muted" style="margin:6px 8px;text-transform:uppercase;font-weight:600;letter-spacing:.04em">Formulario</p>
+    <a href="#" style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;background:var(--accdim);color:var(--t1);font-weight:600">Básico<span class="badge">2</span></a><a href="#" style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;color:var(--t2)">TLS y secretos</a><a href="#" style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;color:var(--t2)">Logging</a><a href="#" style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;color:var(--t2)">Tema del editor</a>
+    <p class="xs muted" style="margin:14px 8px 6px;text-transform:uppercase;font-weight:600;letter-spacing:.04em">Herramientas</p>
+    <a href="#" style="display:block;padding:8px 10px;color:var(--t2)">Presets curados</a>
+    <a href="#" style="display:block;padding:8px 10px;color:var(--t2)">settings.js (avanzado) 🔒</a>
+  </nav>
+  <section class="card" aria-labelledby="g1">
+    <h2 id="g1">Básico</h2><p class="xs muted" style="margin:2px 0 8px">Dónde escucha Node-RED y dónde guarda los flujos.</p>
+    
+<div class="field"><label>Puerto (uiPort)</label><span class="input mono">1880</span><span></span></div>
+<div class="field"><label>Host (uiHost)</label><span class="input mono">0.0.0.0</span><span class="chip pend">Pendiente</span></div>
+<div class="field"><label>Ruta del editor (httpAdminRoot)</label><span class="input mono">/admin</span><span class="chip rst">Reinicio</span></div>
+<div class="field"><label>Ruta HTTP (httpNodeRoot)</label><span class="input mono">/</span><span></span></div>
+<div class="field"><label>Archivo de flujos</label><span class="input mono">flows.json</span><span></span></div>
+  </section>
+  
+<aside class="card circuit" aria-label="Circuito de cambios">
+  <h2>Circuito de cambios</h2>
+  <p class="xs muted" style="margin:4px 0 8px">2 cambios · 1 requiere reinicio</p>
+  <div class="gate"><i class="on"></i>Diferencias detectadas</div>
+  <div class="gate"><i class="on"></i>Validación</div>
+  <div class="gate"><i class="wait"></i>Revisión</div>
+  <div class="gate"><i></i>Aplicar y respaldar</div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri">Revisar 2 cambios</button><button class="btn">Descartar</button></div>
+</aside>
+</div>
+<p class="xs muted">Un solo nivel horizontal (páginas de la sección); dentro de la página los grupos van en vertical. El estado del host se compacta en el título.</p>
+</main></div></div></body></html>

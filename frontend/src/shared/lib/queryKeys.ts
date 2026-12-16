@@ -37,6 +37,8 @@ export const queryKeys = {
     root: ['libraries'] as const,
     // Under root, so the install/uninstall invalidation refreshes it too.
     defaults: ['libraries', 'defaults'] as const,
+    updates: ['libraries', 'updates'] as const,
+    changelog: (name: string) => ['libraries', 'changelog', name] as const,
   },
   logs: {
     list: (levels: string[]) => ['logs', levels.join(',')] as const,

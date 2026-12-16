@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, OctagonAlert } from 'lucide-react';
+import { AlertTriangle, ArrowUpCircle, CheckCircle2, OctagonAlert } from 'lucide-react';
 import { useT } from '@/i18n';
 import type { AttentionItem } from '../../lib';
 import { Panel } from './Panel';
@@ -7,7 +7,7 @@ import { Panel } from './Panel';
 interface AttentionPanelProps {
   items: AttentionItem[];
   /** Values interpolated into item copy, such as the backup age. */
-  values: { age?: string; error?: string };
+  values: { age?: string; error?: string; count?: number };
 }
 
 /** Each risk in one line, with why it matters and the page that fixes it. */
@@ -23,11 +23,12 @@ export function AttentionPanel({ items, values }: AttentionPanelProps) {
       ) : (
         <ul className="divide-y divide-ds-border-subtle">
           {items.map((item) => {
-            const Icon = item.severity === 'alarm' ? OctagonAlert : AlertTriangle;
+            const Icon = item.severity === 'alarm' ? OctagonAlert : item.severity === 'warn' ? AlertTriangle : ArrowUpCircle;
+            const tone = item.severity === 'alarm' ? 'text-ds-danger' : item.severity === 'warn' ? 'text-ds-warning' : 'text-ds-accent-primary';
             return (
               <li key={item.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0" data-testid={`attention-${item.id}`}>
                 <Icon
-                  className={item.severity === 'alarm' ? 'mt-0.5 h-4 w-4 shrink-0 text-ds-danger' : 'mt-0.5 h-4 w-4 shrink-0 text-ds-warning'}
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`}
                   aria-label={t(`dashboard:board.attention.severity.${item.severity}`)}
                 />
                 <div className="min-w-0 flex-1 basis-[calc(100%-1.75rem)] sm:basis-40">

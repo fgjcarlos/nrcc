@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { notify } from '@/shared/lib/notify';
 import { updateService } from '@/features/updates/services';
 
 import { queryKeys } from '@/shared/lib/queryKeys';
@@ -20,14 +20,17 @@ export function useUpdatesActions() {
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.updates.status });
       // The service resolves failed checks (HTTP or npm) with `error` set instead of throwing.
+      // The toast says what the check found, not only that it ran.
       if (data.error) {
-        toast.error(t('updates:checkFailed'));
+        notify.error(undefined, t('updates:checkFailed'));
+      } else if (data.updateAvailable) {
+        notify.success(t('updates:checkFoundUpdate', { version: data.latestVersion }));
       } else {
-        toast.success(t('updates:checkCompleted'));
+        notify.success(t('updates:checkUpToDate', { version: data.currentVersion }));
       }
     },
-    onError: () => {
-      toast.error(t('updates:checkFailed'));
+    onError: (error) => {
+      notify.error(error, t('updates:checkFailed'));
     },
   });
 
@@ -40,16 +43,16 @@ export function useUpdatesActions() {
         if (data.toVersion) {
           localStorage.setItem(DISMISS_KEY, data.toVersion);
         }
-        toast.success(t('updates:updatedTo', { version: toVersion }));
+        notify.success(t('updates:updatedTo', { version: toVersion }));
         await queryClient.invalidateQueries({ queryKey: queryKeys.updates.status });
         await queryClient.invalidateQueries({ queryKey: queryKeys.updates.flowState });
         await queryClient.invalidateQueries({ queryKey: queryKeys.updates.history });
       } else {
-        toast.error(data.message || t('updates:applyFailed'));
+        notify.error(data.message, t('updates:applyFailed'));
       }
     },
-    onError: () => {
-      toast.error(t('updates:applyFailed'));
+    onError: (error) => {
+      notify.error(error, t('updates:applyFailed'));
     },
   });
 

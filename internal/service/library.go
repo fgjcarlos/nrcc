@@ -48,6 +48,14 @@ type LibraryService struct {
 	// defaultResults holds the boot-time outcomes of EnsureDefaultPackages.
 	defaultMu      sync.Mutex
 	defaultResults []DefaultPackageResult
+	// Update checks: registry and GitHub API bases ("" = production) and
+	// the in-memory caches behind Updates and Changelog.
+	registryBase  string
+	githubAPIBase string
+	updatesMu     sync.Mutex
+	latestCache   map[string]cachedManifest
+	notesCache    map[string]cachedNotes
+	now           func() time.Time
 }
 
 // NewLibraryService creates a new library service with default npm package manager

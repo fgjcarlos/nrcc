@@ -15,6 +15,10 @@ export interface StatTileProps {
   /** Text of the level badge, shown when the level is not ok. */
   levelLabel?: string;
   testId?: string;
+  /** Denser tile for settings pages: small value, no sparkline, lower height. */
+  compact?: boolean;
+  /** Compact only: colour a positive value (e.g. "editable") in the success tone. */
+  tone?: 'success';
 }
 
 /**
@@ -23,8 +27,23 @@ export interface StatTileProps {
  * narrow tiles. Warn and alarm colour the value and add a worded badge, so
  * the state never relies on colour alone.
  */
-export function StatTile({ label, value, unit, detail, series = [], level = 'ok', levelLabel, testId }: StatTileProps) {
+export function StatTile({ label, value, unit, detail, series = [], level = 'ok', levelLabel, testId, compact, tone }: StatTileProps) {
   const hasValue = value !== undefined;
+  if (compact) {
+    return (
+      <div data-testid={testId} className="tile min-w-0 overflow-hidden px-3 py-2.5">
+        <div className="truncate text-xs font-semibold uppercase tracking-wide text-ds-text-muted">{label}</div>
+        <div
+          className="num mt-1 truncate text-lg font-bold leading-tight"
+          style={level !== 'ok' && hasValue ? { color: LEVEL_COLOR[level] } : tone === 'success' && hasValue ? { color: 'var(--ds-on-tint-success)' } : undefined}
+        >
+          {hasValue ? value : '—'}
+          {hasValue && unit && <span className="ml-1 text-xs font-normal text-ds-text-muted">{unit}</span>}
+        </div>
+        {detail && <div className="truncate text-xs text-ds-text-muted">{detail}</div>}
+      </div>
+    );
+  }
   return (
     <div
       data-testid={testId}

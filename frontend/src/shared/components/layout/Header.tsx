@@ -1,4 +1,4 @@
-import { Menu } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { NrccMark } from '@/shared/components/NrccMark';
 import { UpdateNotificationChip } from '@/features/updates/components/UpdateNotificationChip';
@@ -12,6 +12,9 @@ export interface HeaderProps {
   compact?: boolean;
   navOpen?: boolean;
   onOpenNav?: () => void;
+  /** From `lg` up: whether the rail shows icons only, and its toggle. */
+  navCollapsed?: boolean;
+  onToggleNav?: () => void;
 }
 
 /**
@@ -20,7 +23,7 @@ export interface HeaderProps {
  * here only when the rail is hidden, so "NRCC" shows once per screen.
  * Below `md` the status wraps onto its own row so it stays visible.
  */
-export function Header({ compact = false, navOpen = false, onOpenNav }: HeaderProps) {
+export function Header({ compact = false, navOpen = false, onOpenNav, navCollapsed = false, onToggleNav }: HeaderProps) {
   const { t } = useT();
   const chrome = useAppChrome();
 
@@ -46,6 +49,21 @@ export function Header({ compact = false, navOpen = false, onOpenNav }: HeaderPr
             <NrccMark tone="accent" size="sm" />
             <span className="text-sm font-bold tracking-wide text-ds-text-primary">NRCC</span>
           </div>
+        )}
+
+        {!compact && onToggleNav && (
+          <button
+            type="button"
+            onClick={onToggleNav}
+            aria-expanded={!navCollapsed}
+            aria-label={navCollapsed ? t('common:layout.expandNavigation') : t('common:layout.collapseNavigation')}
+            title={navCollapsed ? t('common:layout.expandNavigation') : t('common:layout.collapseNavigation')}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-field text-ds-text-muted hover:bg-base-200 hover:text-ds-text-primary"
+          >
+            {navCollapsed
+              ? <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+              : <PanelLeftClose className="h-5 w-5" aria-hidden="true" />}
+          </button>
         )}
 
         <div className="order-last w-full md:order-none md:w-auto">

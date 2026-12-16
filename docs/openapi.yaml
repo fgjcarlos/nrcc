@@ -2295,6 +2295,94 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/libraries/updates:
+    get:
+      tags: [Libraries]
+      operationId: getLibraryUpdates
+      summary: Compare installed packages with the npm registry
+      description: |
+        Lists every dependency of the Node-RED user dir with the installed
+        version and the latest version on the npm registry. Packages with an
+        update come first. Registry answers are cached for 6 hours; a package
+        whose lookup fails is listed with an empty `latest`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: One entry per installed package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_LibraryUpdateList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/libraries/{name}/changelog:
+    get:
+      tags: [Libraries]
+      operationId: getLibraryChangelog
+      summary: Release notes newer than the installed version
+      description: |
+        Returns up to 10 GitHub releases published after the installed
+        version (newest first, pre-releases skipped, bodies trimmed to 2000
+        characters, plain Markdown text). When the package has no GitHub
+        repository or no releases, `notes` is empty and `changelogUrl` points
+        at the repository or the npm versions page.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LibraryName"
+      responses:
+        "200":
+          description: Release notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_LibraryChangelog"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/libraries/{name}/update:
+    post:
+      tags: [Libraries]
+      operationId: updateLibrary
+      summary: Update an installed package to its latest release
+      description: |
+        Admin-only. Runs `npm install <name>@<latest>` in the Node-RED user dir
+        and restarts Node-RED. When the package installed but the restart
+        failed, the response is still 200 and carries `warning`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LibraryName"
+      responses:
+        "200":
+          description: Package updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope_LibraryUpdateResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   # ─── Updates ───────────────────────────────────────────────────────────────────
 
   /api/updates/status:
@@ -5406,6 +5494,127 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/LibrarySearchResult"
+
+    LibraryUpdate:
+      type: object
+      required: [name, installed, latest, updateAvailable]
+      properties:
+        name:
+          type: string
+          example: node-red-contrib-modbus
+        installed:
+          type: string
+          description: Version in node_modules; empty when the package is declared but not installed.
+          example: 5.40.0
+        latest:
+          type: string
+          description: Latest version on the npm registry; empty when the lookup failed.
+          example: 5.43.0
+        updateAvailable:
+          type: boolean
+        homepage:
+          type: string
+        repository:
+          type: string
+          description: Repository URL normalised to https.
+
+    ReleaseNote:
+      type: object
+      required: [version, url]
+      properties:
+        version:
+          type: string
+          example: 5.43.0
+        title:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        url:
+          type: string
+        body:
+          type: string
+          description: Release body as plain Markdown text, trimmed.
+        truncated:
+          type: boolean
+
+    LibraryChangelog:
+      type: object
+      required: [name, installed, latest, notes, changelogUrl]
+      properties:
+        name:
+          type: string
+        installed:
+          type: string
+        latest:
+          type: string
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseNote"
+        changelogUrl:
+          type: string
+
+    LibraryUpdateResult:
+      type: object
+      required: [name, version]
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+          description: Version now installed.
+        warning:
+          type: string
+          description: Set when the package installed but Node-RED did not restart cleanly.
+
+    SuccessEnvelope_LibraryUpdateList:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/LibraryUpdate"
+    SuccessEnvelope_LibraryChangelog:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/LibraryChangelog"
+    SuccessEnvelope_LibraryUpdateResult:
+      allOf:
+        - type: object
+          required: [success, data, timestamp]
+          properties:
+            success:
+              type: boolean
+              enum: [true]
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/LibraryUpdateResult"
 
     SuccessEnvelope_LibraryAvailability:
       allOf:

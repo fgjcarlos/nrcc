@@ -1521,6 +1521,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare installed packages with the npm registry
+         * @description Lists every dependency of the Node-RED user dir with the installed
+         *     version and the latest version on the npm registry. Packages with an
+         *     update come first. Registry answers are cached for 6 hours; a package
+         *     whose lookup fails is listed with an empty `latest`.
+         */
+        get: operations["getLibraryUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{name}/changelog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Release notes newer than the installed version
+         * @description Returns up to 10 GitHub releases published after the installed
+         *     version (newest first, pre-releases skipped, bodies trimmed to 2000
+         *     characters, plain Markdown text). When the package has no GitHub
+         *     repository or no releases, `notes` is empty and `changelogUrl` points
+         *     at the repository or the npm versions page.
+         */
+        get: operations["getLibraryChangelog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/libraries/{name}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update an installed package to its latest release
+         * @description Admin-only. Runs `npm install <name>@<latest>` in the Node-RED user dir
+         *     and restarts Node-RED. When the package installed but the restart
+         *     failed, the response is still 200 and carries `warning`.
+         */
+        post: operations["updateLibrary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/updates/status": {
         parameters: {
             query?: never;
@@ -3287,6 +3356,73 @@ export interface components {
             timestamp: string;
         } & {
             data?: components["schemas"]["LibrarySearchResult"][];
+        };
+        LibraryUpdate: {
+            /** @example node-red-contrib-modbus */
+            name: string;
+            /**
+             * @description Version in node_modules; empty when the package is declared but not installed.
+             * @example 5.40.0
+             */
+            installed: string;
+            /**
+             * @description Latest version on the npm registry; empty when the lookup failed.
+             * @example 5.43.0
+             */
+            latest: string;
+            updateAvailable: boolean;
+            homepage?: string;
+            /** @description Repository URL normalised to https. */
+            repository?: string;
+        };
+        ReleaseNote: {
+            /** @example 5.43.0 */
+            version: string;
+            title?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            url: string;
+            /** @description Release body as plain Markdown text, trimmed. */
+            body?: string;
+            truncated?: boolean;
+        };
+        LibraryChangelog: {
+            name: string;
+            installed: string;
+            latest: string;
+            notes: components["schemas"]["ReleaseNote"][];
+            changelogUrl: string;
+        };
+        LibraryUpdateResult: {
+            name: string;
+            /** @description Version now installed. */
+            version: string;
+            /** @description Set when the package installed but Node-RED did not restart cleanly. */
+            warning?: string;
+        };
+        SuccessEnvelope_LibraryUpdateList: {
+            /** @enum {boolean} */
+            success: true;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["LibraryUpdate"][];
+        };
+        SuccessEnvelope_LibraryChangelog: {
+            /** @enum {boolean} */
+            success: true;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["LibraryChangelog"];
+        };
+        SuccessEnvelope_LibraryUpdateResult: {
+            /** @enum {boolean} */
+            success: true;
+            /** Format: date-time */
+            timestamp: string;
+        } & {
+            data?: components["schemas"]["LibraryUpdateResult"];
         };
         SuccessEnvelope_LibraryAvailability: {
             /** @enum {boolean} */
@@ -5754,6 +5890,84 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getLibraryUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per installed package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_LibraryUpdateList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getLibraryChangelog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description npm package name */
+                name: components["parameters"]["LibraryName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Release notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_LibraryChangelog"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description npm package name */
+                name: components["parameters"]["LibraryName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Package updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessEnvelope_LibraryUpdateResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
         };
     };
     getUpdatesStatus: {

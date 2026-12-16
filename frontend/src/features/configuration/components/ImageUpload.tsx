@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { Upload, X, Image as ImageIcon, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/shared/lib/notify';
 import { fileService } from '@/features/configuration/services';
 import { cn } from '@/shared/lib';
 import { useT } from '@/i18n';
 import type { NodeRedConfigFormData } from '@/shared/types';
-import { FieldLabel } from './FormFields';
+import { FieldLabel, FieldRow } from './FormFields';
 import { SETTINGS_KEYS } from '../lib/fieldLabels';
 
 interface ImageUploadProps {
@@ -24,7 +24,7 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
   const [preview, setPreview] = useState<string | null>(value || null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sincroniza el preview cuando el value llega desde la config cargada
+  // Keep the preview in step when the value arrives from the loaded config.
   useEffect(() => {
     setPreview(value || null);
   }, [value]);
@@ -35,20 +35,15 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file (PNG, JPG, GIF, etc.)');
+      notify.error(undefined, t('configuration:image.notImage'));
       return;
     }
 
     // Validate file size (max 2MB)
     if (file.size > 2 * 1024 * 1024) {
       const sizeMB = (file.size / 1024 / 1024).toFixed(2);
-      toast.error(`Image must be less than 2MB (file is ${sizeMB}MB)`);
+      notify.error(undefined, t('configuration:image.tooLarge', { size: sizeMB }));
       return;
-    }
-
-    // Validate dimensions for specific types
-    if (['favicon'].includes(type) && file.type.startsWith('image/')) {
-      // Optional: could add dimension validation later
     }
 
     setIsUploading(true);
@@ -61,18 +56,12 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
         const url = new URL(path, window.location.origin).toString();
         setPreview(url);
         onChange(path);
-        toast.success(`Uploaded ${filename}`);
+        notify.success(t('configuration:image.uploaded', { filename }));
       } else {
-        const errorMsg = response.data.error?.message || 'Failed to upload image';
-        toast.error(errorMsg);
+        notify.error(response.data.error?.message, t('configuration:image.uploadFailed'));
       }
     } catch (error: unknown) {
-      console.error('Upload error:', error);
-      if (error instanceof Error) {
-        toast.error(`Upload failed: ${error.message}`);
-      } else {
-        toast.error('Failed to upload image. Please try again.');
-      }
+      notify.error(error, t('configuration:image.uploadFailed'));
     } finally {
       setIsUploading(false);
       // Reset file input
@@ -91,9 +80,7 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
   };
 
   return (
-    <div className="space-y-2">
-      <FieldLabel label={label} settingKey={field ? SETTINGS_KEYS[field] : undefined} />
-      
+    <FieldRow label={<FieldLabel label={label} settingKey={field ? SETTINGS_KEYS[field] : undefined} />}>
       {preview ? (
         <div className="relative group overflow-hidden rounded-box border border-border">
           <img
@@ -108,6 +95,7 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
+              aria-label={t('configuration:image.replace', { label })}
               className="image-overlay-btn"
             >
               <Upload className="w-4 h-4" />
@@ -115,6 +103,7 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
             <button
               type="button"
               onClick={handleRemove}
+              aria-label={t('configuration:image.remove', { label })}
               className="image-overlay-btn hover:!bg-error/80"
             >
               <X className="w-4 h-4" />
@@ -156,6 +145,6 @@ export function ImageUpload({ label, field, value, onChange, type, help }: Image
       />
       
       {help && <p className="text-xs text-ds-text-muted">{help}</p>}
-    </div>
+    </FieldRow>
   );
 }

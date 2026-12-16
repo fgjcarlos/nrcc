@@ -181,7 +181,7 @@ export function AdvancedSettings({ rawContent, expectedRevision, onApplied }: Ad
   const canApply = preview !== null && !unchanged && acknowledged && !saving;
 
   return (
-    <section aria-label={t('configuration:preset.sectionLabel')} className="space-y-3 border-t border-ds-border-subtle pt-4">
+    <section aria-label={t('configuration:preset.sectionLabel')} className="space-y-3">
       <h2 className="text-sm font-semibold text-ds-text-primary">{t('configuration:preset.title')}</h2>
       <p className="text-sm text-ds-text-secondary">{t('configuration:preset.description')}</p>
 

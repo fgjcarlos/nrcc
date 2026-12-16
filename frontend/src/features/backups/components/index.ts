@@ -1,13 +1,10 @@
 export { CronBuilder } from './CronBuilder';
 export { validateCron } from '@/features/backups/lib/cronUtils';
 export type { CronBuilderProps, SaveState, PresetType } from './CronBuilder';
-export { RetentionEditor } from './RetentionEditor';
-export type { RetentionEditorProps } from './RetentionEditor';
 export { BackupSummaryCards } from './BackupSummaryCards';
 export { BackupListSection } from './BackupListSection';
 export { BackupDetailSection } from './BackupDetailSection';
-export { SchedulerConfigSection } from './SchedulerConfigSection';
-export { RetentionPolicySection } from './RetentionPolicySection';
+export { ScheduleRetentionSection } from './ScheduleRetentionSection';
 export { BackupActionDialog, type BackupAction } from './BackupActionDialog';
 export { OffHostResticCard } from './OffHostResticCard';
 export type { SchedulerState } from './BackupSummaryCards';
