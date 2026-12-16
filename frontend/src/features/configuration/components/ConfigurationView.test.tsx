@@ -58,7 +58,7 @@ const baseConfig = {
   disableEditor: false,
   // No adminAuth / nodeHttpAuth / staticAuth — start false
   projectsEnabled: false,
-  logging: { console: { level: 'info', metrics: false }, internal: { level: 'info', metrics: false } },
+  logging: { console: { level: 'info', metrics: false } },
   runtimeConsoleLogging: { configuredLevel: 'info', runningLevel: null, status: 'unknown' },
   flowFile: 'flows.json',
   editorTheme: {
@@ -165,14 +165,13 @@ describe('ConfigurationView (logging status)', () => {
     expect(screen.getByRole('combobox', { name: /Console Level/ })).toHaveValue('');
   });
 
-  it('persists an explicitly disabled audit flag while preserving the other handler', async () => {
+  it('persists an explicitly disabled audit flag and sends no other logging property', async () => {
     mocks.getConfig.mockResolvedValueOnce({
       data: {
         data: {
           ...baseConfig,
           logging: {
             console: { level: 'info', metrics: false, audit: true },
-            internal: { level: 'warn', metrics: false, audit: true },
           },
         }, success: true, timestamp: '',
       },
@@ -190,9 +189,42 @@ describe('ConfigurationView (logging status)', () => {
     await user.click(within(panel).getByTestId('review-changes-panel-apply'));
 
     await waitFor(() => expect(updateSpy).toHaveBeenCalled());
-    const payload = updateSpy.mock.calls[0][0] as { logging: { console: { audit: boolean }; internal: { audit: boolean } } };
-    expect(payload.logging.console.audit).toBe(false);
-    expect(payload.logging.internal.audit).toBe(true);
+    const payload = updateSpy.mock.calls[0][0] as { logging: Record<string, unknown> };
+    expect(payload.logging).toEqual({ console: { audit: false } });
+  });
+
+  // S5: `metrics: process.env.X === "1"` is unreadable (the form shows false);
+  // saving another field must not send, hence not overwrite, any logging value.
+  it('sends no logging value when only another field changes', async () => {
+    mocks.getConfig.mockResolvedValueOnce({
+      data: { data: { ...baseConfig, logging: { console: { level: 'info', audit: false } } }, success: true, timestamp: '' },
+    });
+    const updateSpy = vi.fn().mockResolvedValue({ data: { data: {}, success: true, timestamp: '' } });
+    const configModule = await import('@/features/configuration/services');
+    vi.spyOn(configModule.configService, 'updateConfig').mockImplementation(updateSpy);
+    const user = userEvent.setup();
+    renderConfiguration();
+
+    const port = await screen.findByLabelText('UI Port (uiPort)');
+    await user.clear(port);
+    await user.type(port, '1881');
+    await user.click(reviewAction());
+    const panel = await screen.findByTestId('review-changes-panel');
+    await user.click(within(panel).getByTestId('review-changes-panel-apply'));
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalled());
+    const payload = updateSpy.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.uiPort).toBe(1881);
+    expect(payload).not.toHaveProperty('logging');
+  });
+
+  it('offers no Internal logging controls', async () => {
+    const user = userEvent.setup();
+    renderConfiguration();
+    await switchToTab(user, 'Logging');
+
+    await screen.findByRole('combobox', { name: /Console Level/ });
+    expect(screen.queryByText(/Internal/)).not.toBeInTheDocument();
   });
 
   it('shows not set when the configured console level is absent', async () => {
@@ -909,6 +941,7 @@ describe('ConfigurationView (change circuit)', () => {
     await waitFor(() => expect(within(ready).getByText('Failed')).toBeInTheDocument());
     expect(within(ready).getByText('Readiness failed')).toBeInTheDocument();
     expect(within(ready).getByText('RUNTIME_READINESS_FAILED')).toBeInTheDocument();
+    expect(within(ready).getByText('Configuration apply failed because Node-RED did not become ready')).toBeInTheDocument();
     const [, , validate, backup, apply] = await circuitSteps();
     expect(within(validate).getByText('Closed')).toBeInTheDocument();
     expect(within(backup).getByText('Closed')).toBeInTheDocument();

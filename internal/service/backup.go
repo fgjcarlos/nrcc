@@ -693,6 +693,11 @@ func (s *BackupService) restore(id string) (backupMetadata, error) {
 		}
 		return manifest, err
 	}
+	// The public images directory is derived from uploads and not archived;
+	// rebuild it so Node-RED serves exactly the restored images.
+	if err := SyncPublicUploads(s.dataDir); err != nil {
+		return manifest, fmt.Errorf("restored, but public uploads sync failed: %w", err)
+	}
 	return manifest, nil
 }
 

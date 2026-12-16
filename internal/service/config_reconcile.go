@@ -105,7 +105,7 @@ func (s *ConfigService) ReconcileRawSettings(content string) (MirrorSnapshot, er
 			base = parsed
 		}
 		candidate := reconcileConfigWithSource(base, parsed, content, exported)
-		if err := s.Validate(candidate); err != nil {
+		if err := s.validateCandidate(candidate); err != nil {
 			return fmt.Errorf("%w: %w", ErrMirrorRejected, err)
 		}
 		s.decorateConfig(&candidate)
