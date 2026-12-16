@@ -46,3 +46,11 @@ func newTLSTestPair(t *testing.T) tlsTestPair {
 		keyDER:  keyDER,
 	}
 }
+
+// writeTLSPair stores a fresh matching key and certificate under dir and
+// returns their paths.
+func writeTLSPair(t *testing.T, dir string) (keyPath, certPath string) {
+	t.Helper()
+	pair := newTLSTestPair(t)
+	return writeTLSFixture(t, dir, "key.pem", pair.keyPEM), writeTLSFixture(t, dir, "cert.pem", pair.certPEM)
+}

@@ -173,12 +173,14 @@ func TestConfigService_Save_RotatesExplicitSecrets(t *testing.T) {
 		t.Fatalf("seed config: %v", err)
 	}
 
+	// A changed https block is checked against the files it names.
+	keyPath, certPath := writeTLSPair(t, t.TempDir())
 	candidate := secretBearingConfig()
 	candidate.CredentialSecret = "rotated-credential-fixture" //nolint:gosec // G101 test fixture, not a credential.
 	//nolint:gosec // G101 test fixture, not a credential.
 	candidate.Https = &model.HttpsConfig{
-		Key:        "/tmp/key.pem",
-		Cert:       "/tmp/cert.pem",
+		Key:        keyPath,
+		Cert:       certPath,
 		Passphrase: "rotated-tls-fixture",
 	}
 	if err := svc.Save(candidate); err != nil {
