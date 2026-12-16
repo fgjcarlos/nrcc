@@ -35,13 +35,15 @@ export interface CircuitStep {
   proof: StepProof | null;
   /** Mono designator line: the server error code or the invalid settings.js keys. */
   code?: string;
+  /** The server's reason for a failed step, shown as-is. */
+  message?: string;
 }
 
 export type ApplyRun =
   | { status: 'idle' }
   | { status: 'running'; count: number }
   | { status: 'succeeded'; count: number }
-  | { status: 'failed'; count: number; code?: string }
+  | { status: 'failed'; count: number; code?: string; message?: string }
   // The client save gate refused before any request (useConfigurationSave).
   | { status: 'held'; count: number; reason: 'invalid'; fields: string[] }
   | { status: 'held'; count: number; reason: 'readOnly' };
@@ -90,6 +92,13 @@ export function applyErrorCode(error: unknown): string | undefined {
   const code = (error as { response?: { data?: { error?: { code?: unknown } } } } | null)
     ?.response?.data?.error?.code;
   return typeof code === 'string' ? code : undefined;
+}
+
+/** Reads `{ response: { data: { error: { message } } } }` from an API error. */
+export function applyErrorMessage(error: unknown): string | undefined {
+  const message = (error as { response?: { data?: { error?: { message?: unknown } } } } | null)
+    ?.response?.data?.error?.message;
+  return typeof message === 'string' ? message : undefined;
 }
 
 const step = (id: StepId, state: ContactState, proof: StepProof | null = null): CircuitStep => ({
@@ -141,7 +150,7 @@ function serverSteps(run: ApplyRun, input: CircuitInput): CircuitStep[] {
 
   const stage: FailedStage = (run.code && STAGE_BY_CODE[run.code]) || 'unknown';
   const notReached = { key: 'notReached' };
-  const failedAt = (id: StepId, key: string): CircuitStep => ({ ...step(id, 'failed', { key }), code: run.code });
+  const failedAt = (id: StepId, key: string): CircuitStep => ({ ...step(id, 'failed', { key }), code: run.code, message: run.message });
   switch (stage) {
     case 'validate':
       return [failedAt('validate', 'rejected'), step('backup', 'idle', notReached), step('apply', 'idle', notReached), step('ready', 'idle', notReached)];
@@ -157,7 +166,7 @@ function serverSteps(run: ApplyRun, input: CircuitInput): CircuitStep[] {
       return [step('validate', 'passed', { key: 'serverAccepted' }), step('backup', 'passed', { key: 'backupTaken' }), failedAt('apply', 'recoveryFailed'), step('ready', 'unknown', { key: 'unknown' })];
     default:
       return [
-        { ...step('validate', 'unknown', { key: 'unknown' }), code: run.code },
+        { ...step('validate', 'unknown', { key: 'unknown' }), code: run.code, message: run.message },
         step('backup', 'unknown'),
         step('apply', 'unknown'),
         step('ready', 'unknown'),

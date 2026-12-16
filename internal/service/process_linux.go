@@ -147,6 +147,14 @@ func (pm *ProcessManager) EffectiveRuntimePort() int {
 	return pm.runtimePort
 }
 
+// RuntimeSettingsPath returns the settings file the managed child was launched
+// with, or "" when no child has been started.
+func (pm *ProcessManager) RuntimeSettingsPath() string {
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+	return pm.runtimeSettingsPath
+}
+
 // RuntimeConsoleLoggingStatus compares the literal level in the current
 // launch settings file with the snapshot captured for the managed child.
 // A one-shot readiness probe is required before exposing a running value.
@@ -178,7 +186,16 @@ func (pm *ProcessManager) RuntimeConsoleLoggingStatus() model.RuntimeConsoleLogg
 
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	url := fmt.Sprintf("http://127.0.0.1:%d/settings", port)
+	// #nosec G304 -- path is the managed launch settings file inside dataDir.
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return status
+	}
+	adminPath, err := AdminSettingsPath(string(content))
+	if err != nil {
+		return status
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, adminPath)
 	client := defaultReadinessProbe{timeout: 500 * time.Millisecond}
 	if err := probeAttempt(ctx, client, "nrcc-runtime-status/1.0", url); err != nil {
 		return status

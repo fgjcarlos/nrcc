@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveCircuit, isCircuitAtRest } from './changeCircuit';
+import { applyErrorMessage, deriveCircuit, isCircuitAtRest } from './changeCircuit';
 
 const base = { pendingCount: 2, invalidFields: [], reviewed: true, readOnly: false };
 
@@ -36,5 +36,21 @@ describe('isCircuitAtRest — the compact idle line', () => {
     expect(isCircuitAtRest(deriveCircuit({ ...rest, run: { status: 'succeeded', count: 1 } }))).toBe(false);
     expect(isCircuitAtRest(deriveCircuit({ ...rest, run: { status: 'failed', count: 1 } }))).toBe(false);
     expect(isCircuitAtRest(deriveCircuit({ ...rest, readOnly: true }))).toBe(false);
+  });
+});
+
+describe('deriveCircuit — server rejections keep their reason', () => {
+  it('shows the server message on the failed Validate step', () => {
+    const { steps } = deriveCircuit({
+      ...base,
+      run: { status: 'failed', count: 1, code: 'VALIDATION_ERROR', message: 'httpNodeCors origin must not be empty' },
+    });
+    expect(steps[2]).toMatchObject({ state: 'failed', code: 'VALIDATION_ERROR', message: 'httpNodeCors origin must not be empty' });
+  });
+
+  it('reads the message from an API error and ignores non-strings', () => {
+    expect(applyErrorMessage({ response: { data: { error: { code: 'VALIDATION_ERROR', message: 'bad origin' } } } })).toBe('bad origin');
+    expect(applyErrorMessage({ response: { data: { error: { message: 42 } } } })).toBeUndefined();
+    expect(applyErrorMessage(null)).toBeUndefined();
   });
 });
