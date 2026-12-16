@@ -48,6 +48,63 @@ func AdminSettingsPath(content string) (string, error) {
 	return AdminSettingsPathForRoot(root), nil
 }
 
+// SettingsDefineHTTPS reports whether settings.js defines a Node-RED `https`
+// listener: a top-level module.exports `https` property whose value is not
+// `false`, `null` or `undefined` (a block, a require() call or a function all
+// count). Node-RED then serves HTTPS on uiPort, so probes must use https.
+// Unparseable content reports false; AdminSettingsPath already surfaces that.
+func SettingsDefineHTTPS(content string) bool {
+	program, err := parser.ParseFile(nil, "settings.js", content, 0)
+	if err != nil {
+		return false
+	}
+	defined := false
+	for _, statement := range program.Body {
+		object := moduleExportsObject(statement)
+		if object == nil {
+			continue
+		}
+		for _, property := range object.Value {
+			if keyed, ok := property.(*ast.PropertyKeyed); ok && !keyed.Computed && literalKey(keyed.Key) == "https" {
+				defined = httpsValueEnabled(keyed.Value) // the last definition wins, as in JS
+			}
+		}
+	}
+	return defined
+}
+
+func httpsValueEnabled(expr ast.Expression) bool {
+	switch value := expr.(type) {
+	case *ast.BooleanLiteral:
+		return value.Value
+	case *ast.NullLiteral:
+		return false
+	case *ast.Identifier:
+		return value.Name.String() != "undefined"
+	}
+	return true
+}
+
+// AdminReadinessURL is the loopback admin `/settings` probe URL for the
+// given settings.js content: https when it defines a TLS listener, http
+// otherwise, under the declared httpAdminRoot.
+func AdminReadinessURL(port int, content string) (string, error) {
+	adminPath, err := AdminSettingsPath(content)
+	if err != nil {
+		return "", err
+	}
+	return ReadinessURL(SettingsDefineHTTPS(content), port, adminPath), nil
+}
+
+// ReadinessURL builds the loopback probe URL for an admin settings path.
+func ReadinessURL(https bool, port int, adminPath string) string {
+	scheme := "http"
+	if https {
+		scheme = "https"
+	}
+	return fmt.Sprintf("%s://127.0.0.1:%d%s", scheme, port, adminPath)
+}
+
 // AdminSettingsPathForRoot joins an httpAdminRoot value with the admin
 // `/settings` endpoint, normalizing slashes the way Node-RED does.
 func AdminSettingsPathForRoot(root string) string {
