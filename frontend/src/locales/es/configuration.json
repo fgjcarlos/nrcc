@@ -170,7 +170,8 @@
       "httpsCert": "La ruta es obligatoria",
       "httpsCA": "La ruta es obligatoria",
       "httpsPort": "Puerto fuera de rango",
-      "httpsPassphrase": "La frase de paso es demasiado corta"
+      "httpsPassphrase": "La frase de paso es demasiado corta",
+      "httpNodeCorsOrigins": "Orígenes CORS no válidos"
     },
     "queued": {
       "uiPort": "Puerto pendiente",

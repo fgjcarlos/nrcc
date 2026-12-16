@@ -909,6 +909,7 @@ describe('ConfigurationView (change circuit)', () => {
     await waitFor(() => expect(within(ready).getByText('Failed')).toBeInTheDocument());
     expect(within(ready).getByText('Readiness failed')).toBeInTheDocument();
     expect(within(ready).getByText('RUNTIME_READINESS_FAILED')).toBeInTheDocument();
+    expect(within(ready).getByText('Configuration apply failed because Node-RED did not become ready')).toBeInTheDocument();
     const [, , validate, backup, apply] = await circuitSteps();
     expect(within(validate).getByText('Closed')).toBeInTheDocument();
     expect(within(backup).getByText('Closed')).toBeInTheDocument();

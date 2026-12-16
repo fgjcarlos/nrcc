@@ -246,6 +246,11 @@ export function ChangeCircuit({
                         ))}
                       </p>
                     )}
+                    {s.message && (
+                      <p className="break-words text-xs text-ds-text-secondary" data-testid={`circuit-message-${s.id}`}>
+                        {s.message}
+                      </p>
+                    )}
                   </div>
                 </li>
               );

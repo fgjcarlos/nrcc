@@ -3,7 +3,7 @@ import type { HostStatus, NodeRedConfigFormData } from '@/shared/types';
 import type { NodeRedConfigResponse } from '../lib/configTransformers';
 import { configToFormData } from '../lib/configTransformers';
 import { INITIAL_FORM_DATA } from '../lib/initialFormData';
-import { validateConfigurationField } from '../lib/validateConfigurationField';
+import { validateConfigurationField, validateHttpNodeCorsOrigins } from '../lib/validateConfigurationField';
 
 /**
  * Six-element per-field header + safe-apply flow.
@@ -249,6 +249,11 @@ export function computeConfigurationDiff(
       restart,
       validation,
     };
+  }
+
+  const cors = validateHttpNodeCorsOrigins(formData);
+  if (cors.state === 'invalid' && fields.httpNodeCorsOrigins) {
+    fields.httpNodeCorsOrigins = { ...fields.httpNodeCorsOrigins, validation: cors };
   }
 
   // Aggregate pending + restart
