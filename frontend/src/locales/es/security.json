@@ -130,5 +130,6 @@
     "pathUnavailable": "{{nodeId}} (ruta no disponible)",
     "noneDiscovered": "ninguna detectada",
     "legacyUnavailable": "No se ha detectado ningún dashboard legacy, así que no se puede seleccionar."
-  }
+  },
+  "applied": "{{surface}} aplicado. Node-RED se reinició con la nueva configuración."
 }

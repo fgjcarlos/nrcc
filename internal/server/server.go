@@ -509,6 +509,10 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 			r.With(middleware.RequireAdmin).Delete("/{name}", libraryHandler.DeleteLibrary)
 			// Proxies the npm registry; unthrottled it is a registry enumeration oracle.
 			r.With(middleware.RateLimitIP(60, time.Hour)).Get("/{name}/check", libraryHandler.GetLibraryCheck)
+			// Registry and GitHub lookups are cached in the service for hours.
+			r.With(middleware.RateLimitIP(120, time.Hour)).Get("/updates", libraryHandler.GetLibraryUpdates)
+			r.With(middleware.RateLimitIP(120, time.Hour)).Get("/{name}/changelog", libraryHandler.GetLibraryChangelog)
+			r.With(middleware.RateLimitIP(5, time.Hour), middleware.RequireAdmin).Post("/{name}/update", libraryHandler.PostLibraryUpdate)
 		})
 
 		// Update routes

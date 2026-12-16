@@ -68,9 +68,51 @@ describe('SecuritySettings httpNodeCors card', () => {
   });
 
   it('keeps the existing TLS and credential controls alongside it', () => {
-    renderSecurity({ httpNodeCorsEnabled: true });
+    renderSecurity({ httpNodeCorsEnabled: true, httpsKey: '/etc/node-red/key.pem' });
     expect(screen.getByLabelText(/Credential Secret/)).toBeVisible();
     expect(screen.getByLabelText(/Private Key Path/)).toBeVisible();
     expect(screen.getByLabelText(/Certificate Path/)).toBeVisible();
+  });
+});
+
+describe('SecuritySettings TLS listener', () => {
+  const tls = enConfiguration.tls;
+
+  it('folds the listener behind one button while nothing is configured', async () => {
+    const user = userEvent.setup();
+    renderSecurity();
+    expect(screen.getByText(tls.notConfigured)).toBeVisible();
+    expect(screen.queryByLabelText(/Private Key Path/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: tls.configure }));
+    expect(screen.getByLabelText(/Private Key Path/)).toBeVisible();
+    expect(screen.queryByText(tls.notConfigured)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a configured certificate', { httpsCert: '/etc/node-red/cert.pem' }],
+    ['required HTTPS', { requireHttps: true }],
+    ['a non-default port', { httpsPort: 8443 }],
+  ])('opens on its own with %s', (_, overrides) => {
+    renderSecurity(overrides);
+    expect(screen.getByLabelText(/Private Key Path/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: tls.configure })).not.toBeInTheDocument();
+  });
+
+  it('opens on its own when a TLS field fails validation', () => {
+    render(
+      <SecuritySettings
+        settings={INITIAL_FORM_DATA}
+        onUpdate={vi.fn()}
+        fieldErrors={{ httpsKey: { state: 'invalid', message: 'x' } }}
+      />,
+    );
+    expect(screen.getByLabelText(/Private Key Path/)).toBeVisible();
+  });
+
+  it('labels the fields in Spanish when the locale is Spanish', async () => {
+    await i18n.changeLanguage('es');
+    renderSecurity({ requireHttps: true });
+    expect(screen.getByLabelText(/Ruta de la clave privada/)).toBeVisible();
+    expect(screen.getByText(/^Exigir HTTPS$/)).toBeVisible();
   });
 });

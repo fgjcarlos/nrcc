@@ -3,6 +3,7 @@ import { Trash2, UserPlus } from 'lucide-react';
 import { ConfirmationDialog } from '@/shared/components/ConfirmationDialog';
 import { StatusChip } from '@/shared/components/ui';
 import { useT } from '@/i18n';
+import { notify } from '@/shared/lib/notify';
 import { ReviewChangesPanel } from '@/features/configuration/components/ReviewChangesPanel';
 import {
   applySecurityPatch,
@@ -150,10 +151,11 @@ export function AdminAuthBoundaryCard({
     const result = await applySecurityPatch({ adminAuth }, expectedRevision);
     savingRef.current = false;
     setSaving(false);
-    // The circuit and its live region carry the outcome; no toast.
+    // The circuit in the sheet shows the steps; the toast confirms the outcome.
     review.settled(count, result);
     if (result.status === 'applied') {
       setEdits({});
+      notify.success(t('security:applied', { surface: t('security:adminAuthBoundary.title') }));
       onApplied();
     } else {
       setError(t(applyErrorKey(result.error?.status)));
@@ -188,6 +190,8 @@ export function AdminAuthBoundaryCard({
       title={title}
       summary={t('security:adminAuthBoundary.subtitle')}
       circuit={{ circuit: review.circuit, pendingCount: reviewEntries.length }}
+      dirty={Object.keys(edits).length > 0}
+      onDiscard={() => setEdits({})}
       status={
         <StatusChip
           variant={variant}

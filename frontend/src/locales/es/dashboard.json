@@ -63,7 +63,8 @@
       "empty": "Nada requiere tu atención ahora.",
       "severity": {
         "alarm": "Crítico",
-        "warn": "Aviso"
+        "warn": "Aviso",
+        "info": "Actualización"
       },
       "items": {
         "hostNotReady": {
@@ -105,6 +106,12 @@
           "title": "HTTPS no es obligatorio",
           "body": "Las contraseñas y los flujos pueden viajar sin cifrar por la red.",
           "action": "Revisar"
+        },
+        "libraryUpdates": {
+          "title_one": "{{count}} paquete se puede actualizar",
+          "title_other": "{{count}} paquetes se pueden actualizar",
+          "body": "Hay versiones más recientes en npm. Revisa qué cambia antes de actualizar.",
+          "action": "Ver actualizaciones"
         }
       }
     },

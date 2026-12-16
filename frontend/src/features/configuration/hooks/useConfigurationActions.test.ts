@@ -25,6 +25,8 @@ vi.mock('../services', () => ({
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from 'sonner';
+
 import { useConfigurationActions } from './useConfigurationActions';
 import { queryKeys } from '@/shared/lib/queryKeys';
 
@@ -75,5 +77,24 @@ describe('useConfigurationActions raw save', () => {
     await waitFor(() => {
       expect(mocks.saveRaw).toHaveBeenCalledWith('module.exports = {};\n', 'rev-42');
     });
+  });
+
+  it('confirms a raw editor save with a toast and leaves failures to the inline error', async () => {
+    const { result } = renderActions();
+    act(() => result.current.handleSaveRawSettings('module.exports = {};\n', 'rev-1'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('settings.js saved'));
+
+    mocks.saveRaw.mockRejectedValueOnce(new Error('stale revision'));
+    act(() => result.current.handleSaveRawSettings('module.exports = {};\n', 'rev-0'));
+    await waitFor(() => expect(result.current.saveRawSettingsMutation.isError).toBe(true));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('leaves the success message to a direct caller such as a preset', async () => {
+    const { result } = renderActions();
+    await act(async () => {
+      await result.current.saveRawSettingsMutation.mutateAsync({ content: 'module.exports = {};\n' });
+    });
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

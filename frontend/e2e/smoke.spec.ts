@@ -116,6 +116,7 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
       }
     })
     await page.goto('/node-red/libraries')
+    await page.getByRole('button', { name: 'Add local library' }).click()
     await page.getByLabel('Alias', { exact: true }).fill('smokeHelper')
     await page.getByLabel('Upload JavaScript file').setInputFiles({
       name: 'index.js',
@@ -123,6 +124,8 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
       buffer: Buffer.from('module.exports = true;'),
     })
     await page.getByRole('button', { name: 'Register local library' }).click()
+    await expect(page.getByText('smokeHelper registered.')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('cell', { name: 'smokeHelper', exact: true })).toBeVisible()
     expect(initialListStatus).toBe(200)
     expect(uploadBody).toContain('name="kind"\r\n\r\nsingle')
@@ -130,25 +133,33 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     expect(uploadBody).toContain('module.exports = true;')
   })
 
-  test('admin configures SFTP credentials and initializes/tests with browser API mocks', async ({ page }) => {
+  test('admin configures SFTP credentials in the Restic sheet and initializes/tests it', async ({ page }) => {
     await login(page)
     const restic = await installResticMocks(page)
     await page.goto('/backups')
-    await expect(page.getByRole('heading', { name: 'Off-host (Restic)' })).toBeVisible()
-    const username = page.getByLabel('Backend username')
+    await expect(page.getByRole('heading', { name: 'Off-host backups (Restic)' })).toBeVisible()
+    await expect(page.getByLabel('Backend username')).toHaveCount(0)
+    await page.getByTestId('restic-card').getByRole('button', { name: 'Configure' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Off-host backups (Restic)' })
+    const username = sheet.getByLabel('Backend username')
     await expect(username).toHaveValue('')
-    await expect(page.getByLabel('Backend password')).toHaveValue('')
-    await expect(page.getByLabel('SFTP private key')).toHaveValue('')
-    await expect(page.getByLabel('SFTP known hosts')).toHaveValue('')
+    await expect(sheet.getByLabel('Backend password')).toHaveValue('')
+    await expect(sheet.getByLabel('SFTP private key')).toHaveValue('')
+    await expect(sheet.getByLabel('SFTP known hosts')).toHaveValue('')
     await username.fill('backup-user')
-    await page.getByLabel('SFTP private key').fill('new-private-key')
-    await page.getByRole('button', { name: 'Save repository' }).click()
+    await sheet.getByLabel('SFTP private key').fill('new-private-key')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(page.getByText('Restic settings saved', { exact: false })).toBeVisible()
     await expect.poll(() => restic.saved.length).toBe(1)
     expect(restic.saved[0]).toMatchObject({ username: 'backup-user', sshPrivateKey: 'new-private-key' })
     expect(restic.saved[0]).not.toHaveProperty('backendPassword')
     expect(restic.saved[0]).not.toHaveProperty('sshKnownHosts')
-    await page.getByRole('button', { name: 'Initialize repository' }).click()
-    await page.getByRole('button', { name: 'Test connection' }).click()
+    await page.getByTestId('restic-card').getByRole('button', { name: 'Configure' }).click()
+    await sheet.getByRole('button', { name: 'Initialize repository' }).click()
+    await expect(page.getByText('Repository initialized')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Test connection' }).click()
+    await expect(page.getByText('Repository connection verified')).toBeVisible()
     await expect.poll(() => restic.actions).toEqual(['initialize', 'test'])
   })
 
@@ -189,6 +200,9 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     // ToggleField's label is not htmlFor-linked — match by visible text.
     await expect(page.getByText('Require HTTPS')).toBeVisible()
     await expect(page.getByText('TLS (HTTPS Listener)')).toBeVisible()
+    // With nothing configured the listener is folded behind one button.
+    await expect(page.getByLabel('Private Key Path')).toHaveCount(0)
+    await page.getByTestId('tls-configure').click()
     await expect(page.getByLabel('Private Key Path')).toBeVisible()
     await expect(page.getByLabel('Certificate Path')).toBeVisible()
     await expect(page.getByLabel('CA Bundle Path')).toBeVisible()
@@ -208,7 +222,7 @@ test.describe('NRCC smoke E2E flows with fixture API', () => {
     // Surfaces render collapsed; open admin auth first. Read-only mode
     // keeps the Save button mounted but disabled so the operator still
     // sees the action affordance.
-    await page.getByTestId('boundary-admin-auth').locator('summary').click()
+    await page.getByTestId('boundary-admin-auth-edit').click()
     await expect(page.getByRole('button', { name: 'Save admin auth' })).toBeDisabled()
   })
 

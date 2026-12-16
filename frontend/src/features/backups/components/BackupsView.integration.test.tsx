@@ -40,55 +40,80 @@ function renderView() {
   return queryClient;
 }
 
-const frequency = () => screen.getByLabelText(i18n.t('backups:scheduler.frequency'));
-const retention = (key: 'manual' | 'auto' | 'preRestore') => screen.getByLabelText(i18n.t(`backups:retention.${key}`));
 const saved: BackupConfig = { ...backupConfig, schedule: 'weekly', enabled: true, retentionManual: 7, retentionAuto: 14, retentionPreRestore: 3 };
+const tb = (key: string, options: Record<string, unknown> = {}) => i18n.t(`backups:${key}`, options);
 
-describe('BackupsView schedule draft against the server config', () => {
-  it('shows the server frequency and retention on first load', async () => {
+async function openSheet() {
+  const user = userEvent.setup();
+  const section = await screen.findByTestId('backup-schedule');
+  await waitFor(() => expect(within(section).getByRole('button', { name: tb('automatic.edit') })).toBeEnabled());
+  await user.click(within(section).getByRole('button', { name: tb('automatic.edit') }));
+  const sheet = await screen.findByRole('dialog', { name: tb('automatic.title') });
+  return { user, sheet };
+}
+
+describe('BackupsView schedule and retention', () => {
+  it('summarises the saved frequency and retention without showing the form', async () => {
     serveConfig(saved);
     renderView();
 
-    await waitFor(() => expect(frequency()).toHaveValue('weekly'));
-    // RetentionEditor copies its props into local state in an effect, one commit later.
-    await waitFor(() => expect(retention('manual')).toHaveValue(7));
-    expect(retention('auto')).toHaveValue(14);
-    expect(retention('preRestore')).toHaveValue(3);
+    await waitFor(() => expect(screen.getByTestId('backup-frequency')).toHaveTextContent(tb('scheduler.presets.weekly')));
+    expect(screen.getByTestId('backup-retention')).toHaveTextContent(tb('automatic.retentionSummary', { manual: 7, auto: 14, preRestore: 3 }));
+    expect(screen.queryByLabelText(tb('scheduler.frequency'))).not.toBeInTheDocument();
   });
 
-  it('keeps unsaved edits when a background refetch brings new server values', async () => {
+  it('edits in the sheet: a background refetch does not overwrite the draft', async () => {
     const state = serveConfig(saved);
     const queryClient = renderView();
-    await waitFor(() => expect(frequency()).toHaveValue('weekly'));
+    const { user, sheet } = await openSheet();
+    expect(within(sheet).getByLabelText(tb('retention.manual'))).toHaveValue(7);
 
-    await userEvent.setup().selectOptions(frequency(), 'hourly');
+    await user.selectOptions(within(sheet).getByLabelText(tb('scheduler.frequency')), 'hourly');
     state.config = { ...saved, schedule: 'daily', retentionManual: 9 };
-    const getsBefore = state.gets;
     await queryClient.refetchQueries({ queryKey: ['backups-config'] });
 
-    expect(state.gets).toBeGreaterThan(getsBefore);
-    expect(frequency()).toHaveValue('hourly');
-    expect(retention('manual')).toHaveValue(7);
+    expect(within(sheet).getByLabelText(tb('scheduler.frequency'))).toHaveValue('hourly');
+    expect(within(sheet).getByLabelText(tb('retention.manual'))).toHaveValue(7);
   });
 
-  it('matches the server after a save and keeps following later refetches', async () => {
+  it('saves schedule and retention together, closes the sheet and shows the new summary', async () => {
     const state = serveConfig(saved);
-    const queryClient = renderView();
-    await waitFor(() => expect(frequency()).toHaveValue('weekly'));
+    renderView();
+    const { user, sheet } = await openSheet();
 
-    const user = userEvent.setup();
-    await user.selectOptions(frequency(), 'hourly');
-    await user.click(screen.getByRole('button', { name: i18n.t('backups:scheduler.save') }));
+    await user.selectOptions(within(sheet).getByLabelText(tb('scheduler.frequency')), 'hourly');
+    const auto = within(sheet).getByLabelText(tb('retention.auto'));
+    await user.clear(auto);
+    await user.type(auto, '21');
+    await user.click(within(sheet).getByRole('button', { name: tb('automatic.save') }));
 
-    await waitFor(() => expect(state.config.schedule).toBe('hourly'));
-    await waitFor(() => expect(screen.getByText(i18n.t('common:saved'))).toBeInTheDocument());
-    expect(frequency()).toHaveValue('hourly');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(state.config).toMatchObject({ schedule: 'hourly', retentionAuto: 21, retentionManual: 7 });
+    await waitFor(() => expect(screen.getByTestId('backup-frequency')).toHaveTextContent(tb('scheduler.presets.hourly')));
+  });
 
-    // A clean draft adopts what the server reports next.
-    state.config = { ...state.config, schedule: 'daily', retentionAuto: 21 };
-    await queryClient.refetchQueries({ queryKey: ['backups-config'] });
-    await waitFor(() => expect(frequency()).toHaveValue('daily'));
-    await waitFor(() => expect(retention('auto')).toHaveValue(21));
+  it('lets a retention field be cleared and retyped, and blocks an invalid value', async () => {
+    serveConfig(saved);
+    renderView();
+    const { user, sheet } = await openSheet();
+    const manual = within(sheet).getByLabelText(tb('retention.manual'));
+    await user.clear(manual);
+    expect(within(sheet).getByText(tb('automatic.retentionInvalid'))).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: tb('automatic.save') })).toBeDisabled();
+    await user.type(manual, '45');
+    expect(manual).toHaveValue(45);
+    expect(within(sheet).getByRole('button', { name: tb('automatic.save') })).toBeEnabled();
+  });
+
+  it('keeps the sheet open when the save fails', async () => {
+    serveConfig(saved);
+    server.use(http.post('/api/backups/config', () => HttpResponse.json({ success: false, error: { code: 'INVALID', message: 'bad schedule' } }, { status: 400 })));
+    renderView();
+    const { user, sheet } = await openSheet();
+    await user.selectOptions(within(sheet).getByLabelText(tb('scheduler.frequency')), 'daily');
+    await user.click(within(sheet).getByRole('button', { name: tb('automatic.save') }));
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: tb('automatic.save') })).toBeEnabled());
+    expect(screen.getByRole('dialog', { name: tb('automatic.title') })).toBeInTheDocument();
   });
 });
 

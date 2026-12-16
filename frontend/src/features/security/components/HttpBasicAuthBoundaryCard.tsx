@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/shared/components/ConfirmationDialog';
 import { StatusChip } from '@/shared/components/ui';
 import { useT } from '@/i18n';
+import { notify } from '@/shared/lib/notify';
 import { ReviewChangesPanel } from '@/features/configuration/components/ReviewChangesPanel';
 import {
   applySecurityPatch,
@@ -58,6 +59,8 @@ export function HttpBasicAuthBoundaryCard({
 }: HttpBasicAuthBoundaryCardProps) {
   const { t } = useT();
   const [value, setValue] = useState<BasicAuthForm>({ user: '', pass: '' });
+  // The user last saved (from the server, or just applied): unsaved edits differ from it.
+  const [savedUser, setSavedUser] = useState('');
   const [saving, setSaving] = useState(false);
   // Synchronous guard: a same-tick double click must not start two applies.
   const savingRef = useRef(false);
@@ -85,6 +88,7 @@ export function HttpBasicAuthBoundaryCard({
       pass: '',
       storedPass: config?.pass,
     });
+    setSavedUser(config?.user ?? '');
     setError(undefined);
   }, [config]);
 
@@ -123,9 +127,12 @@ export function HttpBasicAuthBoundaryCard({
     const result = await applySecurityPatch(patch, expectedRevision);
     savingRef.current = false;
     setSaving(false);
-    // The circuit and its live region carry the outcome; no toast.
+    // The circuit in the sheet shows the steps; the toast confirms the outcome.
     review.settled(count, result);
     if (result.status === 'applied') {
+      setSavedUser(value.user);
+      setValue((current) => ({ ...current, pass: '' }));
+      notify.success(t('security:applied', { surface: t(i18n('title')) }));
       onApplied();
     } else {
       setError(t(applyErrorKey(result.error?.status)));
@@ -153,6 +160,8 @@ export function HttpBasicAuthBoundaryCard({
       title={t(i18n('title'))}
       summary={t(i18n('subtitle'))}
       circuit={{ circuit: review.circuit, pendingCount: reviewEntries.length }}
+      dirty={value.user !== savedUser || value.pass !== ''}
+      onDiscard={() => setValue({ user: savedUser, pass: '', storedPass: config?.pass })}
       status={
         <StatusChip
           variant={variant}

@@ -13,6 +13,10 @@ vi.mock('../hooks', () => ({
   useDashboardActions: vi.fn(),
 }))
 vi.mock('@/features/auth/hooks/useAuth', () => ({ useAuth: vi.fn() }))
+const libraryUpdates = vi.hoisted(() => ({ list: [] as { name: string; installed: string; latest: string; updateAvailable: boolean }[] }))
+vi.mock('@/features/libraries/services', () => ({
+  libraryService: { getUpdates: vi.fn(() => Promise.resolve(libraryUpdates.list)) },
+}))
 vi.mock('@/features/backups/services/resticBackupService', () => ({
   resticBackupService: { getStatus: vi.fn().mockResolvedValue({ enabled: true, snapshotCount: 9, repositorySizeBytes: 0 }) },
 }))
@@ -102,6 +106,19 @@ describe('DashboardView (direction A board)', () => {
   it('says nothing needs attention on a healthy instance', () => {
     renderDashboard(healthy())
     expect(screen.getByTestId('overview-attention')).toHaveTextContent('Nothing needs you right now.')
+  })
+
+  it('nudges an admin about package updates, last', async () => {
+    libraryUpdates.list = [
+      { name: 'a', installed: '1.0.0', latest: '1.1.0', updateAvailable: true },
+      { name: 'b', installed: '2.0.0', latest: '3.0.0', updateAvailable: true },
+      { name: 'c', installed: '1.0.0', latest: '1.0.0', updateAvailable: false },
+    ]
+    renderDashboard(healthy())
+    const item = await screen.findByTestId('attention-libraryUpdates')
+    expect(item).toHaveTextContent('2 packages can be updated')
+    expect(within(item).getByRole('link', { name: 'Review updates' })).toHaveAttribute('href', '/node-red/libraries')
+    libraryUpdates.list = []
   })
 
   it('lists risks with why they matter and the page that fixes them', () => {

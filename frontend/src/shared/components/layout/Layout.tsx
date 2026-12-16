@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -9,6 +9,8 @@ import { useBelowLg } from '@/shared/hooks/useBelowLg';
 import { MODAL_LAYER_Z_INDEX, useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
 import { useScrollLock } from '@/shared/hooks/useScrollLock';
 import { useT } from '@/i18n';
+
+const RAIL_COLLAPSED_KEY = 'sidebar-collapsed';
 
 /** Mobile navigation drawer: a modal with focus trap, Escape, scroll lock and focus return. */
 function NavDrawer({ onClose }: { onClose: () => void }) {
@@ -58,6 +60,10 @@ export function Layout() {
   // (or any navigation) closes it without an effect.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = belowLg && drawerPath === pathname;
+  const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem(RAIL_COLLAPSED_KEY) === 'true');
+  useEffect(() => {
+    localStorage.setItem(RAIL_COLLAPSED_KEY, String(railCollapsed));
+  }, [railCollapsed]);
 
   return (
     <div className="app-shell flex min-h-screen">
@@ -65,7 +71,7 @@ export function Layout() {
 
       {!belowLg && (
         <div className="sticky top-0 h-screen shrink-0">
-          <Sidebar />
+          <Sidebar collapsed={railCollapsed} />
         </div>
       )}
 
@@ -74,6 +80,8 @@ export function Layout() {
           compact={belowLg}
           navOpen={drawerOpen}
           onOpenNav={() => setDrawerPath(pathname)}
+          navCollapsed={railCollapsed}
+          onToggleNav={() => setRailCollapsed((current) => !current)}
         />
         <main
           id="main-content"
@@ -88,7 +96,7 @@ export function Layout() {
           ) : (
             <section
               data-testid="page-content-shell"
-              className="surface-panel min-h-[calc(100vh-7rem)] rounded-box border p-4 sm:p-6"
+              className="min-h-[calc(100vh-7rem)]"
             >
               <SectionNav />
               <Outlet />

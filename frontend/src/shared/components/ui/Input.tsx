@@ -8,6 +8,8 @@ export interface InputProps
   /** `true` marks the field invalid; a string is also rendered as its message. */
   error?: boolean | string;
   label?: string;
+  /** Help text under the control. */
+  hint?: string;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -15,6 +17,7 @@ export const Input = ({
   className,
   error,
   label,
+  hint,
   id,
   ref,
   type,
@@ -22,7 +25,7 @@ export const Input = ({
   'aria-invalid': ariaInvalid,
   ...props
 }: InputProps) => {
-  const field = useField({ id, label, error, 'aria-describedby': describedBy, 'aria-invalid': ariaInvalid });
+  const field = useField({ id, label, error, hint, 'aria-describedby': describedBy, 'aria-invalid': ariaInvalid });
 
   return (
     <FieldShell field={field} label={label}>
