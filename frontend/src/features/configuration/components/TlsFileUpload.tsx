@@ -34,7 +34,7 @@ export function TlsFileUpload({ kind, disabled, onUploaded }: TlsFileUploadProps
       const path = response.data.data?.path;
       if (response.data.success && path) {
         onUploaded(path);
-        notify.success(t('configuration:tls.uploaded', { path }));
+        notify.success(t('configuration:tls.uploaded', { filename: file.name, path }));
       } else {
         notify.error(response.data.error?.message, t('configuration:tls.uploadFailed'));
       }

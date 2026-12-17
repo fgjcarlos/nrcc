@@ -35,20 +35,21 @@ afterEach(async () => {
 
 describe('SecuritySettings TLS upload', () => {
   it.each([
-    ['key', 'httpsKey', '/data/tls/key.pem'],
-    ['cert', 'httpsCert', '/data/tls/cert.pem'],
-    ['ca', 'httpsCA', '/data/tls/ca.pem'],
+    ['key', 'httpsKey', '/data/tls/key-3fa9c1d2b4e6.pem'],
+    ['cert', 'httpsCert', '/data/tls/cert-3fa9c1d2b4e6.pem'],
+    ['ca', 'httpsCA', '/data/tls/ca-3fa9c1d2b4e6.pem'],
   ])('uploads the %s file and fills %s with the path Node-RED must use', async (kind, field, path) => {
     const user = userEvent.setup();
     uploadTlsFile.mockResolvedValueOnce(uploaded(kind, path));
     const onUpdate = renderTls();
-    const file = pem();
+    const file = pem('my-original.pem');
 
     await user.upload(screen.getByTestId(`tls-upload-input-${kind}`), file);
 
     await waitFor(() => expect(onUpdate).toHaveBeenCalledWith(field, path));
     expect(uploadTlsFile).toHaveBeenCalledWith(kind, file);
     expect(notify.success).toHaveBeenCalledTimes(1);
+    expect(notify.success).toHaveBeenCalledWith(`my-original.pem saved as ${path}. Apply to use it.`);
   });
 
   it('puts one upload button next to each path field and none next to the passphrase', () => {

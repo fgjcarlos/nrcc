@@ -111,6 +111,15 @@ export function validateHttpNodeCorsOrigins(form: NodeRedConfigFormData): Valida
 }
 
 /**
+ * Cross-field rule for requireHttps, mirroring validateCandidate in
+ * internal/service/config.go: the redirect needs a TLS listener.
+ */
+export function validateRequireHttps(form: NodeRedConfigFormData): ValidationResult {
+  if (!form.requireHttps || (form.httpsKey?.trim() && form.httpsCert?.trim())) return { state: 'valid' };
+  return { state: 'invalid', message: 'Needs a TLS key and certificate' };
+}
+
+/**
  * Heuristic: a field is "touched" if its value differs from the
  * raw-settings content (when present) or if it is currently invalid.
  * This prevents lighting up empty defaults as invalid before the

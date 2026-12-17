@@ -122,6 +122,9 @@ func TestSave_RoundTripsRequireHttps(t *testing.T) {
 
 	cfg := model.DefaultNodeRedConfig()
 	cfg.RequireHttps = true
+	// requireHttps is only valid with a TLS listener.
+	keyPath, certPath := writeTLSPair(t, t.TempDir())
+	cfg.Https = &model.HttpsConfig{Key: keyPath, Cert: certPath}
 	if err := svc.Save(cfg); err != nil {
 		t.Fatalf("Save: %v", err)
 	}

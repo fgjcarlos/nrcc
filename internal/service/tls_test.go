@@ -20,7 +20,7 @@ func TestStoreTLSFile_WritesPrivateFileUnderTLSDir(t *testing.T) {
 		t.Fatalf("StoreTLSFile: %v", err)
 	}
 
-	want := filepath.Join(dir, "tls", "key.pem")
+	want := filepath.Join(dir, "tls", tlsStoredName("key", pair.keyPEM))
 	if got != want {
 		t.Fatalf("path = %q, want the host path %q", got, want)
 	}
@@ -51,33 +51,174 @@ func TestStoreTLSFile_WritesPrivateFileUnderTLSDir(t *testing.T) {
 	}
 }
 
-func TestStoreTLSFile_UsesFixedNamesAndReplacesPreviousFile(t *testing.T) {
+func TestStoreTLSFile_UsesContentAddressedNamesPerKind(t *testing.T) {
 	dir := t.TempDir()
 	svc := NewIsolatedConfigService(dir)
 	first, second := newTLSTestPair(t), newTLSTestPair(t)
 
-	for kind, name := range map[string]string{"cert": "cert.pem", "ca": "ca.pem"} {
+	for kind, stem := range map[string]string{"cert": "cert", "ca": "ca"} {
 		got, err := svc.StoreTLSFile(kind, first.certPEM)
 		if err != nil {
 			t.Fatalf("StoreTLSFile(%s): %v", kind, err)
 		}
-		if filepath.Base(got) != name {
-			t.Errorf("%s stored as %q, want %q", kind, filepath.Base(got), name)
+		if want := tlsStoredName(stem, first.certPEM); filepath.Base(got) != want {
+			t.Errorf("%s stored as %q, want %q", kind, filepath.Base(got), want)
 		}
 	}
-	if _, err := svc.StoreTLSFile("cert", second.certPEM); err != nil {
-		t.Fatalf("replace cert: %v", err)
+	secondPath, err := svc.StoreTLSFile("cert", second.certPEM)
+	if err != nil {
+		t.Fatalf("second cert: %v", err)
+	}
+	if filepath.Base(secondPath) == tlsStoredName("cert", first.certPEM) {
+		t.Errorf("a different upload must get a different name, got %q", filepath.Base(secondPath))
 	}
 	// #nosec G304 -- path is rooted to t.TempDir().
-	stored, _ := os.ReadFile(filepath.Join(dir, "tls", "cert.pem"))
+	stored, _ := os.ReadFile(secondPath)
 	if string(stored) != string(second.certPEM) {
-		t.Errorf("a second upload must replace the file")
+		t.Errorf("the new path must hold the new content")
 	}
 	entries, _ := os.ReadDir(filepath.Join(dir, "tls"))
 	for _, entry := range entries {
 		if strings.HasPrefix(entry.Name(), ".") {
 			t.Errorf("temporary file left behind: %s", entry.Name())
 		}
+	}
+}
+
+func tlsFileExists(t *testing.T, p string) bool {
+	t.Helper()
+	_, err := os.Stat(p)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return err == nil
+}
+
+// An upload never replaces the file the stored configuration points at.
+func TestStoreTLSFile_KeepsTheReferencedFileByteIdentical(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	original := newTLSTestPair(t)
+	https := configureTLSPair(t, svc, dir, original)
+
+	next, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next == https.Key {
+		t.Fatalf("the new upload reused the active path %q", next)
+	}
+	// #nosec G304 -- path is rooted to t.TempDir().
+	got, err := os.ReadFile(https.Key)
+	if err != nil || string(got) != string(original.keyPEM) {
+		t.Fatalf("the active file changed or vanished (err=%v)", err)
+	}
+}
+
+func TestStoreTLSFile_PrunesAnUnreferencedOlderUploadOfTheSameKind(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	first, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tlsFileExists(t, first) {
+		t.Errorf("the unreferenced older upload must be pruned: %s", first)
+	}
+	if !tlsFileExists(t, second) {
+		t.Errorf("the new upload must stay: %s", second)
+	}
+}
+
+func TestStoreTLSFile_KeepsAReferencedLegacyFixedNameFile(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	pair := newTLSTestPair(t)
+	tlsDir := filepath.Join(dir, "tls")
+	if err := os.MkdirAll(tlsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacyKey := writeTLSFixture(t, tlsDir, "key"+".pem", pair.keyPEM)
+	legacyCert := writeTLSFixture(t, tlsDir, "cert"+".pem", pair.certPEM)
+	cfg := model.DefaultNodeRedConfig()
+	cfg.Https = &model.HttpsConfig{Key: legacyKey, Cert: legacyCert}
+	if err := svc.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM); err != nil {
+		t.Fatal(err)
+	}
+	if !tlsFileExists(t, legacyKey) || !tlsFileExists(t, legacyCert) {
+		t.Fatalf("referenced legacy fixed-name files must be kept")
+	}
+
+	// Once the configuration moves on, the legacy key is an ordinary stale upload.
+	cfg = model.DefaultNodeRedConfig()
+	if err := svc.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM); err != nil {
+		t.Fatal(err)
+	}
+	if tlsFileExists(t, legacyKey) {
+		t.Errorf("an unreferenced legacy file is pruned like any stored upload")
+	}
+	if !tlsFileExists(t, legacyCert) {
+		t.Errorf("a file of another kind must never be pruned by a key upload")
+	}
+}
+
+func TestStoreTLSFile_NeverRemovesOtherKindsOrForeignFiles(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	pair := newTLSTestPair(t)
+	tlsDir := filepath.Join(dir, "tls")
+	other, err := svc.StoreTLSFile("cert", pair.certPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep := []string{
+		other,
+		writeTLSFixture(t, tlsDir, "my-cert.pem", pair.certPEM),
+		writeTLSFixture(t, tlsDir, "key-notes.pem", pair.keyPEM),
+		writeTLSFixture(t, tlsDir, "key-0123456789ab.txt", pair.keyPEM),
+		writeTLSFixture(t, tlsDir, "key-0123456789zz.pem", pair.keyPEM),
+		writeTLSFixture(t, tlsDir, "keyring.pem", pair.keyPEM),
+	}
+
+	if _, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range keep {
+		if !tlsFileExists(t, p) {
+			t.Errorf("%s must never be removed", filepath.Base(p))
+		}
+	}
+}
+
+func TestStoreTLSFile_SameContentTwiceYieldsTheSamePath(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewIsolatedConfigService(dir)
+	pair := newTLSTestPair(t)
+
+	first, err := svc.StoreTLSFile("key", pair.keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.StoreTLSFile("key", pair.keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != second {
+		t.Errorf("same content gave %q then %q", first, second)
+	}
+	if !tlsFileExists(t, second) {
+		t.Errorf("the re-uploaded file must exist")
 	}
 }
 
@@ -119,14 +260,16 @@ func TestStoreTLSFile_DockerReturnsTheContainerPath(t *testing.T) {
 		return model.NodeRedEnvironment{Detected: true, Mode: model.InstallationModeDocker, UserDir: dir}
 	}
 
-	got, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM)
+	pair := newTLSTestPair(t)
+	got, err := svc.StoreTLSFile("key", pair.keyPEM)
 	if err != nil {
 		t.Fatalf("StoreTLSFile: %v", err)
 	}
-	if got != "/data/tls/key.pem" {
-		t.Fatalf("path = %q, want the container path /data/tls/key.pem", got)
+	name := tlsStoredName("key", pair.keyPEM)
+	if got != "/data/tls/"+name {
+		t.Fatalf("path = %q, want the container path /data/tls/%s", got, name)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "tls", "key.pem")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "tls", name)); err != nil {
 		t.Fatalf("the file must live in the host dataDir: %v", err)
 	}
 }

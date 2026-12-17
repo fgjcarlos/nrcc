@@ -177,7 +177,7 @@
       "httpNodeRoot": "Must start with /",
       "disableEditor": "Invalid editor toggle",
       "credentialSecret": "Secret is too short",
-      "requireHttps": "Invalid HTTPS toggle",
+      "requireHttps": "Needs a TLS key and certificate",
       "httpsKey": "Path is required",
       "httpsCert": "Path is required",
       "httpsCA": "Path is required",
@@ -391,7 +391,7 @@
     "misc": "Miscellaneous"
   },
   "tls": {
-    "description": "Upload each PEM file here, or enter the path of a file Node-RED can read. Uploaded files are stored privately by NRCC and included in backups. Node-RED reads each file at startup and must be restarted for changes to take effect.",
+    "description": "Upload each PEM file here, or enter the path of a file Node-RED can read. Each upload is stored privately by NRCC under its own name and included in backups. Node-RED keeps using the current file until you apply the new path. Node-RED reads each file at startup and must be restarted for changes to take effect.",
     "notConfigured": "Node-RED serves plain HTTP. Add a certificate to serve the editor and flows over HTTPS.",
     "configure": "Configure HTTPS",
     "upload": "Upload",
@@ -400,7 +400,7 @@
       "cert": "Upload certificate file",
       "ca": "Upload CA bundle file"
     },
-    "uploaded": "Uploaded. The path is now {{path}}.",
+    "uploaded": "{{filename}} saved as {{path}}. Apply to use it.",
     "uploadFailed": "Could not upload the TLS file",
     "tooLarge": "The file must be under 256 KB"
   },
