@@ -11,7 +11,7 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/pterm/pterm v0.12.84
 	github.com/robfig/cron/v3 v3.0.1
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 )
 
 require (
