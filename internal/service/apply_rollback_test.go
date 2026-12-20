@@ -706,3 +706,54 @@ func readAll(t *testing.T, r interface{ Read(p []byte) (int, error) }) []byte {
 		}
 	}
 }
+
+// TestExecuteRollback_FailedSnapshotRedactsSecrets pins that the post-mortem
+// sibling keeps the rejected candidate for diagnosis without the write-only
+// secrets, and stays private (0600).
+func TestExecuteRollback_FailedSnapshotRedactsSecrets(t *testing.T) {
+	dir := t.TempDir()
+	backupPath := filepath.Join(dir, "settings-20260101-000000.js.bak")
+	activePath := filepath.Join(dir, "settings.js")
+	const secret, passphrase = "candidate-credential-secret", "candidate-key-passphrase"
+	failed := "module.exports = {\n  uiPort: 9999,\n  credentialSecret: \"" + secret + "\",\n" +
+		"  https: {\n    passphrase: \"" + passphrase + "\",\n  },\n  flowFile: \"flows.json\",\n};\n"
+	if err := os.WriteFile(backupPath, []byte("module.exports = { uiPort: 1880 };\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(activePath, []byte(failed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ExecuteRollback(context.Background(), RollbackRequest{
+		BackupPath: backupPath, ActivePath: activePath, Stage: RollbackStageRestart,
+		Adapter: &fakeAdapter{name: AdapterNameNativeBinary}, AuditHook: (&recordingRollbackHook{}).Log,
+	}); err != nil {
+		t.Fatalf("ExecuteRollback: %v", err)
+	}
+	siblings, err := filepath.Glob(activePath + ".failed-*")
+	if err != nil || len(siblings) != 1 {
+		t.Fatalf("failed snapshots = %v (err=%v), want exactly one", siblings, err)
+	}
+	// #nosec G304 -- the sibling lives in t.TempDir().
+	raw, err := os.ReadFile(siblings[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(raw)
+	for _, leaked := range []string{secret, passphrase} {
+		if strings.Contains(got, leaked) {
+			t.Errorf("failed snapshot leaks %q:\n%s", leaked, got)
+		}
+	}
+	if !strings.Contains(got, model.RedactedSecret) {
+		t.Errorf("failed snapshot carries no redaction marker:\n%s", got)
+	}
+	for _, kept := range []string{"  uiPort: 9999,\n", "  flowFile: \"flows.json\",\n"} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("non-secret line %q changed:\n%s", kept, got)
+		}
+	}
+	info, err := os.Stat(siblings[0])
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("snapshot mode = %v (err=%v), want 0600", info.Mode().Perm(), err)
+	}
+}

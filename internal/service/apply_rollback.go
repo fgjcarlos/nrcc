@@ -176,7 +176,7 @@ func ExecuteRollback(ctx context.Context, req RollbackRequest) error {
 			"apply_rollback_failed_sibling_error": siblingErr.Error(),
 		})
 	default:
-		if err := copyFileExclusive(req.ActivePath, failedSibling); err != nil {
+		if err := copyFileExclusive(req.ActivePath, failedSibling, RedactSettingsContent); err != nil {
 			// Best-effort: a missing live file is normal on the very
 			// first apply. We log via audit meta but do not abort the
 			// rollback — the operator still needs the prior settings.js
@@ -269,12 +269,14 @@ func restoreSnapshotContext(ctx context.Context, backupPath, activePath string) 
 	return AtomicWriteSettings(ctx, activePath, string(data))
 }
 
-// copyFileExclusive copies src to dst, preserving the source mode. The
-// destination is created exclusively: an existing artifact is never
-// overwritten. The function returns nil when src does not
+// copyFileExclusive copies src to dst through transform, preserving the source
+// mode. The failed snapshot passes RedactSettingsContent so the write-only
+// secrets (credentialSecret, https passphrase, auth blocks) never reach the
+// post-mortem artifact. The destination is created exclusively: an existing
+// artifact is never overwritten. The function returns nil when src does not
 // exist (the post-apply file may be a first-write case). Any other error
 // is wrapped with the offending path.
-func copyFileExclusive(src, dst string) error {
+func copyFileExclusive(src, dst string, transform func(string) string) error {
 	info, err := os.Stat(src)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -294,7 +296,7 @@ func copyFileExclusive(src, dst string) error {
 	if mode == 0 {
 		mode = 0o600
 	}
-	return writeFileExclusive(dst, data, mode)
+	return writeFileExclusive(dst, []byte(transform(string(data))), mode)
 }
 
 // failedSiblingPath builds the name of the post-mortem sibling that keeps
