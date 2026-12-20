@@ -125,5 +125,6 @@ func (c *ApplyCoordinator) applyRuntime(ctx context.Context, req ApplyRequest) (
 		return ApplyResult{}, &ApplyError{Stage: ApplyStageReady, Cause: err, Path: req.Path, Request: req}
 	}
 	c.apply.emit(req, "apply.success", ApplyStageReady, "ok", nil)
+	c.apply.configSvc.pruneAfterApply(state)
 	return result, nil
 }

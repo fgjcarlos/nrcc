@@ -225,6 +225,7 @@ func (c *ApplyCoordinator) ApplyWithTransaction(ctx context.Context, req ApplyRe
 		}
 		if err == nil && state != nil {
 			result.Configuration = state.Committed
+			c.apply.configSvc.pruneAfterApply(state)
 		}
 		if err != nil {
 			// ApplyService.Apply already emitted the apply.failure
