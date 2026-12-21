@@ -39,6 +39,7 @@ var (
 // resolves inside it, so a symlink can never lead a write out of the tree.
 func (s *ConfigService) openDataRoot() (*os.Root, error) {
 	dir := filepath.Dir(s.tlsDir())
+	// #nosec G703 -- dir is the NRCC-owned data directory, not request input.
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("create data directory: %w", err)
 	}
@@ -222,14 +223,72 @@ func (s *ConfigService) pruneTLSFiles(tlsRoot *os.Root, stem, keep string) {
 	if err != nil {
 		return
 	}
-	referenced := map[string]bool{keep: true}
-	if cfg.Https != nil {
-		for _, p := range []string{cfg.Https.Key, cfg.Https.Cert, cfg.Https.CA} {
-			if p != "" {
-				referenced[path.Base(filepath.ToSlash(p))] = true
+	referenced := httpsTLSNames(cfg.Https)
+	referenced[keep] = true
+	removeStoredTLSFiles(tlsRoot, func(name string) bool { return isStoredTLSName(stem, name) && !referenced[name] })
+}
+
+// pruneSwitchedTLSFiles removes the stored files previous referenced and
+// committed no longer does, after a configuration switching https paths was
+// saved or applied. Files neither configuration references (an upload staged
+// for a later apply) are kept. Best effort: a failure leaves the files for
+// the next prune.
+func (s *ConfigService) pruneSwitchedTLSFiles(previous, committed *model.HttpsConfig) {
+	switched := httpsTLSNames(previous)
+	for name := range httpsTLSNames(committed) {
+		delete(switched, name)
+	}
+	if len(switched) == 0 {
+		return
+	}
+	dataRoot, err := s.openDataRoot()
+	if err != nil {
+		return
+	}
+	defer func() { _ = dataRoot.Close() }()
+	tlsRoot, err := openPrivateTLSRoot(dataRoot)
+	if err != nil {
+		return
+	}
+	defer func() { _ = tlsRoot.Close() }()
+	removeStoredTLSFiles(tlsRoot, func(name string) bool {
+		if !switched[name] {
+			return false
+		}
+		for _, stem := range tlsFileStems {
+			if isStoredTLSName(stem, name) {
+				return true
 			}
 		}
+		return false
+	})
+}
+
+// pruneAfterApply prunes against the configuration a successful structured
+// apply committed.
+func (s *ConfigService) pruneAfterApply(state *StructuredApplyInput) {
+	if state != nil {
+		s.pruneSwitchedTLSFiles(state.Previous.Https, state.Committed.Https)
 	}
+}
+
+// httpsTLSNames is the set of file base names an https block references.
+func httpsTLSNames(https *model.HttpsConfig) map[string]bool {
+	names := map[string]bool{}
+	if https == nil {
+		return names
+	}
+	for _, p := range []string{https.Key, https.Cert, https.CA} {
+		if p != "" {
+			names[path.Base(filepath.ToSlash(p))] = true
+		}
+	}
+	return names
+}
+
+// removeStoredTLSFiles removes every regular file of tlsRoot that remove
+// selects. Failures are ignored: pruning is best effort.
+func removeStoredTLSFiles(tlsRoot *os.Root, remove func(name string) bool) {
 	dir, err := tlsRoot.Open(".")
 	if err != nil {
 		return
@@ -240,9 +299,8 @@ func (s *ConfigService) pruneTLSFiles(tlsRoot *os.Root, stem, keep string) {
 		return
 	}
 	for _, entry := range entries {
-		name := entry.Name()
-		if entry.Type().IsRegular() && isStoredTLSName(stem, name) && !referenced[name] {
-			_ = tlsRoot.Remove(name)
+		if entry.Type().IsRegular() && remove(entry.Name()) {
+			_ = tlsRoot.Remove(entry.Name())
 		}
 	}
 }

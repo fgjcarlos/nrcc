@@ -493,7 +493,10 @@ export interface paths {
          *     uses: settings.js only changes to the new path when the configuration
          *     is applied. Uploading the same content again returns the same path.
          *     Older uploads of the same kind that the stored configuration no longer
-         *     references are removed. The file is checked for PEM structure: a key upload needs a
+         *     references are removed. When a save or apply switches the `https`
+         *     paths, the stored files the previous configuration referenced and the
+         *     new one does not are removed too; uploads staged for a later apply are
+         *     kept. The file is checked for PEM structure: a key upload needs a
          *     private key block, a certificate or CA upload only certificates that
          *     parse. Maximum file size is 256 KiB; the form field name must be
          *     `file`. The files are included in backups.

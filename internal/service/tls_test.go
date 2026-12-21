@@ -162,6 +162,13 @@ func TestStoreTLSFile_KeepsAReferencedLegacyFixedNameFile(t *testing.T) {
 	if err := svc.Save(cfg); err != nil {
 		t.Fatal(err)
 	}
+	if tlsFileExists(t, legacyKey) || tlsFileExists(t, legacyCert) {
+		t.Fatalf("a save that drops the https block prunes the legacy files it stopped referencing")
+	}
+	// Stale legacy files that reappear (for example from a restored backup)
+	// are pruned by the next upload of their own kind only.
+	writeTLSFixture(t, tlsDir, filepath.Base(legacyKey), pair.keyPEM)
+	writeTLSFixture(t, tlsDir, filepath.Base(legacyCert), pair.certPEM)
 	if _, err := svc.StoreTLSFile("key", newTLSTestPair(t).keyPEM); err != nil {
 		t.Fatal(err)
 	}

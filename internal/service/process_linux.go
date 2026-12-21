@@ -243,6 +243,7 @@ func closedChan() chan struct{} {
 
 // isPortInUse checks if a TCP port is already bound on localhost.
 func isPortInUse(port string) bool {
+	// #nosec G704 -- the host is fixed loopback and the caller passes a port that already parsed as an integer.
 	conn, err := net.DialTimeout("tcp", "localhost:"+port, time.Second)
 	if err != nil {
 		return false

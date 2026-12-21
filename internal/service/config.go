@@ -192,6 +192,7 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 			parsedHTTPS = base.Https
 		}
 	}
+	var previousHTTPS *model.HttpsConfig
 	committed, err := s.Update(func(current *model.NodeRedConfig) error {
 		candidate := cfg
 		preserveAdminAuthPasswords(current, &candidate)
@@ -211,7 +212,7 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 		if err := s.validateSubmitted(candidate, cfg.Logging); err != nil {
 			return err
 		}
-		previousHTTPS := current.Https
+		previousHTTPS = current.Https
 		if !existed {
 			previousHTTPS = parsedHTTPS
 		}
@@ -238,6 +239,7 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 	if _, err := s.writeSettingsFile(s.renderSettings(committed), false); err != nil {
 		return fmt.Errorf("config JSON committed but settings.js update failed: %w", err)
 	}
+	s.pruneSwitchedTLSFiles(previousHTTPS, committed.Https)
 	return nil
 }
 
