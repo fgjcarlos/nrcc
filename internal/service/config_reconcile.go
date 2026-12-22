@@ -227,8 +227,8 @@ func reconcileConfigWithSource(current, parsed model.NodeRedConfig, content stri
 // declaredSourceKeys reports which managed keys the source declares.
 //
 // The sandbox export is authoritative when the source could be evaluated: it
-// knows the exact top-level keys. The regex scan is the fallback for a
-// source the sandbox could not evaluate.
+// knows the exact top-level keys. The parsed source is the fallback for a
+// source the sandbox could not evaluate, such as one that reads process.env.
 func declaredSourceKeys(content string, exported map[string]any) map[string]bool {
 	declared := make(map[string]bool, len(reconcilableSourceKeys))
 	if exported != nil {
@@ -239,10 +239,7 @@ func declaredSourceKeys(content string, exported map[string]any) map[string]bool
 		}
 		return declared
 	}
-	for _, match := range sourceKeyPattern.FindAllStringSubmatch(content, -1) {
-		declared[match[1]] = true
-	}
-	return declared
+	return newSettingsSource(content).declaredKeys()
 }
 
 // mergeEnvVars adopts the values the source declares for the environment

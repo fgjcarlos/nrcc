@@ -280,8 +280,8 @@ func TestParseCredentialSecretFromJS(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := parseCredentialSecretFromJS(tc.body); got != tc.want {
-				t.Fatalf("parseCredentialSecretFromJS(%q) = %q, want %q", tc.body, got, tc.want)
+			if got := newSettingsSource(tc.body).credentialSecret(); got != tc.want {
+				t.Fatalf("credentialSecret(%q) = %q, want %q", tc.body, got, tc.want)
 			}
 		})
 	}

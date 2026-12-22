@@ -689,7 +689,7 @@ func TestConfigService_RenderSettingsJS_WithAdminAuth(t *testing.T) {
 func TestParseStringFromJS_Valid(t *testing.T) {
 	content := `module.exports = { httpAdminRoot: '/admin', uiHost: '0.0.0.0' }`
 
-	result := parseStringFromJS(content, "httpAdminRoot", "default")
+	result := newSettingsSource(content).stringValue("httpAdminRoot", "default")
 
 	if result != "/admin" {
 		t.Errorf("Expected '/admin', got %q", result)
@@ -699,7 +699,7 @@ func TestParseStringFromJS_Valid(t *testing.T) {
 func TestParseStringFromJS_Fallback(t *testing.T) {
 	content := `module.exports = { port: 1880 }`
 
-	result := parseStringFromJS(content, "notfound", "fallback")
+	result := newSettingsSource(content).stringValue("notfound", "fallback")
 
 	if result != "fallback" {
 		t.Errorf("Expected 'fallback', got %q", result)
@@ -709,7 +709,7 @@ func TestParseStringFromJS_Fallback(t *testing.T) {
 func TestParseIntFromJS_Valid(t *testing.T) {
 	content := `module.exports = { uiPort: 3000 }`
 
-	result := parseIntFromJS(content, "uiPort", 1880)
+	result := newSettingsSource(content).intValue("uiPort", 1880)
 
 	if result != 3000 {
 		t.Errorf("Expected 3000, got %d", result)
@@ -719,7 +719,7 @@ func TestParseIntFromJS_Valid(t *testing.T) {
 func TestParseIntFromJS_Fallback(t *testing.T) {
 	content := `module.exports = { port: 'abc' }`
 
-	result := parseIntFromJS(content, "port", 1880)
+	result := newSettingsSource(content).intValue("port", 1880)
 
 	if result != 1880 {
 		t.Errorf("Expected 1880, got %d", result)
@@ -729,7 +729,7 @@ func TestParseIntFromJS_Fallback(t *testing.T) {
 func TestParseBoolFromJS_True(t *testing.T) {
 	content := `module.exports = { disableEditor: true }`
 
-	result := parseBoolFromJS(content, "disableEditor", false)
+	result := newSettingsSource(content).boolValue("disableEditor", false)
 
 	if !result {
 		t.Error("Expected true")
@@ -739,7 +739,7 @@ func TestParseBoolFromJS_True(t *testing.T) {
 func TestParseBoolFromJS_False(t *testing.T) {
 	content := `module.exports = { projectsEnabled: false }`
 
-	result := parseBoolFromJS(content, "projectsEnabled", true)
+	result := newSettingsSource(content).boolValue("projectsEnabled", true)
 
 	if result {
 		t.Error("Expected false")
@@ -1010,9 +1010,9 @@ func TestParseProjectsEnabledFromJS_FixedRegex(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := parseProjectsEnabledFromJS(tt.content, false)
+			result := newSettingsSource(tt.content).projectsEnabled(false)
 			if result != tt.expected {
-				t.Errorf("parseProjectsEnabledFromJS() got %v, want %v", result, tt.expected)
+				t.Errorf("projectsEnabled() got %v, want %v", result, tt.expected)
 			}
 		})
 	}
