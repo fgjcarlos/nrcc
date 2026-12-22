@@ -17,8 +17,7 @@
     "savingRaw": "Saving settings.js...",
     "lockedBadge": "Locked. Select \"Unlock to edit settings.js\" to edit the file directly; a backup is taken before any write.",
     "cancelEdit": "Cancel",
-    "directEdit": "Direct edit · bypasses the change circuit (no diff review)",
-    "parseError": "Invalid settings.js: {{message}}"
+    "directEdit": "Direct edit · bypasses the change circuit (no diff review)"
   },
   "preset": {
     "confirmApply": "Apply preset",

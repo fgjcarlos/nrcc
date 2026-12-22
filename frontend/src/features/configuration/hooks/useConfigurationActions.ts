@@ -62,10 +62,15 @@ export function useConfigurationActions() {
    * operator opened. The backend rejects a stale write with 409
    * SETTINGS_REVISION_CONFLICT instead of overwriting newer source.
    */
-  const handleSaveRawSettings = (content: string, expectedRevision?: string) => {
+  const handleSaveRawSettings = (content: string, expectedRevision?: string, onSaved?: () => void) => {
     saveRawSettingsMutation.mutate(
       { content, expectedRevision },
-      { onSuccess: () => notify.success(t('configuration:rawSaved')) },
+      {
+        onSuccess: () => {
+          notify.success(t('configuration:rawSaved'));
+          onSaved?.();
+        },
+      },
     );
   };
 

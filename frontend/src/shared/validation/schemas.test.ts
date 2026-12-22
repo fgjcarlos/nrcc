@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   passwordSchema,
   dotenvSchema,
-  settingsRawSchema,
   formatZodIssues,
 } from './schemas';
 
@@ -91,34 +90,6 @@ describe('dotenvSchema', () => {
   it('accepts keys with dots', () => {
     const result = dotenvSchema.safeParse('app.config.value=42');
     expect(result.success).toBe(true);
-  });
-});
-
-describe('settingsRawSchema', () => {
-  it('accepts a simple module.exports', () => {
-    const content = `module.exports = { uiPort: 1880 };`;
-    expect(settingsRawSchema.safeParse(content).success).toBe(true);
-  });
-
-  it('accepts a typical settings.js with adminAuth', () => {
-    const content = `module.exports = {
-      uiPort: 1880,
-      adminAuth: {
-        type: 'credentials',
-        users: [{ username: 'admin', password: 'hash', permissions: '*' }],
-      },
-    };`;
-    expect(settingsRawSchema.safeParse(content).success).toBe(true);
-  });
-
-  it('rejects malformed JavaScript', () => {
-    const result = settingsRawSchema.safeParse('module.exports = {');
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects unterminated string', () => {
-    const result = settingsRawSchema.safeParse('module.exports = "open string');
-    expect(result.success).toBe(false);
   });
 });
 
