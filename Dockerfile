@@ -64,10 +64,10 @@ RUN apk add --no-cache bzip2 && \
     bunzip2 -c "/tmp/${restic_asset}" > /build/restic && \
     chmod 755 /build/restic
 
-# ref: nodered/node-red:5.0.4-24-minimal — community image, pinned to
+# ref: nodered/node-red:<version>-24-minimal — community image, pinned to
 # digest. Dependabot (docker ecosystem, weekly) bumps the digest when
 # upstream changes.
-FROM nodered/node-red:5.0.10-24-minimal@sha256:a708670129c72ea50d48a6f31bee2f7f8fc61bd0502807e68e861db878e3d111 AS runtime
+FROM nodered/node-red:5.0.12-24-minimal@sha256:d76ce806dc53d397bd9ea88dc09db3d899cc9dc637d45a009c72a54371b9a094 AS runtime
 # Same build argument as the go-builder stage: the label must agree with
 # the version embedded in the binary.
 ARG VERSION=dev
