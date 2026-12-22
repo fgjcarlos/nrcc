@@ -76,7 +76,8 @@ func (s settingsSource) stringValue(key, fallback string) string {
 }
 
 func (s settingsSource) intValue(key string, fallback int) int {
-	text, ok := "", false
+	var text string
+	var ok bool
 	if s.object != nil {
 		var literal *ast.NumberLiteral
 		if literal, ok = declaredDefault(s.property(key)).(*ast.NumberLiteral); ok {
