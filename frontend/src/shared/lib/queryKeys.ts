@@ -3,6 +3,7 @@ import type { QueryClientConfig } from '@tanstack/react-query';
 export const queryKeys = {
   auth: {
     status: ['authStatus'] as const,
+    mfa: ['auth', 'mfa'] as const,
     users: ['users'] as const,
   },
   backups: {

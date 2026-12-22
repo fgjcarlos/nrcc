@@ -167,7 +167,8 @@ func (s *MfaService) sealSecret(row *model.MfaEnrollment) error {
 // If the user already has an active enrollment this returns
 // ErrMfaAlreadyEnrolled. To re-enroll, disable the existing one first.
 func (s *MfaService) BeginEnrollment(userID string) (secret, otpauthURL string, err error) {
-	if s.authSvc.GetUserByID(userID) == nil {
+	user := s.authSvc.GetUserByID(userID)
+	if user == nil {
 		return "", "", ErrMfaUserNotFound
 	}
 	if s.encryptionKey == "" {
@@ -176,7 +177,7 @@ func (s *MfaService) BeginEnrollment(userID string) (secret, otpauthURL string, 
 
 	key, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      MfaIssuer,
-		AccountName: accountNameFor(userID),
+		AccountName: MfaAccountPrefix + user.Username,
 		Period:      MfaOtpPeriod,
 		Digits:      otp.DigitsSix,
 		Algorithm:   otp.AlgorithmSHA1,
@@ -458,6 +459,9 @@ func (s *MfaService) VerifyAndIssueSession(token, code string) (*model.CCUser, s
 func (s *MfaService) verifyCodeForUser(userID, code string) (string, error) {
 	if recoveryCodePattern.MatchString(code) {
 		ok, err := s.ConsumeRecoveryCode(userID, code)
+		if errors.Is(err, ErrMfaRecoveryCodeUsed) {
+			return "", ErrMfaInvalidCode
+		}
 		if err != nil {
 			return "", err
 		}
@@ -606,10 +610,6 @@ func findEnrollment(data model.MfaStore, userID string) *model.MfaEnrollment {
 		}
 	}
 	return nil
-}
-
-func accountNameFor(userID string) string {
-	return MfaAccountPrefix + userID
 }
 
 func validCodeFormat(code string) bool {

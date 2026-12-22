@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useT } from '@/i18n';
 import { Button, Input } from '@/shared/components/ui';
-import { AuthAlert, AuthPage } from './LoginView';
+import { AuthAlert, AuthPage } from './AuthPage';
 import { ROUTES } from '@/shared/constants/routes';
 
 // Messages are catalog keys; the view translates them at render.

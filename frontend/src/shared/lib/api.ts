@@ -115,6 +115,7 @@ api.interceptors.request.use(
     // deadlock the gate the rehydrate is supposed to release.
     if (
       !url.includes('/auth/login') &&
+      !url.includes('/auth/mfa/verify') &&
       !url.includes('/auth/setup') &&
       !url.includes('/auth/refresh') &&
       !url.includes('/auth/me') &&
@@ -152,6 +153,7 @@ api.interceptors.response.use(
       // token; a refresh-and-retry would count a second guess toward lockout.
       if (
         url.includes('/auth/login') ||
+        url.includes('/auth/mfa/verify') ||
         url.includes('/auth/setup') ||
         url.includes('/auth/refresh') ||
         error.response.data?.error?.code === 'INVALID_PASSWORD'

@@ -29,6 +29,7 @@ export function buildAuthMock(overrides: Partial<AuthContextValue> = {}): AuthCo
     isLoading: false,
     user: null,
     login: vi.fn().mockResolvedValue(buildAuthResponseMock()),
+    verifyMfa: vi.fn().mockResolvedValue(buildAuthResponseMock()),
     logout: vi.fn(),
     checkAuth: vi.fn().mockResolvedValue(undefined),
     ...overrides,

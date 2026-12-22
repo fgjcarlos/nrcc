@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { ProfileView } from './ProfileView'
 
+// Covered by MfaSection.test.tsx.
+vi.mock('./MfaSection', () => ({ MfaSection: () => null }))
+
 /** Renders the profile and opens the Change password sheet. */
 function renderPasswordSheet() {
   render(<ProfileView />)
