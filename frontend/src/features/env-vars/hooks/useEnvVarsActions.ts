@@ -55,7 +55,10 @@ export function useEnvVarsActions() {
       void refresh();
       toast.success(t('env-vars:toastApplied'));
     },
-    onError: (error: unknown) => toast.error(serverMessage(error, t('env-vars:toastApplyFailed'))),
+    onError: (error: unknown) => {
+      void refresh(); // a rolled back apply changed the stored variables
+      toast.error(serverMessage(error, t('env-vars:toastApplyFailed')));
+    },
   });
 
   return { createMutation, deleteMutation, adoptMutation, applyMutation };

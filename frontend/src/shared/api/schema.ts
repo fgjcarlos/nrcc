@@ -1151,7 +1151,10 @@ export interface paths {
          * @description **Admin-only.** Restarts Node-RED once so it launches with the staged
          *     environment (the launch reconciles the global-config mirror). When
          *     Node-RED is not running the mirror is reconciled immediately and no
-         *     restart happens. `409 APPLY_IN_FLIGHT` when another apply holds the
+         *     restart happens. When Node-RED does not answer after the restart, but did
+         *     with the previous environment, the staged changes are undone, Node-RED
+         *     restarts with the previous environment and the call answers
+         *     `422 ENV_APPLY_ROLLED_BACK`. `409 APPLY_IN_FLIGHT` when another apply holds the
          *     data-dir lock; `409 RESTORE_PENDING` while a failed restore rollback
          *     awaits boot recovery; `503 NODE_RED_SYNC_UNAVAILABLE` when management is disabled.
          */
@@ -2762,6 +2765,7 @@ export interface components {
             retentionDays: number;
         };
         SetEnvRequest: {
+            /** @description Variable name. `PATH` is rejected because Node-RED needs it to start. */
             key: string;
             value: string;
             /**
@@ -5468,6 +5472,16 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            /** @description Node-RED did not start with the staged environment; the previous one was restored */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

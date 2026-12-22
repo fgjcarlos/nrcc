@@ -123,7 +123,8 @@ func managedSettingsReadinessURL(path string, pm *service.ProcessManager) (strin
 }
 
 // probeRestoredNodeRed waits for the restarted managed Node-RED on the port and
-// httpAdminRoot of the settings it was launched with after a restore.
+// httpAdminRoot of the settings it was launched with, after a restore or an
+// environment apply.
 func probeRestoredNodeRed(ctx context.Context, pm *service.ProcessManager) error {
 	path := pm.RuntimeSettingsPath()
 	if path == "" {

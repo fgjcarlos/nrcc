@@ -11,6 +11,10 @@ export type EffectiveEnvList = Schemas['EffectiveEnvList'];
 export type EffectiveEnvVar = Schemas['EffectiveEnvVar'];
 export type EffectiveEnvSource = EffectiveEnvVar['source'];
 
+// The call waits until Node-RED answers and, when it does not, until the
+// previous environment is running again.
+export const ENV_APPLY_TIMEOUT_MS = 180_000;
+
 export const envService = {
   // Read-only: every variable Node-RED receives, with source and shadowing.
   getEffective: async (): Promise<EffectiveEnvList> => {
@@ -18,9 +22,12 @@ export const envService = {
     return unwrap(response.data);
   },
 
-  // Admin-only: one Node-RED restart that launches with the staged environment.
+  // Admin-only: one Node-RED restart that launches with the staged environment,
+  // undone by the server when Node-RED does not start with it.
   apply: async (): Promise<Schemas['EnvSetResult']> => {
-    const response = await api.post<Schemas['SuccessEnvelope_EnvSetResult']>('/env/apply');
+    const response = await api.post<Schemas['SuccessEnvelope_EnvSetResult']>('/env/apply', undefined, {
+      timeout: ENV_APPLY_TIMEOUT_MS,
+    });
     return unwrap(response.data);
   },
 
