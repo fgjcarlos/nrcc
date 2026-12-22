@@ -198,14 +198,11 @@ func functionGlobalContextStrictPreset() Preset {
 			// (e.g. require() expressions) are not preserved — that
 			// is the whole point of "strict". The relaxed sibling
 			// preserves them.
-			_ = content
 			_ = currentValues
 			return []SourceEdit{{
 				Key:     "functionGlobalContext",
 				IsBlock: true,
-				Block: "functionGlobalContext: {\n" +
-					"  // curated keys only\n" +
-					"}",
+				Block:   presetBlock(content, "functionGlobalContext: {", "\t// curated keys only", "}"),
 			}}, nil
 		},
 	}
@@ -233,21 +230,19 @@ func functionGlobalContextRelaxedPreset() Preset {
 			// passes the "executable/unknown cases remain preserved"
 			// half. When the block is absent or unparseable, fall
 			// back to a minimal skeleton.
-			existing := extractTopLevelBlockContent(content, "functionGlobalContext")
-			if existing == "" {
+			start, end, ok := findTopLevelBlock(content, "functionGlobalContext")
+			if !ok {
 				return []SourceEdit{{
 					Key:     "functionGlobalContext",
 					IsBlock: true,
-					Block: "functionGlobalContext: {\n" +
-						"  // operator-managed keys\n" +
-						"}",
+					Block:   presetBlock(content, "functionGlobalContext: {", "\t// operator-managed keys", "}"),
 				}}, nil
 			}
 			_ = currentValues
 			return []SourceEdit{{
 				Key:     "functionGlobalContext",
 				IsBlock: true,
-				Block:   existing,
+				Block:   content[start:end],
 			}}, nil
 		},
 	}
@@ -266,19 +261,26 @@ func loggingCallbackMiddlewarePreset() Preset {
 		ChannelBoundary: "editor-only",
 		ManagedKeys:     []string{"logging"},
 		BuildEdits: func(content string, currentValues map[string]string) ([]SourceEdit, error) {
-			_ = content
 			_ = currentValues
 			return []SourceEdit{{
 				Key:     "logging",
 				IsBlock: true,
-				Block: "logging: {\n" +
-					"  console: {\n" +
-					"    level: 'info',\n" +
-					"  },\n" +
-					"}",
+				Block:   presetBlock(content, "logging: {", "\tconsole: {", "\t\tlevel: 'info',", "\t},", "}"),
 			}}, nil
 		},
 	}
+}
+
+// presetBlock renders a top-level entry in the indentation style of content.
+// Each leading tab in lines stands for one nesting level.
+func presetBlock(content string, lines ...string) string {
+	indent := detectIndent(content)
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		body := strings.TrimLeft(line, "\t")
+		out[i] = strings.Repeat(indent, 1+len(line)-len(body)) + body
+	}
+	return strings.Join(out, "\n") + ","
 }
 
 // ErrPresetNeedsInput reports that a preset cannot build a loadable

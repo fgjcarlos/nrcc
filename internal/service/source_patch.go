@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/dop251/goja/ast"
+	"github.com/dop251/goja/parser"
 )
 
 // Source-preserving parse/patch contract for Node-RED settings.js.
@@ -134,16 +137,7 @@ func ApplyScalarEdit(content, key, value string) (string, bool) {
 		// Not present — try to append before the closing brace of the
 		// module.exports object. If we can't find a closing brace, the
 		// source is not a recognisable module.exports object literal.
-		idx, ok := findModuleExportsClosingBrace(content)
-		if !ok {
-			return content, false
-		}
-		// Detect the indentation of an existing line so the inserted entry
-		// matches the file's style. Fall back to two spaces (Node-RED's
-		// canonical settings.js style).
-		indent := detectIndent(content)
-		insertion := fmt.Sprintf("%s%s: %s,\n", indent, key, value)
-		return content[:idx] + insertion + content[idx:], true
+		return insertTopLevelEntry(content, fmt.Sprintf("%s: %s", key, value))
 	}
 	// Idempotency check: compare the existing scalar's textual form
 	// against the new value. When they match, the line is already what
@@ -178,22 +172,123 @@ func existingScalarEquals(segment, key, value string) bool {
 }
 
 // ApplyBlockEdit replaces or appends a block entry (object/array literal).
-// blockContent must already include its own leading indentation and trailing
-// comma. The function reuses the brace-counting scanner so nested objects,
+// A missing leading indentation or trailing comma in blockContent is added.
+// The function reuses the brace-counting scanner so nested objects,
 // string literals and comments inside the replaced block are tokenised
 // rather than regex-matched.
 func ApplyBlockEdit(content, key, blockContent string) (string, bool) {
 	start, end, ok := findTopLevelBlock(content, key)
 	if !ok {
-		idx, ok := findModuleExportsClosingBrace(content)
-		if !ok {
-			return content, false
-		}
-		indent := detectIndent(content)
-		insertion := "\n" + indent + strings.TrimLeft(blockContent, " \t")
-		return content[:idx] + insertion + content[idx:], true
+		return insertTopLevelEntry(content, blockContent)
 	}
-	return content[:start] + blockContent + content[end:], true
+	existing := content[start:end]
+	if blockContent == existing {
+		return content, true
+	}
+	if leadingWhitespaceEnd(blockContent, 0) == 0 {
+		blockContent = existing[:leadingWhitespaceEnd(existing, 0)] + blockContent
+	}
+	return content[:start] + withTrailingComma(blockContent) + content[end:], true
+}
+
+// withTrailingComma ends the entry with a comma, before any trailing
+// whitespace. A comma after the last property is valid JavaScript.
+func withTrailingComma(entry string) string {
+	trimmed := strings.TrimRight(entry, " \t\r\n")
+	if strings.HasSuffix(trimmed, ",") {
+		return entry
+	}
+	return trimmed + "," + entry[len(trimmed):]
+}
+
+// insertTopLevelEntry adds entry as the last property of module.exports, on
+// its own lines. It adds the comma the previous last property may lack: the
+// settings.js NRCC generates ends in `externalModules: {}` without one.
+func insertTopLevelEntry(content, entry string) (string, bool) {
+	brace, ok := findModuleExportsClosingBrace(content)
+	if !ok {
+		return content, false
+	}
+	entry = detectIndent(content) + withTrailingComma(strings.TrimSpace(entry)) + "\n"
+
+	head, tail := content[:brace], content[brace:]
+	// Keep the closing brace's own indentation with the brace.
+	lineStart := len(strings.TrimRight(head, " \t"))
+	if lineStart > 0 && head[lineStart-1] == '\n' {
+		head, tail = content[:lineStart], content[lineStart:]
+	} else {
+		entry = "\n" + entry
+	}
+	if at := missingCommaOffset(content); at >= 0 && at <= len(head) {
+		head = head[:at] + "," + head[at:]
+	}
+	return head + entry + tail, true
+}
+
+// missingCommaOffset returns where the last module.exports property needs a
+// comma before another one can follow, or -1 when none is needed.
+func missingCommaOffset(content string) int {
+	object, ok := parseModuleExports(content)
+	if !ok || len(object.Value) == 0 {
+		return -1
+	}
+	// The text between the last property and the closing brace holds only
+	// whitespace, comments, closing parentheses and an optional comma.
+	at := int(object.Value[len(object.Value)-1].Idx1()) - 1
+	for i := at; i < int(object.RightBrace)-1; {
+		rest := content[i:]
+		switch {
+		case strings.HasPrefix(rest, "//"):
+			newline := strings.IndexByte(rest, '\n')
+			if newline < 0 {
+				return -1
+			}
+			i += newline + 1
+		case strings.HasPrefix(rest, "/*"):
+			end := strings.Index(rest, "*/")
+			if end < 0 {
+				return -1
+			}
+			i += end + 2
+		case rest[0] == ',':
+			return -1
+		case rest[0] == ' ' || rest[0] == '\t' || rest[0] == '\r' || rest[0] == '\n':
+			i++
+		default:
+			i++
+			at = i
+		}
+	}
+	return at
+}
+
+// parseModuleExports returns the object literal assigned to module.exports.
+// Positions in the result are 1-based byte offsets into content.
+func parseModuleExports(content string) (*ast.ObjectLiteral, bool) {
+	program, err := parser.ParseFile(nil, "settings.js", content, 0, parser.WithDisableSourceMaps)
+	if err != nil {
+		return nil, false
+	}
+	for i := len(program.Body) - 1; i >= 0; i-- {
+		statement, ok := program.Body[i].(*ast.ExpressionStatement)
+		if !ok {
+			continue
+		}
+		assignment, ok := statement.Expression.(*ast.AssignExpression)
+		if !ok {
+			continue
+		}
+		left, ok := assignment.Left.(*ast.DotExpression)
+		if !ok || left.Identifier.Name.String() != "exports" {
+			continue
+		}
+		if module, ok := left.Left.(*ast.Identifier); !ok || module.Name.String() != "module" {
+			continue
+		}
+		object, ok := assignment.Right.(*ast.ObjectLiteral)
+		return object, ok
+	}
+	return nil, false
 }
 
 // SourceEdit describes one managed edit to apply via SourcePatch.
@@ -246,37 +341,16 @@ func SourcePatch(content string, edits []SourceEdit) (SourcePatchResult, error) 
 	return result, nil
 }
 
-// extractTopLevelBlockContent returns the textual content of a top-level
-// `key: { ... }` block in content (the substring between the opening brace
-// and the matching closing brace, trimmed). Returns "" when the key is
-// absent or the source is not a recognisable module.exports literal.
-//
-// This helper is used by the functionGlobalContext-relaxed preset to
-// round-trip operator-authored entries (e.g. require() expressions)
-// through the apply pipeline so the issue's
-// FunctionGlobalContextAndNodeDefaultsFixtureSuite acceptance test
-// passes the "executable/unknown cases remain preserved" half.
-func extractTopLevelBlockContent(content, key string) string {
-	start, end, ok := findTopLevelBlock(content, key)
-	if !ok {
-		return ""
-	}
-	inner := content[start:end]
-	// Trim a trailing comma so the result round-trips through
-	// ApplyBlockEdit, which re-adds the comma.
-	inner = strings.TrimRight(strings.TrimSpace(inner), ",")
-	return inner
-}
-
 // findModuleExportsClosingBrace returns the byte index of the closing '}'
-// of the outermost module.exports object literal on its own line, plus ok.
-// The match must be the closing brace of the root object — deeper '}' are
-// excluded because we want the trailing brace of `module.exports = { ... }`.
+// of the module.exports object literal, plus ok.
 //
-// The match is performed by scanning for a '}' that appears at column 0 (or
-// preceded only by whitespace) on its own line. This is the canonical
-// Node-RED settings.js shape.
+// The parser gives the exact position. A source it cannot resolve (a syntax
+// it does not know, or an export through a variable) falls back to the first
+// '}' alone on its line, the canonical Node-RED settings.js shape.
 func findModuleExportsClosingBrace(content string) (int, bool) {
+	if object, ok := parseModuleExports(content); ok {
+		return int(object.RightBrace) - 1, true
+	}
 	re := regexp.MustCompile(`(?m)^[ \t]*\}[ \t]*$`)
 	idx := re.FindStringIndex(content)
 	if idx == nil {
@@ -303,7 +377,9 @@ func detectIndent(content string) string {
 	best := ""
 	bestN := 0
 	for indent, n := range counts {
-		if n > bestN {
+		// Ties pick the shallowest indent, so the result does not depend on
+		// map order.
+		if n > bestN || (n == bestN && len(indent) < len(best)) {
 			best = indent
 			bestN = n
 		}
