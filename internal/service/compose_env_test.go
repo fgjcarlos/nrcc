@@ -36,6 +36,8 @@ var composeForwarded = []string{
 	"NRCC_BULK_MAX_ENTRIES",
 	"NRCC_BULK_MAX_ENTRY_BYTES",
 	"NRCC_APPLY_READINESS_TIMEOUT",
+	"NRCC_EDITOR_URL",
+	"NODE_RED_HOST_PORT",
 }
 
 // composeRequired are forwarded with the ":?" form, so Compose refuses to

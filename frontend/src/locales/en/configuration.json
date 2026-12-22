@@ -282,7 +282,8 @@
   "fields": {
     "uiPort": {
       "label": "UI Port",
-      "help": "Port for the editor UI"
+      "help": "Port for the editor UI",
+      "managedHelp": "NRCC starts Node-RED on port {{port}} (NODE_RED_PORT), so this setting has no effect."
     },
     "uiHost": {
       "label": "UI Host",

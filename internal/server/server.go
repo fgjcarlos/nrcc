@@ -254,6 +254,15 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 		}
 		return nil
 	}, service.NewSystemdManager(), dockerSvc))
+	bootstrapHandler.SetLaunchPort(func() int {
+		if server == nil || server.processManager == nil {
+			return 0
+		}
+		return server.processManager.EffectiveRuntimePort()
+	})
+	if _, err := service.EditorPublicURL(); err != nil {
+		log.Printf("WARN: %v; the value is ignored", err)
+	}
 	// Install / uninstall activate the library in settings.js through the
 	// apply coordinator while the managed Node-RED runs.
 	librarySvc.SetSettingsUpdater(service.LibrarySettingsUpdater(applyCoordinator, configSvc, func() bool {

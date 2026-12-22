@@ -62,7 +62,8 @@ a VPN in front of them.
 | --- | --- | --- |
 | `NRCC_ENCRYPTION_KEY` | — | **Required.** Encrypts stored secrets. Keep it across upgrades and restores. |
 | `JWT_SECRET` | generated and persisted | Session signing secret |
-| `NRCC_HOST_PORT` / `NODE_RED_HOST_PORT` | `3001` / `1880` | Host ports (Compose only) |
+| `NRCC_HOST_PORT` / `NODE_RED_HOST_PORT` | `3001` / `1880` | Host ports |
+| `NRCC_EDITOR_URL` | empty | Address "Open editor" uses, for example behind a reverse proxy |
 | `NRCC_CORS_ORIGINS` | empty (deny) | Allowed cross-origin callers |
 | `NRCC_TRUSTED_PROXIES` | empty | Proxies trusted for forwarded headers |
 | `EDGE_MODE` | `false` | Resource-saving defaults for small devices |

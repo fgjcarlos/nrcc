@@ -1,3 +1,5 @@
+import { openEditor } from '@/shared/lib/editorUrl';
+import type { EditorAccess } from '@/shared/types';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -7,7 +9,7 @@ import { queryKeys } from '@/shared/lib/queryKeys';
 import { useT } from '@/i18n';
 
 interface UseDashboardActionsOptions {
-  uiPort?: number;
+  editor?: EditorAccess;
 }
 
 interface RuntimeActionOptions {
@@ -20,7 +22,7 @@ interface RuntimeActionOptions {
   onFinally?: () => void;
 }
 
-export function useDashboardActions({ uiPort }: UseDashboardActionsOptions) {
+export function useDashboardActions({ editor }: UseDashboardActionsOptions) {
   const queryClient = useQueryClient();
   const { t } = useT();
 
@@ -119,14 +121,7 @@ export function useDashboardActions({ uiPort }: UseDashboardActionsOptions) {
   };
 
   const handleOpenNodeRed = () => {
-    // Validate uiPort is a positive integer in the valid TCP port range
-    // before constructing the loopback URL. Defends against misconfigured
-    // backend responses or env injection. Mirrors the same guard used by
-    // the Open Node-RED Editor command in CommandPalette so the two entry
-    // points cannot drift apart.
-    const parsed = Number.parseInt(String(uiPort), 10);
-    const safePort = Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : 1880;
-    window.open(`http://localhost:${safePort}`, '_blank', 'noopener,noreferrer');
+    openEditor(editor);
   };
 
   return {

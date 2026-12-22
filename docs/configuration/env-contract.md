@@ -55,7 +55,8 @@ variable has exactly one routing decision, pinned by
   `NRCC_CORS_UNSAFE_WILDCARD`, `NRCC_TRUSTED_PROXIES`, `NRCC_TLS`,
   `EDGE_MODE`, `NRCC_METRICS_PUBLIC`, `NRCC_SETUP_WINDOW`,
   `NRCC_ADMIN_USERNAME`, `NRCC_ADMIN_PASSWORD`, `NRCC_BULK_MAX_ENTRIES`,
-  `NRCC_BULK_MAX_ENTRY_BYTES`, `NRCC_APPLY_READINESS_TIMEOUT`. An unset host
+  `NRCC_BULK_MAX_ENTRY_BYTES`, `NRCC_APPLY_READINESS_TIMEOUT`,
+  `NRCC_EDITOR_URL`, `NODE_RED_HOST_PORT`. An unset host
   value reaches the container as the empty string, which every one of
   these readers treats like unset, so the default in the tables below
   applies.
@@ -64,8 +65,8 @@ variable has exactly one routing decision, pinned by
 - **Pinned** by the image layout: `PORT=3001`, `DATA_DIR=/data`,
   `NODE_RED_CMD=node-red`, `NODE_RED_USER_DIR=/data`,
   `NODE_RED_SETTINGS=/data/settings.js`. Change the host side with
-  `NRCC_HOST_PORT` and `NODE_RED_HOST_PORT` (Compose interpolation only,
-  never seen by the binary) instead.
+  `NRCC_HOST_PORT` (Compose interpolation only, never seen by the binary)
+  and `NODE_RED_HOST_PORT` instead.
 - **Image**: `NRCC_IMAGE_TAG` selects `ghcr.io/fgjcarlos/nrcc:<tag>`
   (Compose interpolation only, never seen by the binary). It takes the
   version without the `v` prefix and defaults to `latest`; the installer
@@ -111,6 +112,8 @@ does not apply the change.
 | `NRCC_BULK_MAX_ENTRIES` | `1000` | Maximum non-comment records accepted by a bulk environment import | yes |
 | `NRCC_BULK_MAX_ENTRY_BYTES` | `8192` | Maximum UTF-8 bytes in one parsed bulk key plus value | yes |
 | `NRCC_APPLY_READINESS_TIMEOUT` | `30s` | How long an apply waits for Node-RED to answer after a restart (connection errors and 502/503/504 answers are retried until then), as a Go duration (`45s`, `2m`). Raise it on slow hardware. An invalid or non-positive value stops the server at startup | yes |
+| `NODE_RED_HOST_PORT` | empty (the port Node-RED listens on) | Port the "Open editor" links use. The canonical stack also publishes Node-RED on it. Set it as well when a Compose override publishes another port | yes |
+| `NRCC_EDITOR_URL` | empty | Full `http` or `https` address the "Open editor" links use instead of the browser's hostname, `NODE_RED_HOST_PORT` and `httpAdminRoot`, for example behind a reverse proxy. An invalid value is ignored with a warning | yes |
 | `NRCC_RESTIC_REPO` | empty | Legacy bootstrap repository string. Used only when no persisted Restic configuration exists and a password input is also configured. | yes |
 | `NRCC_RESTIC_BINARY` | `restic` (on `PATH`) | Legacy bootstrap path/name for the Restic executable. | yes |
 | `NRCC_RESTIC_PASSWORD` | empty | Legacy bootstrap Restic repository password; prefer configuring credentials in Backups > Off-host (Restic). | yes |
@@ -178,7 +181,7 @@ keep today's behavior.
 | Variable | Default | Purpose |
 |---|---|---|
 | `NODE_RED_CMD` | `node-red` | Executable to spawn |
-| `NODE_RED_PORT` | `1880` | `--port`; start fails if another process already binds it |
+| `NODE_RED_PORT` | `1880` | `--port`, which overrides `uiPort` in `settings.js`; start fails if another process already binds it |
 | `NODE_RED_USER_DIR` | `<DATA_DIR>` | `--userDir` (flows, settings, lib, node_modules) |
 | `NODE_RED_SETTINGS` | `<userDir>/settings.js` | `--settings` path |
 

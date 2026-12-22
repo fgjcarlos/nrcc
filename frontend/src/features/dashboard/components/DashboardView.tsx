@@ -44,7 +44,7 @@ export function DashboardView() {
   const now = useNow();
   const { system, config, host, runtime, backups, metrics, restarts, backupList } = useDashboardData();
   const { pendingConfirm, isRestarting, setPendingConfirm, handleRestartConfirm, handleOpenNodeRed } =
-    useDashboardActions({ uiPort: config?.uiPort as number | undefined });
+    useDashboardActions({ editor: host?.nodeRed?.editor });
 
   const { data: restic } = useQuery({
     queryKey: ['restic-backup-status'],

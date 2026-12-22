@@ -7,6 +7,8 @@ import { backupService } from '@/features/backups/services';
 import { dashboardService } from '@/features/dashboard/services';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { queryKeys } from '@/shared/lib/queryKeys';
+import { openEditor } from '@/shared/lib/editorUrl';
+import type { HostStatus } from '@/shared/types';
 import { cn } from '@/shared/lib/utils';
 import { useT } from '@/i18n';
 import { hasOpenModalLayerAbove, MODAL_LAYER_Z_INDEX, useModalKeyboard } from '@/shared/hooks/useModalKeyboard';
@@ -25,8 +27,6 @@ type Command = {
   run: () => Promise<void> | void;
 };
 
-const nodeRedEditorPort = import.meta.env.VITE_NODE_RED_PORT || '1880';
-
 function commandMatches(command: Command, query: string) {
   const haystack = [command.title, command.description, command.kind, ...command.keywords].join(' ').toLowerCase();
   return haystack.includes(query.trim().toLowerCase());
@@ -43,15 +43,16 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const { t } = useT();
   const queryClient = useQueryClient();
-  const { data: configResponse } = useQuery({
-    queryKey: queryKeys.config.root,
-    queryFn: () => dashboardService.getConfig(),
-    enabled: isOpen,
-    staleTime: 60_000,
-  });
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const uiPort = configResponse?.data?.data?.uiPort ?? nodeRedEditorPort;
+  // Loaded before the palette opens: a click must open the tab right away.
+  const { data: host } = useQuery({
+    queryKey: queryKeys.bootstrap.status,
+    queryFn: async () => (await dashboardService.getHostStatus()).data?.data as HostStatus,
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
+  const editor = host?.nodeRed?.editor;
 
   const closePalette = () => {
     setIsOpen(false);
@@ -116,19 +117,12 @@ export function CommandPalette() {
         id: 'open-node-red-editor',
         title: t('common:palette.openEditor.title'),
         description: t('common:palette.openEditor.description'),
-        keywords: ['editor', 'external', 'localhost'],
+        keywords: ['editor', 'external'],
         kind: 'external',
-        run: () => {
-          // Validate uiPort is an integer in the valid TCP port range
-          // before constructing the loopback URL. Defends against
-          // misconfigured backend responses or env injection.
-          const parsed = Number.parseInt(String(uiPort), 10);
-          const safePort = Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : 1880;
-          window.open(`http://localhost:${safePort}`, '_blank', 'noopener,noreferrer');
-        },
+        run: () => openEditor(editor),
       },
     ];
-  }, [navigate, queryClient, uiPort, t]);
+  }, [navigate, queryClient, editor, t]);
 
   const availableCommands = useMemo(
     () => commands.filter((command) => !command.adminOnly || isAdmin),

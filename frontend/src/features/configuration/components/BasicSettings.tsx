@@ -8,6 +8,8 @@ interface BasicSettingsProps {
   settings: NodeRedConfigFormData;
   onUpdate: (field: keyof NodeRedConfigFormData, value: string | number | boolean) => void;
   disabled?: boolean;
+  /** Port NRCC starts Node-RED with. When set, uiPort has no effect. */
+  managedPort?: number;
   /**
    * Per-field validation state, keyed by the `NodeRedConfigFormData`
    * field name. The per-field `FieldStatusChip` renders next to each `InputField` /
@@ -17,7 +19,7 @@ interface BasicSettingsProps {
   fieldErrors?: Partial<Record<keyof NodeRedConfigFormData, FieldDiff['validation']>>;
 }
 
-export function BasicSettings({ settings, onUpdate, disabled, fieldErrors }: BasicSettingsProps) {
+export function BasicSettings({ settings, onUpdate, disabled, managedPort, fieldErrors }: BasicSettingsProps) {
   const { t } = useT();
   return (
     <div className="space-y-4">
@@ -29,8 +31,10 @@ export function BasicSettings({ settings, onUpdate, disabled, fieldErrors }: Bas
           onChange={(v) => onUpdate('uiPort', v as number)}
           type="number"
           placeholder="1880"
-          help={t('configuration:fields.uiPort.help')}
-          disabled={disabled}
+          help={managedPort
+            ? t('configuration:fields.uiPort.managedHelp', { port: managedPort })
+            : t('configuration:fields.uiPort.help')}
+          disabled={disabled || managedPort !== undefined}
           error={fieldErrors?.uiPort?.state === 'invalid'}
           status={<FieldStatusChip validation={fieldErrors?.uiPort ?? { state: 'valid' }} fieldKey="uiPort" />}
         />
