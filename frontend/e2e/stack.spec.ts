@@ -390,6 +390,35 @@ test('unknown API routes fail as JSON instead of returning the SPA', async () =>
 // `DashboardView.test.tsx`. If a future change
 // re-introduces a public Flows surface, port this test back.
 
+// Runs in a browser against the real server, so its Content-Security-Policy
+// applies: the editor must not depend on compiling settings.js in the page.
+test('the raw settings editor saves an edit and shows a server rejection', async ({ page }) => {
+  await login(page)
+  await page.goto('/configuration')
+  await page.getByRole('tab', { name: 'settings.js', exact: true }).click()
+  await page.getByTestId('raw-settings-unlock-btn').click()
+  await page.getByTestId('confirmation-dialog-ack').click()
+  await page.getByRole('dialog').getByRole('button', { name: /confirm/i }).click()
+
+  const editor = page.getByRole('textbox', { name: 'Advanced settings.js' })
+  const original = await editor.inputValue()
+  const save = page.getByTestId('raw-settings-save-btn')
+
+  await editor.fill('module.exports = {')
+  await save.click()
+  await expect(page.getByTestId('raw-settings-error')).toBeVisible()
+
+  const edited = `${original.trimEnd()}\n// raw editor e2e\n`
+  for (const content of [edited, original]) {
+    await editor.fill(content)
+    const response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/settings/raw'))
+    await save.click()
+    expect((await response).status()).toBe(200)
+    await expect(page.getByTestId('raw-settings-error')).toHaveCount(0)
+    await expect(save).toBeEnabled()
+  }
+})
+
 test('invalid raw settings are rejected without restarting healthy Node-RED', async () => {
   const headers = await authHeaders()
   const readDocument = async () => {

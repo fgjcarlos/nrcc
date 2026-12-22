@@ -64,6 +64,22 @@ describe('useConfigurationActions raw save', () => {
     expect(invalidated).toContainEqual({ queryKey: queryKeys.config.rawSettings });
   });
 
+  it('keeps the save pending until the new revision is loaded', async () => {
+    const { result, queryClient, invalidateSpy } = renderActions();
+    let finishRefetch = () => {};
+    const refetch = new Promise<void>((resolve) => { finishRefetch = resolve; });
+    invalidateSpy.mockImplementation((filters) =>
+      filters?.queryKey === queryKeys.config.rawSettings ? refetch : Promise.resolve());
+
+    act(() => result.current.handleSaveRawSettings('module.exports = {};\n', 'rev-1'));
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.config.rawSettings }));
+    expect(result.current.saveRawSettingsMutation.isPending).toBe(true);
+
+    await act(async () => { finishRefetch(); });
+    await waitFor(() => expect(result.current.saveRawSettingsMutation.isPending).toBe(false));
+    queryClient.clear();
+  });
+
   it('sends the revision the operator read', async () => {
     const { result } = renderActions();
 

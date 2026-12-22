@@ -17,8 +17,7 @@
     "savingRaw": "Guardando settings.js...",
     "lockedBadge": "Bloqueado. Selecciona \"Desbloquear para editar settings.js\" para editar el archivo directamente; se toma un respaldo antes de cualquier escritura.",
     "cancelEdit": "Cancelar",
-    "directEdit": "Edición directa · no pasa por el circuito de cambios (sin revisión del diff)",
-    "parseError": "settings.js no válido: {{message}}"
+    "directEdit": "Edición directa · no pasa por el circuito de cambios (sin revisión del diff)"
   },
   "preset": {
     "confirmApply": "Aplicar preset",

@@ -3,7 +3,6 @@ import { errorMessage } from '@/shared/lib/errorMessage';
 import { cn } from '@/shared/lib';
 import type { CredentialStoreStatus, NodeRedConfigFormData } from '@/shared/types';
 import { DEFAULT_HTTP_NODE_CORS_METHODS } from '@/shared/types';
-import { settingsRawSchema } from '@/shared/validation/schemas';
 import {
   BasicSettings,
   SecuritySettings,
@@ -169,7 +168,6 @@ export function ConfigurationView() {
   // the warning dialog, and only then can they edit and save. Re-locking
   // discards any in-flight edits.
   const [rawEditorUnlocked, setRawEditorUnlocked] = useState(false);
-  const [rawParseError, setRawParseError] = useState<string | null>(null);
   const [rawEditorSnapshot, setRawEditorSnapshot] = useState('');
   const [unlockDialogOpen, setUnlockDialogOpen] = useState(false);
 
@@ -319,24 +317,17 @@ export function ConfigurationView() {
   const handleCancelRawEdit = () => {
     setRawSettingsContent(rawEditorSnapshot);
     setRawEditorUnlocked(false);
-    setRawParseError(null);
+    actions.saveRawSettingsMutation.reset();
   };
 
   // Called when the user clicks the "Save changes" button on the unlocked
-  // textarea. After a successful save we re-lock the editor so the next
-  // session starts in the safe default.
+  // textarea. The server validates the content before writing it.
   const handleSaveRawSettingsLocked = (content: string) => {
-    const result = settingsRawSchema.safeParse(content);
-    if (!result.success) {
-      setRawParseError(result.error.issues[0]?.message ?? 'syntax error');
-      return;
-    }
     // The raw editor sends the revision of the document it
     // opened, so a stale editor session cannot overwrite newer source.
-    actions.handleSaveRawSettings(content, expectedRevision);
-    // Snapshot the saved content so a re-lock restores the saved state,
-    // not the pre-edit state.
-    setRawEditorSnapshot(content);
+    // Only a saved content becomes the snapshot, so cancelling after a
+    // rejected save restores the live file.
+    actions.handleSaveRawSettings(content, expectedRevision, () => setRawEditorSnapshot(content));
   };
 
   // Derived state
@@ -355,12 +346,10 @@ export function ConfigurationView() {
       }),
     [diff, reviewedFormData, formData, readOnly, applyRun],
   );
-  // Inline errors under the raw editor: client syntax check, then the server.
-  const rawError = rawParseError
-    ? t('configuration:advanced.parseError', { message: rawParseError })
-    : actions.saveRawSettingsMutation.error
-      ? errorMessage(actions.saveRawSettingsMutation.error)
-      : null;
+  // The server's rejection (syntax included), inline under the raw editor.
+  const rawError = actions.saveRawSettingsMutation.error
+    ? errorMessage(actions.saveRawSettingsMutation.error)
+    : null;
   const revision = data.settingsDoc?.revision?.fingerprint;
   const tabCounts = pendingCountsByTab(diff.fields);
   const restartCount = Object.values(diff.fields).filter((f) => f.pending && f.restart === 'hard').length;
@@ -421,7 +410,6 @@ export function ConfigurationView() {
             onChange={(event) => {
               if (!rawEditorUnlocked) return;
               setRawSettingsContent(event.target.value);
-              setRawParseError(null);
               if (actions.saveRawSettingsMutation.error) actions.saveRawSettingsMutation.reset();
             }}
             readOnly={!rawEditorUnlocked}

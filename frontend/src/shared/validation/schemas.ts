@@ -13,8 +13,10 @@ import { z } from 'zod';
  *   - dotenvSchema: validates a multi-line .env payload before PUT
  *     /env/dotenv. Rejects empty keys, lines starting with `=`, and
  *     malformed separators.
- *   - settingsRawSchema: validates raw settings.js content before POST.
- *     Uses `new Function(content)` to syntax-check without executing.
+ *
+ * settings.js has no client-side syntax check: compiling it needs eval, which
+ * the page's Content-Security-Policy blocks. The server validates it before
+ * writing and the raw editor shows its error inline.
  */
 
 // Password policy: at least 8 characters once surrounding whitespace is
@@ -63,24 +65,6 @@ export const dotenvSchema = z.string().superRefine((content, ctx) => {
     }
   }
 });
-
-// settingsRawSchema accepts a string that should be valid JavaScript. We
-// parse it with `new Function(...)` which throws SyntaxError on malformed
-// input but never executes the body.
-export const settingsRawSchema = z.string().refine(
-  (content) => {
-    try {
-      // Wrap in a function so any top-level `return` is allowed (matches
-      // how the Node-RED editor loads settings.js). `new Function` only
-      // compiles; it does not run the code.
-      new Function(content);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-  { message: 'settings.js is not valid JavaScript' }
-);
 
 // Helper: safe parser that returns the issues map instead of throwing.
 export function formatZodIssues(error: z.ZodError): Record<string, string> {

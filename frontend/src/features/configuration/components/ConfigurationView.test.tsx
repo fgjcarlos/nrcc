@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({
   getConfig: vi.fn(),
   getRaw: vi.fn(),
+  saveRaw: vi.fn(),
   getStatus: vi.fn(),
 }));
 
@@ -21,7 +22,7 @@ vi.mock('@/features/configuration/services', () => ({
     getDefaultConfig: vi.fn(),
   },
   fileService: { uploadImage: vi.fn(), deleteImage: vi.fn(), listImages: vi.fn() },
-  settingsService: { getRaw: mocks.getRaw, saveRaw: vi.fn() },
+  settingsService: { getRaw: mocks.getRaw, saveRaw: mocks.saveRaw },
 }));
 
 vi.mock('@/features/bootstrap/services', () => ({
@@ -1107,18 +1108,43 @@ describe('ConfigurationView (finish review)', () => {
     expect(screen.getByText(/bypasses the change circuit/i)).toBeInTheDocument();
   });
 
-  it('shows a settings.js syntax error inline under the editor, not as a toast', async () => {
-    const user = userEvent.setup();
-    const { toast } = await import('sonner');
-    renderConfiguration();
-
+  async function unlockRawEditor(user: ReturnType<typeof userEvent.setup>) {
     await openRawEditor(user);
     await user.click(await screen.findByTestId('raw-settings-unlock-btn'));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByTestId('confirmation-dialog-ack'));
     await user.click(within(dialog).getByRole('button', { name: /confirm/i }));
+    return screen.findByDisplayValue(/module\.exports/);
+  }
 
-    const textarea = await screen.findByDisplayValue(/module\.exports/);
+  it('saves a raw edit without compiling it in the browser', async () => {
+    // The production CSP has no unsafe-eval: compiling code throws there.
+    const blocked = vi.fn(() => { throw new EvalError('blocked by CSP'); });
+    vi.stubGlobal('Function', blocked);
+    try {
+      const user = userEvent.setup();
+      mocks.saveRaw.mockReset().mockResolvedValue({});
+      renderConfiguration();
+      const textarea = await unlockRawEditor(user);
+      fireEvent.change(textarea, { target: { value: 'module.exports = {}; // test' } });
+      await user.click(screen.getByTestId('raw-settings-save-btn'));
+
+      await waitFor(() => expect(mocks.saveRaw).toHaveBeenCalledTimes(1));
+      expect(mocks.saveRaw.mock.calls[0][0]).toBe('module.exports = {}; // test');
+      expect(blocked).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('raw-settings-error')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the server rejection inline, and cancelling restores the live file', async () => {
+    const user = userEvent.setup();
+    mocks.saveRaw.mockReset().mockRejectedValue(new Error('Invalid settings.js: Unexpected end of input'));
+    const { toast } = await import('sonner');
+    renderConfiguration();
+
+    const textarea = await unlockRawEditor(user);
     fireEvent.change(textarea, { target: { value: 'module.exports = {' } });
     await user.click(screen.getByTestId('raw-settings-save-btn'));
 
@@ -1127,6 +1153,10 @@ describe('ConfigurationView (finish review)', () => {
     expect(textarea).toHaveAttribute('aria-invalid', 'true');
     expect(textarea).toHaveAttribute('aria-describedby', error.id);
     expect(toast.error).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId('raw-settings-cancel-btn'));
+    expect(textarea).toHaveValue('module.exports = {};\n');
+    expect(screen.queryByTestId('raw-settings-error')).not.toBeInTheDocument();
   });
 });
 
