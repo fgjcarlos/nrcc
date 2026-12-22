@@ -23,6 +23,7 @@ type HostService struct {
 	dataDir string
 	// IsolatedSettings forces settings.js resolution to stay inside dataDir.
 	IsolatedSettings bool
+	versions         commandVersionCache
 }
 
 // NewHostService creates a new host inspection service.
@@ -36,7 +37,9 @@ func NewIsolatedHostService(dataDir string) *HostService {
 	return &HostService{dataDir: dataDir, IsolatedSettings: true}
 }
 
-// Detect returns a normalized view of the local Node-RED environment.
+// Detect returns a normalized view of the local Node-RED environment. Tool
+// versions come from a cache that follows upgrades; everything else, such as
+// running state and the settings path, is read on every call.
 func (s *HostService) Detect() model.HostStatus {
 	status := model.HostStatus{
 		Platform:      runtime.GOOS,
@@ -85,27 +88,38 @@ func (s *HostService) inspectCommand(name string, versionArg string) model.Depen
 	}
 	dep.Installed = true
 	dep.Command = path
-	out, err := execCommand(path, versionArg).CombinedOutput()
-	if err == nil {
-		if name == "node-red" {
-			dep.Version = nodeREDVersionFromOutput(string(out))
-		} else {
-			dep.Version = cleanVersionOutput(string(out))
+	version, err := s.versions.get(name, path, func() (string, error) {
+		out, err := execCommand(path, versionArg).CombinedOutput()
+		if err != nil {
+			return "", err
 		}
+		if name == "node-red" {
+			return nodeREDVersionFromOutput(string(out)), nil
+		}
+		return cleanVersionOutput(string(out)), nil
+	})
+	if err == nil {
+		dep.Version = version
 	}
 	return dep
 }
 
 func (s *HostService) inspectDockerCompose() model.DependencyStatus {
 	dep := model.DependencyStatus{Name: "docker compose", Command: "docker compose"}
-	if _, err := execLookPath("docker"); err != nil {
+	path, err := execLookPath("docker")
+	if err != nil {
 		return dep
 	}
-	cmd := execCommand("docker", "compose", "version")
-	out, err := cmd.CombinedOutput()
+	version, err := s.versions.get("docker compose", path, func() (string, error) {
+		out, err := execCommand("docker", "compose", "version").CombinedOutput()
+		if err != nil {
+			return "", err
+		}
+		return cleanVersionOutput(string(out)), nil
+	})
 	if err == nil {
 		dep.Installed = true
-		dep.Version = cleanVersionOutput(string(out))
+		dep.Version = version
 	}
 	return dep
 }
