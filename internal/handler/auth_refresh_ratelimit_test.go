@@ -133,3 +133,54 @@ func TestAuthHandler_Refresh_NoRateLimit_OnRotationFailure(t *testing.T) {
 		t.Fatal("expected Retry-After header after preserved failures reach the threshold")
 	}
 }
+
+// Signed-out page loads call this endpoint without a cookie; they must not
+// spend the budget of the address.
+func TestAuthHandler_Refresh_MissingCookieIsNotAnAttempt(t *testing.T) {
+	h, _ := setupRateLimitedAuthTest(t)
+
+	for i := 0; i < 20; i++ {
+		recorder := httptest.NewRecorder()
+		h.Refresh(recorder, refreshRequest(""))
+		if recorder.Code != http.StatusUnauthorized || !strings.Contains(recorder.Body.String(), `"code":"NO_REFRESH_TOKEN"`) {
+			t.Fatalf("request %d: status = %d; want 401 NO_REFRESH_TOKEN: %s", i+1, recorder.Code, recorder.Body.String())
+		}
+	}
+	if blocked, _ := h.limiter.Check("refresh-ip:192.0.2.1"); blocked {
+		t.Fatal("requests without a cookie must not block the address")
+	}
+}
+
+func TestAuthHandler_Refresh_LiveSessionPassesBlockedAddress(t *testing.T) {
+	h, authSvc := setupRateLimitedAuthTest(t)
+	block := func() {
+		for i := 0; i < 6; i++ {
+			h.Refresh(httptest.NewRecorder(), refreshRequest("invalid-refresh-token"))
+		}
+		blocked := httptest.NewRecorder()
+		h.Refresh(blocked, refreshRequest("invalid-refresh-token"))
+		if blocked.Code != http.StatusTooManyRequests {
+			t.Fatalf("invalid token on a blocked address: status = %d; want 429", blocked.Code)
+		}
+	}
+	block()
+
+	user := authSvc.GetUserByUsername("admin")
+	token, err := authSvc.CreateRefreshSession(user.ID)
+	if err != nil {
+		t.Fatalf("CreateRefreshSession: %v", err)
+	}
+	live := httptest.NewRecorder()
+	h.Refresh(live, refreshRequest(token))
+	if live.Code != http.StatusOK {
+		t.Fatalf("live session on a blocked address: status = %d; want 200: %s", live.Code, live.Body.String())
+	}
+
+	// The rotated token is dead, so replaying it stays limited.
+	block()
+	replay := httptest.NewRecorder()
+	h.Refresh(replay, refreshRequest(token))
+	if replay.Code != http.StatusTooManyRequests {
+		t.Fatalf("replayed token on a blocked address: status = %d; want 429", replay.Code)
+	}
+}
