@@ -211,6 +211,12 @@ func insertTopLevelEntry(content, entry string) (string, bool) {
 	}
 	entry = detectIndent(content) + withTrailingComma(strings.TrimSpace(entry)) + "\n"
 
+	return insertBeforeBrace(content, entry, brace), true
+}
+
+// insertBeforeBrace inserts entry, which ends with a newline, on its own lines
+// before the closing brace of module.exports.
+func insertBeforeBrace(content, entry string, brace int) string {
 	head, tail := content[:brace], content[brace:]
 	// Keep the closing brace's own indentation with the brace.
 	lineStart := len(strings.TrimRight(head, " \t"))
@@ -222,7 +228,7 @@ func insertTopLevelEntry(content, entry string) (string, bool) {
 	if at := missingCommaOffset(content); at >= 0 && at <= len(head) {
 		head = head[:at] + "," + head[at:]
 	}
-	return head + entry + tail, true
+	return head + entry + tail
 }
 
 // missingCommaOffset returns where the last module.exports property needs a
@@ -289,6 +295,40 @@ func parseModuleExports(content string) (*ast.ObjectLiteral, bool) {
 		return object, ok
 	}
 	return nil, false
+}
+
+// topLevelEntries returns the `key: value` entries of module.exports with that
+// key, in source order. The parser finds them, so it does not matter how the
+// source is split into lines. ok is false when it cannot resolve the export.
+func topLevelEntries(content, key string) (entries []jsObjectEntry, ok bool) {
+	object, ok := parseModuleExports(content)
+	if !ok {
+		return nil, false
+	}
+	code := blankJSComments(content)
+	for _, property := range object.Value {
+		keyed, isKeyed := property.(*ast.PropertyKeyed)
+		if !isKeyed || keyed.Computed || literalKey(keyed.Key) != key {
+			continue
+		}
+		start := int(keyed.Key.Idx0()) - 1
+		_, colon, isKey := scanJSObjectKey(code, start)
+		colon = skipJSSpaceAndComments(code, colon)
+		if !isKey || colon >= len(code) || code[colon] != ':' {
+			continue // a method or an accessor has no value to edit
+		}
+		valueStart := skipJSSpaceAndComments(code, colon+1)
+		valueEnd := scanJSValueEnd(code, valueStart)
+		valueEnd = trimJSTrailingSpace(code, valueEnd)
+		commaEnd := skipJSSpaceAndComments(code, valueEnd)
+		if commaEnd < len(code) && code[commaEnd] == ',' {
+			commaEnd++
+		} else {
+			commaEnd = valueEnd
+		}
+		entries = append(entries, jsObjectEntry{key: key, start: start, valueStart: valueStart, valueEnd: valueEnd, commaEnd: commaEnd})
+	}
+	return entries, true
 }
 
 // SourceEdit describes one managed edit to apply via SourcePatch.

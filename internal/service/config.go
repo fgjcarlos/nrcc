@@ -22,6 +22,8 @@ import (
 
 	"github.com/fgjcarlos/nrcc/internal/model"
 	"github.com/fgjcarlos/nrcc/internal/store"
+
+	"github.com/dop251/goja/ast"
 )
 
 var ErrAdminAuthPlaintextPassword = errors.New("adminAuth password must be a bcrypt hash")
@@ -182,6 +184,9 @@ func upgradePlaintextBasicAuthPass(cfg *model.NodeRedConfig) error {
 // frontend can submit cleartext when changing the admin password without the
 // validation rejecting it.
 func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
+	if err := s.checkSettingsEditable(); err != nil {
+		return err
+	}
 	fallbacks := s.securityFallbacks(&cfg)
 	// Before the first save the unchanged https block is the one settings.js
 	// already carries (see commitStructured).
@@ -323,6 +328,9 @@ func (s *ConfigService) PreviewStructuredPatch(patch model.ConfigPatch) (model.N
 // commitStructured publishes either a full configuration (full != nil) or a
 // patch merged onto the live configuration (patch != nil).
 func (s *ConfigService) commitStructured(full *model.NodeRedConfig, patch *model.ConfigPatch) (StructuredApplyInput, error) {
+	if err := s.checkSettingsEditable(); err != nil {
+		return StructuredApplyInput{}, err
+	}
 	live, err := s.GetRawSettings()
 	if err != nil {
 		return StructuredApplyInput{}, err
@@ -1443,11 +1451,22 @@ var legacyHTTPStaticRE = regexp.MustCompile(`(?m)^(\s*httpStatic\s*:\s*)(?:"uplo
 // when httpStatic is missing, migrates the legacy "uploads" value, and
 // preserves any other operator-authored httpStatic.
 func ensureHTTPStatic(content, relDir string) string {
-	re := regexp.MustCompile(`(?m)^\s*httpStatic\s*:`)
-	if re.MatchString(content) {
-		return legacyHTTPStaticRE.ReplaceAllString(content, "${1}"+strconv.Quote(relDir))
+	if newSettingsSource(content).declaredKeys()["httpStatic"] {
+		return migrateLegacyHTTPStatic(content, relDir)
 	}
 	return appendPropertyBeforeClosingBrace(content, fmt.Sprintf("  httpStatic: %q,\n", relDir))
+}
+
+// migrateLegacyHTTPStatic replaces the legacy httpStatic "uploads" with relDir.
+func migrateLegacyHTTPStatic(content, relDir string) string {
+	source := newSettingsSource(content)
+	if source.object == nil {
+		return legacyHTTPStaticRE.ReplaceAllString(content, "${1}"+strconv.Quote(relDir))
+	}
+	if literal, ok := source.property("httpStatic").(*ast.StringLiteral); ok && literal.Value.String() == "uploads" {
+		return replaceScalarKey(content, "httpStatic", strconv.Quote(relDir))
+	}
+	return content
 }
 
 // MigratePublicUploads moves an install to the public uploads directory:
@@ -1472,7 +1491,7 @@ func (s *ConfigService) MigratePublicUploads() error {
 		}
 		return err
 	}
-	migrated := legacyHTTPStaticRE.ReplaceAllString(string(existing), "${1}"+strconv.Quote(PublicUploadsDir))
+	migrated := migrateLegacyHTTPStatic(string(existing), PublicUploadsDir)
 	if migrated == string(existing) {
 		return nil
 	}
@@ -1490,6 +1509,17 @@ func (s *ConfigService) MigratePublicUploads() error {
 
 // replaceScalarKey replaces or appends a scalar key:value pair
 func replaceScalarKey(content, key, value string) string {
+	if entries, ok := topLevelEntries(content, key); ok {
+		// Only the value changes, so the layout and a comment after it stay.
+		for i := len(entries) - 1; i >= 0; i-- {
+			content = content[:entries[i].valueStart] + value + content[entries[i].valueEnd:]
+		}
+		if len(entries) > 0 {
+			return content
+		}
+		return appendPropertyBeforeClosingBrace(content, fmt.Sprintf("  %s: %s,\n", key, value))
+	}
+
 	// Try to match and replace existing line: key: value, (with optional trailing comma)
 	rePattern := fmt.Sprintf(`(?m)^\s*%s\s*:\s*[^,\n]*,?\s*$`, regexp.QuoteMeta(key))
 	re := regexp.MustCompile(rePattern)
@@ -1530,9 +1560,10 @@ func replaceScalarKey(content, key, value string) string {
 // found and the rendered property is dropped — the apply then reports a
 // success while the value never reaches settings.js.
 func appendPropertyBeforeClosingBrace(content, entry string) string {
-	appendPattern := `\n\s*\}(;?)\s*$`
-	appendRe := regexp.MustCompile(appendPattern)
-	loc := appendRe.FindStringSubmatchIndex(content)
+	if object, ok := parseModuleExports(content); ok {
+		return insertBeforeBrace(content, entry, int(object.RightBrace)-1)
+	}
+	loc := closingBraceRE.FindStringSubmatchIndex(content)
 	if loc == nil {
 		return content
 	}
@@ -1546,6 +1577,28 @@ func appendPropertyBeforeClosingBrace(content, entry string) string {
 		semicolon = ";"
 	}
 	return head + "\n" + entry + "}" + semicolon + "\n"
+}
+
+// closingBraceRE finds the closing brace in a source the parser cannot resolve:
+// alone on the last line.
+var closingBraceRE = regexp.MustCompile(`\n\s*\}(;?)\s*$`)
+
+// checkSettingsEditable reports ErrSourceNotExports for a settings.js NRCC
+// cannot add a property to. Saving it would drop settings without an error.
+func (s *ConfigService) checkSettingsEditable() error {
+	path := s.hostSvc.Detect().Settings.Path
+	if path == "" {
+		path = filepath.Join(s.dataDir, "settings.js")
+	}
+	// #nosec G304,G703 -- path is the configured settings.js path inside the dataDir; not request-derived.
+	existing, err := os.ReadFile(path)
+	if err != nil || len(strings.TrimSpace(string(existing))) == 0 {
+		return nil //nolint:nilerr // renderSettings generates a new file in this case.
+	}
+	if _, ok := parseModuleExports(string(existing)); ok || closingBraceRE.Match(existing) {
+		return nil
+	}
+	return fmt.Errorf("settings.js cannot be edited: %w", ErrSourceNotExports)
 }
 
 // ensureCommaTerminated appends a comma to the last property of the content
@@ -1566,6 +1619,9 @@ func ensureCommaTerminated(content string) string {
 
 // replaceArrayKey replaces or appends a multi-line array key.
 func replaceArrayKey(content, key, arrayContent string) string {
+	if _, ok := topLevelEntries(content, key); ok {
+		return replaceBlockKey(content, key, arrayContent)
+	}
 	rePattern := fmt.Sprintf(`(?ms)^\s*%s\s*:\s*\[[^\]]*\],?\s*$`, regexp.QuoteMeta(key))
 	re := regexp.MustCompile(rePattern)
 	if re.MatchString(content) {
@@ -1576,6 +1632,9 @@ func replaceArrayKey(content, key, arrayContent string) string {
 }
 
 func removeArrayKey(content, key string) string {
+	if _, ok := topLevelEntries(content, key); ok {
+		return removeObjectKey(content, key)
+	}
 	rePattern := fmt.Sprintf(`(?ms)^\s*%s\s*:\s*\[[^\]]*\],?\s*\n?`, regexp.QuoteMeta(key))
 	return regexp.MustCompile(rePattern).ReplaceAllString(content, "")
 }
@@ -2092,6 +2151,17 @@ func parseAuthenticationSurfacesFromJS(content string) (*model.AuthenticationSur
 // existing-block replacement failed and the function fell through to
 // "append a second block", producing duplicates on every Save.
 func findTopLevelBlock(content, key string) (start, end int, ok bool) {
+	if entries, parsed := topLevelEntries(content, key); parsed {
+		if len(entries) == 0 {
+			return 0, 0, false
+		}
+		entry := entries[len(entries)-1] // the last one wins, as in JavaScript
+		start = entry.start
+		if lineStart := strings.LastIndexByte(content[:start], '\n') + 1; strings.TrimSpace(content[lineStart:start]) == "" {
+			start = lineStart
+		}
+		return start, consumeLineEnd(content, entry.commaEnd), true
+	}
 	prefix := key + ":"
 	code := blankJSComments(content)
 	scanFrom := 0
