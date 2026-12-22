@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { authService, type User } from '../services/authService';
+import { authService, isMfaChallenge, type AuthResponse, type User } from '../services/authService';
 import { armAuthBootstrap, refreshAuthToken, releaseAuthBootstrap } from '@/shared/lib';
 
 interface AuthState {
@@ -41,8 +41,7 @@ export function useAuth() {
     }
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const response = await authService.login(username, password);
+  const signedIn = useCallback((response: AuthResponse) => {
     setState({
       isAuthenticated: true,
       isInitialized: true,
@@ -51,6 +50,17 @@ export function useAuth() {
     });
     return response;
   }, []);
+
+  /** Resolves with an MFA challenge, and no session, when the user has MFA on. */
+  const login = useCallback(async (username: string, password: string) => {
+    const result = await authService.login(username, password);
+    return isMfaChallenge(result) ? result : signedIn(result);
+  }, [signedIn]);
+
+  const verifyMfa = useCallback(
+    async (mfaToken: string, code: string) => signedIn(await authService.verifyMfa(mfaToken, code)),
+    [signedIn],
+  );
 
   const logout = useCallback(async () => {
     await authService.logout();
@@ -76,6 +86,7 @@ export function useAuth() {
   return {
     ...state,
     login,
+    verifyMfa,
     logout,
     checkAuth,
   };

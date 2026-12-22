@@ -6,14 +6,16 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { LoginView } from './LoginView'
 import { authService } from '../services/authService'
 import * as useAuthModule from '../hooks/useAuth'
-import { buildAuthMock } from '../__test-utils__/authMock'
+import { buildAuthMock, buildAuthResponseMock } from '../__test-utils__/authMock'
 import { i18n } from '@/i18n'
+import { toast } from 'sonner'
 
 vi.mock('../hooks/useAuth', () => ({
   useAuth: vi.fn(),
 }))
 
-vi.mock('../services/authService', () => ({
+vi.mock('../services/authService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/authService')>()),
   authService: {
     getStatus: vi.fn(),
   },
@@ -62,7 +64,7 @@ describe('LoginView', () => {
 
   it('logs in successfully and redirects to the requested route', async () => {
     const user = userEvent.setup()
-    const login = vi.fn().mockResolvedValue(undefined)
+    const login = vi.fn().mockResolvedValue(buildAuthResponseMock())
 
     vi.mocked(useAuthModule.useAuth).mockReturnValue(buildAuthMock({ login }))
 
@@ -230,5 +232,98 @@ describe('LoginView copy, states and controls', () => {
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuario o contraseña incorrectos.')
+  })
+})
+
+const fail = (status: number, code: string) => ({ response: { status, data: { error: { code } } } })
+const challenge = (mfaToken: string) => ({ mfaRequired: true as const, mfaToken })
+
+describe('LoginView with two-step verification', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockAuthService.getStatus.mockResolvedValue({ initialized: true })
+  })
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  async function reachCodeStep(verifyMfa: ReturnType<typeof useAuthModule.useAuth>['verifyMfa'], login = vi.fn()) {
+    login.mockResolvedValueOnce(challenge('first')).mockResolvedValueOnce(challenge('second'))
+    const user = userEvent.setup()
+    vi.mocked(useAuthModule.useAuth).mockReturnValue(buildAuthMock({ login, verifyMfa }))
+    renderLogin({ pathname: '/login', state: { from: { pathname: '/protected' } } })
+    await user.type(await screen.findByLabelText('Username'), 'admin')
+    await user.type(screen.getByLabelText('Password'), 'secret-pass')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    const code = await screen.findByLabelText('Authentication code')
+    return { user, code, login }
+  }
+
+  it('asks for the code instead of reporting success, then signs in', async () => {
+    const verifyMfa = vi.fn().mockResolvedValue(buildAuthResponseMock())
+    const { user, code } = await reachCodeStep(verifyMfa)
+
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(screen.queryByText('Protected route')).not.toBeInTheDocument()
+    expect(code).toHaveFocus()
+    expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+
+    await user.type(code, '123 456{Enter}')
+    expect(await screen.findByText('Protected route')).toBeInTheDocument()
+    expect(verifyMfa).toHaveBeenCalledWith('first', '123456')
+    expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('gets a new challenge after a wrong code, which spends the first one', async () => {
+    const verifyMfa = vi.fn()
+      .mockRejectedValueOnce(fail(401, 'INVALID_CODE'))
+      .mockResolvedValueOnce(buildAuthResponseMock())
+    const { user, code, login } = await reachCodeStep(verifyMfa)
+
+    await user.type(code, '000000{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('That code is not valid.')
+    expect(login).toHaveBeenCalledTimes(1)
+
+    await user.type(screen.getByLabelText('Authentication code'), '123456{Enter}')
+    expect(await screen.findByText('Protected route')).toBeInTheDocument()
+    expect(verifyMfa).toHaveBeenLastCalledWith('second', '123456')
+  })
+
+  it('renews an expired challenge without asking again', async () => {
+    const verifyMfa = vi.fn()
+      .mockRejectedValueOnce(fail(401, 'MFA_TOKEN_EXPIRED'))
+      .mockResolvedValueOnce(buildAuthResponseMock())
+    const { user, code } = await reachCodeStep(verifyMfa)
+
+    await user.type(code, '123456{Enter}')
+    expect(await screen.findByText('Protected route')).toBeInTheDocument()
+    expect(verifyMfa.mock.calls).toEqual([['first', '123456'], ['second', '123456']])
+  })
+
+  it('accepts a recovery code in upper case', async () => {
+    const verifyMfa = vi.fn().mockResolvedValue(buildAuthResponseMock())
+    const { user } = await reachCodeStep(verifyMfa)
+
+    await user.click(screen.getByRole('button', { name: 'Use a recovery code' }))
+    await user.type(screen.getByLabelText('Recovery code'), 'AB12-CD34-EF56{Enter}')
+    expect(await screen.findByText('Protected route')).toBeInTheDocument()
+    expect(verifyMfa).toHaveBeenCalledWith('first', 'ab12-cd34-ef56')
+  })
+
+  it('checks the format before spending an attempt, reports the rate limit and goes back', async () => {
+    const verifyMfa = vi.fn().mockRejectedValue(fail(429, 'RATE_LIMITED'))
+    const { user, code } = await reachCodeStep(verifyMfa)
+
+    await user.type(code, '123{Enter}')
+    expect(await screen.findByText('Enter the 6 digits.')).toBeInTheDocument()
+    expect(verifyMfa).not.toHaveBeenCalled()
+
+    await user.type(code, '456{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many sign-in attempts.')
+
+    await user.click(screen.getByRole('button', { name: 'Back to sign in' }))
+    expect(screen.getByLabelText('Username')).toHaveValue('admin')
+    expect(screen.getByLabelText('Password')).toHaveValue('')
   })
 })

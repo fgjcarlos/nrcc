@@ -91,3 +91,58 @@ func TestMfaVerify_WrongCodesFromOneAddressDoNotLockOutAnother(t *testing.T) {
 		t.Fatalf("another address must verify, got %d", got)
 	}
 }
+
+// A correct password must not clear the failed codes of earlier challenges:
+// each wrong code needs a new sign-in, so clearing them would never reach the limit.
+func TestLogin_PasswordStepKeepsFailedMfaCodes(t *testing.T) {
+	mfaH, authH, mfaSvc, uid := setupMfaHandlerTest(t)
+	limiter := middleware.NewRateLimiter("")
+	authH.SetRateLimiter(limiter)
+	mfaH.SetRateLimiter(limiter)
+	secret, _, _ := mfaSvc.BeginEnrollment(uid)
+	code, _ := totp.GenerateCode(secret, time.Now())
+	if _, err := mfaSvc.ConfirmEnrollment(uid, code); err != nil {
+		t.Fatalf("ConfirmEnrollment: %v", err)
+	}
+
+	challenge := func() string {
+		t.Helper()
+		rec := loginFrom(authH, "203.0.113.1", "password123")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("password step: want 200, got %d", rec.Code)
+		}
+		var env model.ApiResponse[model.MfaLoginResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&env); err != nil {
+			t.Fatal(err)
+		}
+		return env.Data.MfaToken
+	}
+	verify := func(code string) int {
+		body, _ := json.Marshal(model.MfaVerifyRequest{MfaToken: challenge(), Code: code})
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/mfa/verify", bytes.NewReader(body))
+		req.RemoteAddr = "203.0.113.1:40000"
+		rec := httptest.NewRecorder()
+		mfaH.Verify(rec, req)
+		return rec.Code
+	}
+
+	// "x" is never a valid code, so the test cannot hit the right one by chance.
+	for i := range 5 {
+		if got := verify("x"); got != http.StatusUnauthorized {
+			t.Fatalf("wrong code %d: want 401, got %d", i+1, got)
+		}
+	}
+	next, _ := totp.GenerateCode(secret, time.Now().Add(30*time.Second))
+	if got := verify(next); got != http.StatusOK {
+		t.Fatalf("right code under the limit: want 200, got %d", got)
+	}
+	// A completed sign-in clears the count; six more failures reach the limit.
+	for i := range 6 {
+		if got := verify("x"); got != http.StatusUnauthorized {
+			t.Fatalf("wrong code %d after reset: want 401, got %d", i+1, got)
+		}
+	}
+	if rec := loginFrom(authH, "203.0.113.1", "password123"); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("want 429 after six wrong codes, got %d", rec.Code)
+	}
+}

@@ -3,6 +3,7 @@ import { notify } from '@/shared/lib/notify';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services/authService';
 import { useT } from '@/i18n';
+import { MfaSection } from './MfaSection';
 import { Button, Input, Sheet, SheetBody, SheetCancel, SheetFooter, StatusChip } from '@/shared/components/ui';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -131,7 +132,7 @@ export function ProfileView() {
           </dl>
         </section>
 
-        <section aria-labelledby="profile-password-heading" className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+        <section aria-labelledby="profile-password-heading" className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
           <div className="min-w-0 space-y-1">
             <h2 id="profile-password-heading" className="text-sm font-semibold text-ds-text-primary">
               {t('auth:profile.passwordHeading')}
@@ -209,6 +210,8 @@ export function ProfileView() {
             </form>
           </Sheet>
         </section>
+
+        <MfaSection username={user.username} />
       </div>
     </div>
   );

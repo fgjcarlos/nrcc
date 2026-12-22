@@ -767,6 +767,8 @@ func changePasswordTarget(r *http.Request) (string, bool) {
 // plane message. We refuse to follow up with the service if the JSON is
 // unparseable, returning ok=false so the middleware produces a clean 403
 // rather than letting a malformed request reach the handler and crash.
+//
+// userId is optional in the API: without it the target is the caller.
 func mfaDisableTarget(r *http.Request) (string, bool) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -779,6 +781,9 @@ func mfaDisableTarget(r *http.Request) (string, bool) {
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		return "", false
+	}
+	if claims := middleware.ClaimsFromContext(r); req.UserID == "" && claims != nil {
+		return claims.UserID, true // the handler defaults to the caller too
 	}
 	return req.UserID, true
 }

@@ -349,12 +349,6 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Successful login — reset rate limit counters
-	if h.limiter != nil {
-		h.limiter.Reset(mw.AuthIPKey(ip))
-		h.limiter.ResetAuthUser(req.Username, ip)
-	}
-
 	// Rehash if stored with lower bcrypt cost
 	if service.NeedsRehash(user.PasswordHash) {
 		if newHash, err := h.authSvc.HashPassword(req.Password); err == nil {
@@ -392,6 +386,15 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	// Signed in: reset rate limit counters. With MFA the sign-in is not
+	// complete here, so Verify resets them; clearing them after the password
+	// alone would erase the failed codes of the previous challenge.
+	if h.limiter != nil {
+		h.limiter.Reset(mw.AuthIPKey(ip))
+		h.limiter.ResetAuthUser(req.Username, ip)
+	}
+
 	// Generate access token
 	token, err := h.authSvc.GenerateToken(user)
 	if err != nil {

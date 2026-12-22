@@ -106,3 +106,47 @@ describe('useAuth bootstrap', () => {
     expect(refreshCount).toBe(3);
   });
 });
+
+describe('useAuth with MFA', () => {
+  afterEach(() => {
+    cleanup();
+    authService.setToken(null);
+  });
+
+  it('has no session until the code is verified, and a wrong code does not trigger a refresh', async () => {
+    let refreshes = 0;
+    server.use(
+      http.post('/api/auth/refresh', () => {
+        refreshes += 1;
+        return HttpResponse.json({ success: false }, { status: 401 });
+      }),
+      http.post('/api/auth/login', () => ok({ mfaRequired: true, mfaToken: 'challenge' })),
+      http.post('/api/auth/mfa/verify', async ({ request }) => {
+        const body = (await request.json()) as { mfaToken: string; code: string };
+        return body.code === '123456' && body.mfaToken === 'challenge'
+          ? ok({ token: 'mfa-session', user: { id: 'user-admin', username: 'admin', role: 'admin' } })
+          : HttpResponse.json({ success: false, error: { code: 'INVALID_CODE' } }, { status: 401 });
+      }),
+    );
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.isInitialized).toBe(true));
+    refreshes = 0;
+
+    await act(async () => {
+      expect(await result.current.login('admin', 'pass')).toEqual({ mfaRequired: true, mfaToken: 'challenge' });
+    });
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(authService.getToken()).toBeNull();
+
+    await expect(result.current.verifyMfa('challenge', '000000')).rejects.toMatchObject({
+      response: { data: { error: { code: 'INVALID_CODE' } } },
+    });
+    expect(refreshes).toBe(0);
+
+    await act(async () => {
+      await result.current.verifyMfa('challenge', '123456');
+    });
+    expect(result.current).toMatchObject({ isAuthenticated: true, user: { username: 'admin' } });
+    expect(authService.getToken()).toBe('mfa-session');
+  });
+});

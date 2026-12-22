@@ -123,6 +123,9 @@ func TestMfaService_BeginEnrollmentReturnsSecret(t *testing.T) {
 	if !strings.Contains(url, secret) {
 		t.Errorf("otpauth URL should embed the secret: %s", url)
 	}
+	if !strings.Contains(url, "/NRCC:user:admin?") {
+		t.Errorf("otpauth URL should name the user the way they sign in: %s", url)
+	}
 }
 
 func TestMfaService_BeginEnrollmentRejectsConfirmedEnrollment(t *testing.T) {
@@ -259,6 +262,10 @@ func TestMfaService_ConsumeRecoveryCodeRoundTrip(t *testing.T) {
 	}
 	if ok {
 		t.Fatal("second consume of the same code should fail")
+	}
+
+	if _, err := svc.verifyCodeForUser(uid, target); !errors.Is(err, ErrMfaInvalidCode) {
+		t.Fatalf("signing in with a used code: want ErrMfaInvalidCode, got %v", err)
 	}
 
 	status, _ := svc.Status(uid)

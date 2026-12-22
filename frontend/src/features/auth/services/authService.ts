@@ -14,6 +14,16 @@ export interface AuthResponse {
   user: User;
 }
 
+/** The password was right, but the user has MFA on: no session yet. */
+export type MfaChallenge = Schemas['MfaLoginResponse'];
+export type LoginResult = AuthResponse | MfaChallenge;
+export type MfaStatus = Schemas['MfaStatusResponse'];
+export type MfaEnrollment = Schemas['MfaEnrollBeginResponse'];
+
+export function isMfaChallenge(result: LoginResult): result is MfaChallenge {
+  return 'mfaRequired' in result;
+}
+
 export interface AuthStatus {
   initialized: boolean;
   /** True while the first admin can be created without the setup token. */
@@ -62,14 +72,47 @@ export const authService = {
     return { token, user };
   },
 
-  login: async (username: string, password: string): Promise<AuthResponse> => {
-    const response = await api.post<{ data: AuthResponse }>('/auth/login', {
+  login: async (username: string, password: string): Promise<LoginResult> => {
+    const response = await api.post<{ data: LoginResult }>('/auth/login', {
       username,
       password,
     });
+    const result = response.data.data;
+    if (isMfaChallenge(result)) return result;
+    setToken(result.token);
+    return { token: result.token, user: result.user };
+  },
+
+  /** Second sign-in step. The server accepts each mfaToken for one attempt only. */
+  verifyMfa: async (mfaToken: string, code: string): Promise<AuthResponse> => {
+    const response = await api.post<{ data: AuthResponse }>('/auth/mfa/verify', { mfaToken, code });
     const { token, user } = response.data.data;
     setToken(token);
     return { token, user };
+  },
+
+  getMfaStatus: async (): Promise<MfaStatus> => {
+    const response = await api.get<{ data: MfaStatus }>('/auth/mfa/status');
+    return response.data.data;
+  },
+
+  /** Creates a new candidate secret; MFA stays off until confirmMfa succeeds. */
+  startMfa: async (): Promise<MfaEnrollment> => {
+    const response = await api.post<{ data: MfaEnrollment }>('/auth/mfa/enroll');
+    return response.data.data;
+  },
+
+  /** Turns MFA on and returns the recovery codes, which the server shows only once. */
+  confirmMfa: async (code: string): Promise<string[]> => {
+    const response = await api.post<{ data: Schemas['MfaEnrollConfirmResponse'] }>('/auth/mfa/enroll/confirm', { code });
+    return response.data.data.recoveryCodes;
+  },
+
+  disableMfa: async (password: string): Promise<void> => {
+    const response = await api.post<Schemas['SuccessEnvelope_CredentialChange']>('/auth/mfa/disable', { password });
+    // Disabling ends every earlier session, this one included.
+    const token = response.data.data?.token;
+    if (token) setToken(token);
   },
 
   logout,
