@@ -417,6 +417,7 @@ export interface paths {
          * Save Node-RED configuration
          * @description **Admin only.** Overwrites the Node-RED configuration.
          *     The authentication surfaces (`adminAuth`, `httpNodeAuth`, `httpStaticAuth`) are preserved when the payload omits them, so a payload that only edits other capabilities leaves Node-RED's accounts, permissions and session expiry untouched. Send an explicit `null` to clear a surface. Inside a carried `adminAuth`, an empty `password` means "unchanged" and keeps the stored bcrypt hash.
+         *     `editorTheme.page.css` and the `editorTheme.codeEditor` options `lib`, `options.theme` and `options.fontSize` are also kept when the payload carries `editorTheme` without them. Send `null` to clear one.
          *     The body may carry an optional `expectedRevision`: the `settings.js` fingerprint the operator read before composing the edit. When it does not match the live revision the save is rejected with `409 SETTINGS_REVISION_CONFLICT` and neither `config.json` nor `settings.js` is modified. Clients that omit the field keep the historical "no expectation" behaviour.
          */
         post: operations["postConfig"];

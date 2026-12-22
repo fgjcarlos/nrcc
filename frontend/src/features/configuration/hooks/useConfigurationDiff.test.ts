@@ -41,7 +41,7 @@ function loadedConfig(): NodeRedConfigResponse {
       header: { title: 'Node-RED' },
       deployButton: { type: 'default', label: 'Deploy' },
       palette: { editable: true },
-      codeEditor: { lib: 'ace', options: { theme: 'vs', fontSize: 12 } },
+      codeEditor: { lib: 'monaco', options: { theme: 'vs', fontSize: 12 } },
       userMenu: true,
       tours: true,
     },
