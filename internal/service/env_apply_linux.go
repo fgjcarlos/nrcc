@@ -50,6 +50,7 @@ func (s *EnvService) Snapshot() (*EnvSnapshot, error) {
 		return nil, fmt.Errorf("read Node-RED config: %w", err)
 	}
 	snapshot := &EnvSnapshot{vars: slices.Clone(config.EnvVars), hasDotenv: true, fingerprint: fingerprint}
+	// #nosec G304,G703 -- the .env path is fixed inside the operator-supplied dataDir; not request-derived.
 	snapshot.dotenv, err = os.ReadFile(s.dotenvPath())
 	if errors.Is(err, os.ErrNotExist) {
 		snapshot.hasDotenv = false
