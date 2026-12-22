@@ -324,7 +324,7 @@ func (pm *ProcessManager) SetEnvService(svc *EnvService) {
 
 // envForChild builds the environment map that will be passed to the
 // Node-RED child process, with the precedence:
-//  1. OS environ (base)
+//  1. OS environ (base; secretenv.Seal already removed NRCC's own secrets)
 //  2. config.json vars (EnvService)
 //  3. .env file in dataDir (highest)
 func (pm *ProcessManager) envForChild() map[string]string {

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/fgjcarlos/nrcc/internal/secretenv"
 )
 
 // ResticProvider shells out to the restic binary. All configuration is
@@ -108,18 +110,18 @@ func NewResticProvider(cfg ResticConfig) (*ResticProvider, error) {
 // should keep NoopProvider). Returns a non-nil error only when the env is
 // set but misconfigured.
 func NewResticProviderFromEnv() (*ResticProvider, error) {
-	repo := os.Getenv("NRCC_RESTIC_REPO")
+	repo := secretenv.Getenv("NRCC_RESTIC_REPO")
 	if strings.TrimSpace(repo) == "" {
 		return nil, nil
 	}
 	cfg := ResticConfig{
 		Binary:       os.Getenv("NRCC_RESTIC_BINARY"),
 		Repo:         repo,
-		Password:     os.Getenv("NRCC_RESTIC_PASSWORD"),
+		Password:     secretenv.Getenv("NRCC_RESTIC_PASSWORD"),
 		PasswordFile: os.Getenv("NRCC_RESTIC_PASSWORD_FILE"),
 		CacheDir:     os.Getenv("NRCC_RESTIC_CACHE_DIR"),
-		RESTUsername: os.Getenv("RESTIC_REST_USERNAME"),
-		RESTPassword: os.Getenv("RESTIC_REST_PASSWORD"),
+		RESTUsername: secretenv.Getenv("RESTIC_REST_USERNAME"),
+		RESTPassword: secretenv.Getenv("RESTIC_REST_PASSWORD"),
 	}
 	return NewResticProvider(cfg)
 }

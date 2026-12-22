@@ -9,13 +9,13 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/fgjcarlos/nrcc/internal/model"
+	"github.com/fgjcarlos/nrcc/internal/secretenv"
 	"github.com/fgjcarlos/nrcc/internal/store"
 	"github.com/google/uuid"
 	"github.com/pquerna/otp"
@@ -118,7 +118,7 @@ func NewMfaService(dataDir string, authSvc *AuthService, opts ...MfaServiceOptio
 	svc := &MfaService{
 		authSvc:       authSvc,
 		store:         mfaStore,
-		encryptionKey: os.Getenv("NRCC_ENCRYPTION_KEY"),
+		encryptionKey: secretenv.Getenv("NRCC_ENCRYPTION_KEY"),
 		pendingTokens: make(map[string]pendingMfa),
 	}
 	for _, opt := range opts {

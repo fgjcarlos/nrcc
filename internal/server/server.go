@@ -21,6 +21,7 @@ import (
 	"github.com/fgjcarlos/nrcc/internal/metrics"
 	"github.com/fgjcarlos/nrcc/internal/middleware"
 	"github.com/fgjcarlos/nrcc/internal/model"
+	"github.com/fgjcarlos/nrcc/internal/secretenv"
 	"github.com/fgjcarlos/nrcc/internal/service"
 	setupstate "github.com/fgjcarlos/nrcc/internal/setup"
 	"github.com/go-chi/chi/v5"
@@ -100,7 +101,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	authHandler := handler.NewAuthHandler(authSvc)
 	setupTokenPath := filepath.Join(dataDir, setupstate.SetupTokenFileName)
 	// Unattended installs may create the first admin from the environment.
-	envAdminCreated, envAdminErr := authSvc.BootstrapAdminFromEnv(os.Getenv("NRCC_ADMIN_USERNAME"), os.Getenv("NRCC_ADMIN_PASSWORD"))
+	envAdminCreated, envAdminErr := authSvc.BootstrapAdminFromEnv(os.Getenv("NRCC_ADMIN_USERNAME"), secretenv.Getenv("NRCC_ADMIN_PASSWORD"))
 	if envAdminErr != nil {
 		log.Printf("admin bootstrap from environment skipped: %v", envAdminErr)
 	} else if envAdminCreated {
@@ -152,7 +153,7 @@ func NewServerWithConfig(authSvc *service.AuthService, cfg Config) *Server {
 	systemHandler.SetMetricsBuffer(metricsBuffer)
 
 	// Phase 6 handlers
-	encKey := os.Getenv("NRCC_ENCRYPTION_KEY")
+	encKey := secretenv.Getenv("NRCC_ENCRYPTION_KEY")
 	backupSvc := service.NewBackupService(dataDir)
 	backupHandler := handler.NewBackupHandler(backupSvc)
 	resticConfigSvc := service.NewResticConfigService(dataDir, encKey)
