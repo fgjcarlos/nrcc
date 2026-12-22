@@ -65,7 +65,7 @@ func (h *LocalLibraryHandler) Register(w http.ResponseWriter, r *http.Request) {
 		model.RespondError(w, code, responseCode, message)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(service.WithApplyHTTPRequest(r.Context(), r), 5*time.Minute)
 	defer cancel()
 	if err := h.svc.RegisterWithOptions(ctx, alias, source, entryPoint, service.LocalLibraryOptions{ExposePackage: exposePackage}); err != nil {
 		localLibraryServiceError(w, err)
@@ -86,7 +86,7 @@ func (h *LocalLibraryHandler) Register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *LocalLibraryHandler) Remove(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(service.WithApplyHTTPRequest(r.Context(), r), 5*time.Minute)
 	defer cancel()
 	if err := h.svc.Remove(ctx, chi.URLParam(r, "alias")); err != nil {
 		if errors.Is(err, os.ErrNotExist) {

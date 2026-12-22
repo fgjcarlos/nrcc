@@ -12,7 +12,7 @@ import (
 // Recoverer is a middleware that recovers from panics in downstream handlers
 // and middleware. It:
 //   - Logs the panic value and full stack trace server-side (never to the client).
-//   - Responds with HTTP 500 and a JSON body {"error": "internal server error"}.
+//   - Responds with HTTP 500 and the standard error envelope (code INTERNAL_ERROR).
 //   - Re-panics http.ErrAbortHandler so chi can perform its own connection
 //     tear-down (not swallowed).
 //
@@ -40,9 +40,7 @@ func Recoverer(next http.Handler) http.Handler {
 				ui.Errorf("panic recovered: %v\n%s", rec, stack)
 
 				// Respond with a generic 500 — no stack, no panic value to client.
-				model.RespondJSON(w, http.StatusInternalServerError, map[string]interface{}{
-					"error": "internal server error",
-				})
+				model.RespondError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error")
 			}
 		}()
 
