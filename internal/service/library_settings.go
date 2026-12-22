@@ -74,6 +74,12 @@ func activateLibraryInSettings(content, pkg, alias string, expose bool) string {
 		jsString(alias), jsString(module), libraryMarker, jsString(module))
 
 	loc := globalContextOpenRe.FindStringIndex(content)
+	if entries, ok := topLevelEntries(content, "functionGlobalContext"); ok {
+		loc = nil
+		if n := len(entries); n > 0 && content[entries[n-1].valueStart] == '{' {
+			loc = []int{entries[n-1].start, entries[n-1].valueStart + 1}
+		}
+	}
 	if loc == nil {
 		return appendPropertyBeforeClosingBrace(content, "  functionGlobalContext: {\n    "+entry+"\n  },\n")
 	}
