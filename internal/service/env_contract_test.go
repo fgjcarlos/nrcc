@@ -63,7 +63,8 @@ var canonicalRuntimeChildEnv = []string{
 }
 
 // findOsGetenvNames walks Go source under root and returns every
-// os.Getenv / os.LookupEnv string literal, minus test-only files.
+// os.Getenv / os.LookupEnv / secretenv.Getenv string literal, minus
+// test-only files.
 // Test-only env names follow the convention NRCC_TEST_*
 // and NRCC_RESTIC_TEST_BIN; PATH is a Go runtime var, not a contract.
 func findOsGetenvNames(t *testing.T, root string) map[string]bool {
@@ -95,7 +96,7 @@ func findOsGetenvNames(t *testing.T, root string) map[string]bool {
 					return true
 				}
 				pkg, ok := sel.X.(*ast.Ident)
-				if !ok || pkg.Name != "os" {
+				if !ok || (pkg.Name != "os" && pkg.Name != "secretenv") {
 					return true
 				}
 				if sel.Sel.Name != "Getenv" && sel.Sel.Name != "LookupEnv" {

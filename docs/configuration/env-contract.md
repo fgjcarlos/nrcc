@@ -208,7 +208,8 @@ highest priority first:
 2. **`dotenv`**: `<DATA_DIR>/.env`
 3. **`nrcc`**: the persisted store (`EnvService`, `<DATA_DIR>/config.json`;
    secrets encrypted)
-4. **`container`**: the NRCC process environment (OS environ)
+4. **`container`**: the NRCC process environment (OS environ), minus
+   [NRCC's own secrets](#secrets-withheld-from-node-red)
 
 `ProcessManager.envForChild` builds the child process environment as
 OS environ → NRCC store → dotenv (last write wins). Layer 1 is applied by
@@ -221,6 +222,23 @@ Container-only variables are not listed, so host values such as
 `JWT_SECRET` are never exposed. Values are masked for non-admins;
 encrypted values are blank for everyone; container values are always
 `********`.
+
+### Secrets withheld from Node-RED
+
+At startup, before any child process runs, `internal/secretenv` removes
+these variables from the NRCC process environment: `JWT_SECRET`,
+`NRCC_ENCRYPTION_KEY`, `NRCC_ADMIN_PASSWORD`, `NRCC_RESTIC_REPO`,
+`NRCC_RESTIC_PASSWORD`, `RESTIC_REST_USERNAME` and
+`RESTIC_REST_PASSWORD`. Neither Node-RED nor npm install scripts inherit
+them. NRCC also marks itself non-dumpable, so a process of the same user
+cannot read them from `/proc/<pid>/environ`. A flow that needs a value of
+its own must get it from the Environment page.
+
+This is not a sandbox. Node-RED runs as the same OS user as NRCC and can
+read and write the files in `DATA_DIR`, including `cc-users.json` and the
+generated `jwt_secret` used when `JWT_SECRET` is unset. Treat anyone who
+can edit flows as an NRCC administrator and protect the editor with a
+password.
 
 ### Staging, mirror and pending restart
 

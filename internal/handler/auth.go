@@ -781,6 +781,14 @@ func (h *AuthHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 // prevent replay of a stolen bearer token. Changing the password or disabling
 // MFA invalidates the old credential version, including all refresh sessions.
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
+	// The frontend calls this on every page load, signed in or not. Without a
+	// token there is nothing to guess, so it never touches the rate limiter.
+	cookie, err := r.Cookie(refreshCookieName)
+	if err != nil || cookie.Value == "" {
+		model.RespondError(w, http.StatusUnauthorized, "NO_REFRESH_TOKEN", "Refresh token missing")
+		return
+	}
+
 	ip := mw.ExtractIP(r)
 	refreshLock := &h.refreshLocks[refreshLockIndex(ip)]
 	refreshLock.Lock()
@@ -791,20 +799,13 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	// otherwise vulnerable to concurrent requests overshooting the threshold.
 	key := "refresh-ip:" + ip
 	if h.limiter != nil {
-		if blocked, retryAfter := h.limiter.Check(key); blocked {
+		// A live session is not a guess: whoever shares the address (NAT,
+		// reverse proxy) must not be able to lock it out.
+		if blocked, retryAfter := h.limiter.Check(key); blocked && !h.isLiveRefreshToken(cookie.Value) {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
 			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
 			return
 		}
-	}
-
-	cookie, err := r.Cookie(refreshCookieName)
-	if err != nil || cookie.Value == "" {
-		if h.limiter != nil {
-			h.limiter.Record(key)
-		}
-		model.RespondError(w, http.StatusUnauthorized, "NO_REFRESH_TOKEN", "Refresh token missing")
-		return
 	}
 
 	user, refreshToken, err := h.rotateRefreshSession(cookie.Value)
@@ -847,6 +848,11 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		h.limiter.Reset(key)
 	}
 	model.RespondJSON(w, http.StatusOK, response)
+}
+
+func (h *AuthHandler) isLiveRefreshToken(token string) bool {
+	_, err := h.authSvc.ValidateRefreshSession(token)
+	return err == nil
 }
 
 func refreshLockIndex(ip string) uint32 {

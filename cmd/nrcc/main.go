@@ -16,6 +16,7 @@ import (
 	"github.com/fgjcarlos/nrcc"
 	"github.com/fgjcarlos/nrcc/internal/middleware"
 	"github.com/fgjcarlos/nrcc/internal/model"
+	"github.com/fgjcarlos/nrcc/internal/secretenv"
 	"github.com/fgjcarlos/nrcc/internal/server"
 	"github.com/fgjcarlos/nrcc/internal/service"
 	"github.com/fgjcarlos/nrcc/internal/store"
@@ -35,6 +36,12 @@ func main() {
 func runServer() {
 	// Initialize UI (pterm configuration)
 	ui.Init()
+
+	// Before anything starts a child process: flows run as the same user and
+	// must not be able to read NRCC's own secrets.
+	if err := secretenv.Seal(); err != nil {
+		log.Printf("WARN: could not fully isolate NRCC secrets from child processes: %v", err)
+	}
 
 	// Load environment variables
 	port := os.Getenv("PORT")
@@ -92,7 +99,7 @@ func runServer() {
 	}
 	pm := service.NewProcessManager(nodeRedCmd, dataDir)
 	configSvc := service.NewConfigServiceWithHost(dataDir, hostSvc)
-	envSvc := service.NewEnvService(configSvc, os.Getenv("NRCC_ENCRYPTION_KEY"))
+	envSvc := service.NewEnvService(configSvc, secretenv.Getenv("NRCC_ENCRYPTION_KEY"))
 	// Persist the legacy env vocabulary before the first launch reads it.
 	if err := envSvc.MigrateStoredEnv(); err != nil {
 		log.Printf("WARN: could not migrate stored environment variables: %v", err)
@@ -235,7 +242,7 @@ func shutdownServer(ctx context.Context, httpSrv *http.Server, stopServices, sto
 }
 
 func resolveJWTSecret(dataDir string) (string, error) {
-	secret := os.Getenv("JWT_SECRET")
+	secret := secretenv.Getenv("JWT_SECRET")
 
 	if secret != "" {
 		if err := service.ValidateSecret("JWT_SECRET", secret); err != nil {
