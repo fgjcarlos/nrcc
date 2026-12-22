@@ -155,15 +155,23 @@ func (s *Service) Log(r *http.Request, actor, action, target, result string, met
 		return eventFailure("unavailable-writer", errors.New("audit service is unavailable"))
 	}
 
-	// IP is resolved through middleware.ExtractIP, which honors
-	// NRCC_TRUSTED_PROXIES. Untrusted peers cannot spoof XFF.
-	ip := middleware.ExtractIP(r)
+	// r is nil for work no HTTP request started; auditing must never panic
+	// inside the operation it records.
+	var ip, userAgent string
+	if r != nil {
+		// IP is resolved through middleware.ExtractIP, which honors
+		// NRCC_TRUSTED_PROXIES. Untrusted peers cannot spoof XFF.
+		ip = middleware.ExtractIP(r)
+		userAgent = r.Header.Get("User-Agent")
 
-	// Handlers that pass no actor still get the authenticated caller recorded.
-	if actor == "" {
-		if claims := middleware.ClaimsFromContext(r); claims != nil {
-			actor = claims.Username
+		// Handlers that pass no actor still get the authenticated caller recorded.
+		if actor == "" {
+			if claims := middleware.ClaimsFromContext(r); claims != nil {
+				actor = claims.Username
+			}
 		}
+	} else if actor == "" {
+		actor = "system"
 	}
 
 	event := Event{
@@ -172,7 +180,7 @@ func (s *Service) Log(r *http.Request, actor, action, target, result string, met
 		Action:    action,
 		Target:    target,
 		IP:        ip,
-		UserAgent: r.Header.Get("User-Agent"),
+		UserAgent: userAgent,
 		Result:    result,
 		Meta:      meta,
 	}

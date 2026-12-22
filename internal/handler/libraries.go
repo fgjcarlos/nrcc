@@ -87,7 +87,7 @@ func (h *LibraryHandler) PostInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), installHandlerTimeout)
+	ctx, cancel := context.WithTimeout(service.WithApplyHTTPRequest(r.Context(), r), installHandlerTimeout)
 	defer cancel()
 
 	err := h.svc.Install(ctx, req.Name, req.Alias)
@@ -121,7 +121,7 @@ func (h *LibraryHandler) PostInstall(w http.ResponseWriter, r *http.Request) {
 func (h *LibraryHandler) DeleteLibrary(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 
-	ctx, cancel := context.WithTimeout(r.Context(), uninstallHandlerTimeout)
+	ctx, cancel := context.WithTimeout(service.WithApplyHTTPRequest(r.Context(), r), uninstallHandlerTimeout)
 	defer cancel()
 
 	err := h.svc.Uninstall(ctx, name)

@@ -34,17 +34,19 @@ func TestRecoverer_PanickingHandler_Returns500(t *testing.T) {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
 	}
 
-	// Body must be valid JSON with an "error" key inside "data".
+	// Body must be the standard error envelope.
 	var resp struct {
-		Data struct {
-			Error string `json:"error"`
-		} `json:"data"`
+		Success bool `json:"success"`
+		Error   struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("body must be valid JSON: %v\nbody: %s", err, w.Body.String())
 	}
-	if resp.Data.Error != "internal server error" {
-		t.Errorf("error = %q, want %q", resp.Data.Error, "internal server error")
+	if resp.Success || resp.Error.Code != "INTERNAL_ERROR" || resp.Error.Message != "internal server error" {
+		t.Errorf("unexpected envelope: %s", w.Body.String())
 	}
 }
 

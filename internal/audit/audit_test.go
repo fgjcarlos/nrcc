@@ -793,3 +793,31 @@ func TestLog_ActorFallsBackToClaims(t *testing.T) {
 		})
 	}
 }
+
+// Work that no HTTP request started is still audited: a nil request must not
+// panic inside the operation being recorded.
+func TestService_LogWithoutRequest(t *testing.T) {
+	dir := t.TempDir()
+	svc, err := NewService(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := svc.Log(nil, "", "apply.success", "settings.js", "ok", nil); !out.Persisted {
+		t.Fatalf("event not persisted: %+v", out)
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "audit", "*"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("audit files = %v, %v", files, err)
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var event Event
+	if err := json.Unmarshal(data, &event); err != nil {
+		t.Fatal(err)
+	}
+	if event.Actor != "system" || event.Action != "apply.success" || event.IP != "" {
+		t.Fatalf("event = %+v", event)
+	}
+}

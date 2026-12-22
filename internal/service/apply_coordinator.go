@@ -136,6 +136,7 @@ func (c *ApplyCoordinator) ApplyWithTransaction(ctx context.Context, req ApplyRe
 	if c.apply == nil {
 		return ApplyResult{}, errors.New("apply coordinator: underlying apply service is nil")
 	}
+	req = fillHTTPRequest(ctx, req)
 	if req.Path == "" {
 		err := &ApplyError{
 			Stage: ApplyStageValidate,
@@ -209,7 +210,7 @@ func (c *ApplyCoordinator) ApplyWithTransaction(ctx context.Context, req ApplyRe
 		if candidate.Path != req.Path || candidate.Expected.Fingerprint != req.Expected.Fingerprint || candidate.Expected.Algorithm != req.Expected.Algorithm {
 			return ApplyResult{}, errors.New("apply transaction cannot change settings path or revision precondition")
 		}
-		req = candidate
+		req = fillHTTPRequest(ctx, candidate)
 		if c.resolve != nil {
 			return c.applyRuntime(ctx, req)
 		}

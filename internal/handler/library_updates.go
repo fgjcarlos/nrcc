@@ -55,7 +55,7 @@ func (h *LibraryHandler) GetLibraryChangelog(w http.ResponseWriter, r *http.Requ
 // PostLibraryUpdate installs the latest release and restarts Node-RED.
 // POST /api/libraries/{name}/update
 func (h *LibraryHandler) PostLibraryUpdate(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), installHandlerTimeout)
+	ctx, cancel := context.WithTimeout(service.WithApplyHTTPRequest(r.Context(), r), installHandlerTimeout)
 	defer cancel()
 	version, err := h.svc.UpdateLibrary(ctx, libraryName(r))
 	if h.libraryMetrics != nil {
