@@ -1482,10 +1482,22 @@ func replaceScalarKey(content, key, value string) string {
 	rePattern := fmt.Sprintf(`(?m)^\s*%s\s*:\s*[^,\n]*,?\s*$`, regexp.QuoteMeta(key))
 	re := regexp.MustCompile(rePattern)
 
-	if re.MatchString(content) {
-		// Replace existing line, preserving indentation
-		replacement := fmt.Sprintf("  %s: %s,", key, value)
-		return re.ReplaceAllString(content, replacement)
+	// A commented example is not the setting: replacing it would report a save
+	// that never reaches Node-RED.
+	code := blankJSComments(content)
+	var builder strings.Builder
+	last := 0
+	for _, match := range re.FindAllStringIndex(content, -1) {
+		keyStart := match[0] + strings.Index(content[match[0]:match[1]], key)
+		if code[keyStart] != content[keyStart] {
+			continue
+		}
+		builder.WriteString(content[last:match[0]])
+		fmt.Fprintf(&builder, "  %s: %s,", key, value)
+		last = match[1]
+	}
+	if last > 0 {
+		return builder.String() + content[last:]
 	}
 
 	// Key not found, append before closing brace
@@ -1945,19 +1957,20 @@ func loggingModelOrDefault(value any) loggingModel {
 
 func (s *ConfigService) parseConfigFromContent(content string) (model.NodeRedConfig, error) {
 	cfg := model.DefaultNodeRedConfig()
-	cfg.Port = parseIntFromJS(content, "uiPort", parseIntFromJS(content, "port", cfg.Port))
+	source := newSettingsSource(content)
+	cfg.Port = source.intValue("uiPort", source.intValue("port", cfg.Port))
 	cfg.UIPort = cfg.Port
-	cfg.UIHost = parseStringFromJS(content, "uiHost", cfg.UIHost)
-	cfg.HTTPAdminRoot = parseStringFromJS(content, "httpAdminRoot", cfg.HTTPAdminRoot)
-	cfg.HTTPNodeRoot = parseStringFromJS(content, "httpNodeRoot", cfg.HTTPNodeRoot)
-	cfg.FlowFile = parseStringFromJS(content, "flowFile", cfg.FlowFile)
-	cfg.UserDir = parseStringFromJS(content, "userDir", cfg.UserDir)
-	cfg.NodesDir = parseStringFromJS(content, "nodesDir", cfg.NodesDir)
-	cfg.Lang = parseStringFromJS(content, "lang", cfg.Lang)
-	cfg.DisableEditor = parseBoolFromJS(content, "disableEditor", cfg.DisableEditor)
-	cfg.ProjectsEnabled = parseProjectsEnabledFromJS(content, cfg.ProjectsEnabled)
-	cfg.CredentialSecret = parseCredentialSecretFromJS(content)
-	cfg.RequireHttps = parseBoolFromJS(content, "requireHttps", false)
+	cfg.UIHost = source.stringValue("uiHost", cfg.UIHost)
+	cfg.HTTPAdminRoot = source.stringValue("httpAdminRoot", cfg.HTTPAdminRoot)
+	cfg.HTTPNodeRoot = source.stringValue("httpNodeRoot", cfg.HTTPNodeRoot)
+	cfg.FlowFile = source.stringValue("flowFile", cfg.FlowFile)
+	cfg.UserDir = source.stringValue("userDir", cfg.UserDir)
+	cfg.NodesDir = source.stringValue("nodesDir", cfg.NodesDir)
+	cfg.Lang = source.stringValue("lang", cfg.Lang)
+	cfg.DisableEditor = source.boolValue("disableEditor", cfg.DisableEditor)
+	cfg.ProjectsEnabled = source.projectsEnabled(cfg.ProjectsEnabled)
+	cfg.CredentialSecret = source.credentialSecret()
+	cfg.RequireHttps = source.boolValue("requireHttps", false)
 	cfg.Https = parseHttpsBlockFromJS(content)
 	cfg.HTTPNodeCors = parseHTTPNodeCorsBlockFromJS(content)
 	if logging := parseLoggingBlock(content); len(logging) > 0 {
@@ -1978,25 +1991,6 @@ func (s *ConfigService) parseConfigFromContent(content string) (model.NodeRedCon
 	return cfg, nil
 }
 
-// parseCredentialSecretFromJS reads the credentialSecret scalar back out of
-// settings.js. The value can be a quoted string (operator-supplied
-// passphrase) or the literal `false` (encryption disabled). Anything else
-// — including an empty string — is treated as "unset" so the UI doesn't
-// display a stale value.
-func parseCredentialSecretFromJS(content string) string {
-	re := regexp.MustCompile(`credentialSecret\s*:\s*(?:'([^']*)'|"([^"]*)")`)
-	if m := re.FindStringSubmatch(content); len(m) > 0 {
-		if m[1] != "" {
-			return m[1]
-		}
-		return m[2]
-	}
-	if regexp.MustCompile(`credentialSecret\s*:\s*false`).MatchString(content) {
-		return "false"
-	}
-	return ""
-}
-
 // parseHttpsBlockFromJS locates the top-level `https: { ... }` block using
 // the same brace-counting helper as the renderer, then extracts the
 // fs.readFileSync(<path>) calls and quoted scalars into a HttpsConfig.
@@ -2007,7 +2001,7 @@ func parseHttpsBlockFromJS(content string) *model.HttpsConfig {
 	if !ok {
 		return nil
 	}
-	body := content[start:end]
+	body := blankJSComments(content[start:end])
 
 	readRe := regexp.MustCompile(`(\w+)\s*:\s*require\(['"]fs['"]\)\.readFileSync\(['"]([^'"]+)['"]\)`)
 	quoteRe := regexp.MustCompile(`(\w+)\s*:\s*['"]([^'"]+)['"]`)
@@ -2233,35 +2227,6 @@ func splitCorsCommas(values []string) []string {
 	return out
 }
 
-func parseStringFromJS(content, key, fallback string) string {
-	re := regexp.MustCompile(key + `\s*:\s*['"]([^'"]+)['"]`)
-	matches := re.FindStringSubmatch(content)
-	if len(matches) == 2 {
-		return matches[1]
-	}
-	return fallback
-}
-
-// parseProjectsEnabledFromJS looks for projectsEnabled key specifically (not just "enabled")
-// This avoids matching "enabled:" inside logging.console.metrics or other nested properties
-func parseProjectsEnabledFromJS(content string, fallback bool) bool {
-	// First try to find standalone "projectsEnabled: true|false"
-	re := regexp.MustCompile(`projectsEnabled\s*:\s*(true|false)`)
-	matches := re.FindStringSubmatch(content)
-	if len(matches) == 2 {
-		return matches[1] == "true"
-	}
-
-	// Fallback to editorTheme.projects.enabled pattern (nested)
-	// This handles: editorTheme: { projects: { enabled: true } }
-	nestedRe := regexp.MustCompile(`editorTheme\s*:\s*\{[^}]*projects\s*:\s*\{[^}]*enabled\s*:\s*(true|false)`)
-	if nestedMatches := nestedRe.FindStringSubmatch(content); len(nestedMatches) == 2 {
-		return nestedMatches[1] == "true"
-	}
-
-	return fallback
-}
-
 // parseAdminAuthFromJS extracts the adminAuth block from raw settings.js content
 // using a goja-based JavaScript sandbox (see settings_sandbox.go). The legacy
 // regex implementation was removed because it failed on escaped quotes, line
@@ -2308,27 +2273,6 @@ func parseAuthenticationSurfacesFromJS(content string) (*model.AuthenticationSur
 	return surfaces, nil
 }
 
-func parseIntFromJS(content, key string, fallback int) int {
-	re := regexp.MustCompile(key + `\s*:\s*(\d+)`)
-	matches := re.FindStringSubmatch(content)
-	if len(matches) == 2 {
-		value, err := strconv.Atoi(matches[1])
-		if err == nil {
-			return value
-		}
-	}
-	return fallback
-}
-
-func parseBoolFromJS(content, key string, fallback bool) bool {
-	re := regexp.MustCompile(key + `\s*:\s*(true|false)`)
-	matches := re.FindStringSubmatch(content)
-	if len(matches) == 2 {
-		return matches[1] == "true"
-	}
-	return fallback
-}
-
 // findTopLevelBlock scans content for `key:` at the start of a line
 // (preceded only by whitespace) and returns the byte range [start, end)
 // of the full entry — block or scalar — including its leading
@@ -2343,9 +2287,10 @@ func parseBoolFromJS(content, key string, fallback bool) bool {
 // "append a second block", producing duplicates on every Save.
 func findTopLevelBlock(content, key string) (start, end int, ok bool) {
 	prefix := key + ":"
+	code := blankJSComments(content)
 	scanFrom := 0
 	for {
-		lineStart, keyStart := indexOfKeyAtLineStart(content, prefix, scanFrom)
+		lineStart, keyStart := indexOfKeyAtLineStart(code, prefix, scanFrom)
 		if keyStart < 0 {
 			return 0, 0, false
 		}
