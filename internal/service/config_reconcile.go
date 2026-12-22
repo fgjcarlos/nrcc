@@ -200,6 +200,9 @@ func reconcileConfigWithSource(current, parsed model.NodeRedConfig, content stri
 		merged.HTTPStaticAuth = parsed.HTTPStaticAuth
 	}
 
+	if exported == nil && declared["editorTheme"] && parsed.EditorTheme != nil {
+		merged.EditorTheme = parsed.EditorTheme
+	}
 	if exported != nil {
 		if declared["editorTheme"] {
 			if value, ok := exported["editorTheme"]; ok {

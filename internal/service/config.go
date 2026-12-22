@@ -187,9 +187,10 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 	// already carries (see commitStructured).
 	existed := s.store.Exists()
 	var parsedHTTPS *model.HttpsConfig
+	var parsedBase model.NodeRedConfig
 	if !existed {
 		if base, _, err := s.patchBase(); err == nil {
-			parsedHTTPS = base.Https
+			parsedHTTPS, parsedBase = base.Https, base
 		}
 	}
 	var previousHTTPS *model.HttpsConfig
@@ -200,6 +201,11 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 		// loaded one instead of clearing it.
 		preserveSecuritySurfaces(current, fallbacks, &candidate)
 		preserveWriteOnlySecrets(current, &candidate)
+		if existed {
+			preserveEditorPageCSS(current, &candidate)
+		} else {
+			preserveEditorPageCSS(&parsedBase, &candidate)
+		}
 		if err := upgradePlaintextAdminAuthPasswords(candidate); err != nil {
 			return err
 		}
@@ -355,6 +361,7 @@ func (s *ConfigService) commitStructured(full *model.NodeRedConfig, patch *model
 			// A payload that omits a security surface keeps the
 			// loaded one instead of clearing it.
 			preserveSecuritySurfaces(current, fallbacks, &candidate)
+			preserveEditorPageCSS(&base, &candidate)
 		}
 		preserveAdminAuthPasswords(existing, &candidate)
 		preserveWriteOnlySecrets(existing, &candidate)
@@ -1198,18 +1205,23 @@ func (s *ConfigService) backupSettingsFile(path string) (string, error) {
 // httpMiddleware, ...) survive a Save. Falls back to generating from scratch
 // on first write or when the file is unreadable.
 func (s *ConfigService) renderSettings(cfg model.NodeRedConfig) string {
-	// Node-RED stats editorTheme images as filesystem paths, so NRCC uploads
-	// are rendered as the absolute path of the stored file.
-	cfg.EditorTheme = s.mapEditorThemeUploads(cfg.EditorTheme, func(name string) string {
-		return filepath.Join(s.uploadsDir(), name)
-	})
-	cfg.EditorTheme = mergeEditorPageCSS(cfg.EditorTheme, s.editorStylesheetPath(), editorColorsActive(cfg.EditorColors))
 	path := s.hostSvc.Detect().Settings.Path
 	if path == "" {
 		path = filepath.Join(s.dataDir, "settings.js")
 	}
 	// #nosec G304,G703 -- path is the configured settings.js path inside the dataDir; not request-derived.
 	existing, err := os.ReadFile(path)
+	if cfg.EditorTheme == nil && err == nil {
+		// Nothing is submitted for the theme: start from the one in the source,
+		// so only the generated stylesheet reference can change.
+		cfg.EditorTheme = newSettingsSource(string(existing)).editorTheme()
+	}
+	// Node-RED stats editorTheme images as filesystem paths, so NRCC uploads
+	// are rendered as the absolute path of the stored file.
+	cfg.EditorTheme = s.mapEditorThemeUploads(cfg.EditorTheme, func(name string) string {
+		return filepath.Join(s.uploadsDir(), name)
+	})
+	cfg.EditorTheme = mergeEditorPageCSS(cfg.EditorTheme, s.editorStylesheetPath(), editorColorsActive(cfg.EditorColors))
 	if err != nil || len(strings.TrimSpace(string(existing))) == 0 {
 		return generateSettingsJS(cfg)
 	}
@@ -1344,7 +1356,7 @@ func patchSettingsJS(existingContent string, cfg model.NodeRedConfig) string {
 	if cfg.HTTPStaticAuth != nil {
 		content = replaceBlockKey(content, "httpStaticAuth", renderHTTPBasicAuthBlock("httpStaticAuth", cfg.HTTPStaticAuth))
 	}
-	content = replaceBlockKey(content, "editorTheme", renderEditorThemeBlock(cfg))
+	content = patchEditorTheme(content, cfg)
 	content = patchLoggingSettings(content, cfg.Logging)
 	content = ensureHTTPStatic(content, PublicUploadsDir)
 
@@ -1735,215 +1747,6 @@ func renderHTTPBasicAuthBlock(name string, auth *model.HTTPBasicAuth) string {
 	return fmt.Sprintf("  %s: { user: %q, pass: %q },", name, auth.User, auth.Pass)
 }
 
-// renderEditorThemeBlock renders editorTheme as a block string. The block is
-// reconstructed from `cfg.EditorTheme` (interface{} from the JSON store), so
-// every sub-key the frontend sends — page, header, palette, codeEditor,
-// deployButton, login, logout, userMenu, tours, projects — round-trips into
-// settings.js. Previously this function hardcoded `projects.enabled` and
-// dropped everything else, which is why Editor Theme changes never
-// propagated to the live Node-RED config.
-//
-// The encoder is intentionally lenient: keys with non-string / non-primitive
-// values are skipped (we never want to inject unparseable JS into
-// settings.js), and unset sub-objects are omitted entirely so the output
-// stays minimal.
-func renderEditorThemeBlock(cfg model.NodeRedConfig) string {
-	theme, _ := cfg.EditorTheme.(map[string]any)
-	if len(theme) == 0 {
-		// Fall back to the historical minimal block when nothing is set,
-		// so first-write settings.js still emits a syntactically valid
-		// editorTheme entry.
-		return fmt.Sprintf("  editorTheme: {\n    projects: { enabled: %t },\n  },", cfg.ProjectsEnabled)
-	}
-
-	quote := func(s string) string { return fmt.Sprintf("%q", s) }
-	boolLit := func(v any) (string, bool) {
-		b, ok := v.(bool)
-		if !ok {
-			return "", false
-		}
-		return fmt.Sprintf("%t", b), true
-	}
-	intLit := func(v any) (string, bool) {
-		switch n := v.(type) {
-		case int:
-			return fmt.Sprintf("%d", n), true
-		case int64:
-			return fmt.Sprintf("%d", n), true
-		case float64:
-			return fmt.Sprintf("%d", int(n)), true
-		}
-		return "", false
-	}
-	stringLit := func(v any) (string, bool) {
-		s, ok := v.(string)
-		if !ok {
-			return "", false
-		}
-		return quote(s), true
-	}
-
-	var builder strings.Builder
-	builder.WriteString("  editorTheme: {\n")
-
-	// theme preset; absent or "" is the Default.
-	if name, _ := theme["theme"].(string); name != "" {
-		fmt.Fprintf(&builder, "    theme: %s,\n", quote(name))
-	}
-
-	// page { title, favicon, css }
-	if page, ok := theme["page"].(map[string]any); ok {
-		parts := []string{}
-		if s, ok := stringLit(page["title"]); ok {
-			parts = append(parts, fmt.Sprintf("title: %s", s))
-		}
-		if s, ok := stringLit(page["favicon"]); ok {
-			parts = append(parts, fmt.Sprintf("favicon: %s", s))
-		}
-		// css can be a string OR an array of strings (Node-RED accepts both)
-		switch css := page["css"].(type) {
-		case string:
-			if css != "" {
-				parts = append(parts, fmt.Sprintf("css: %s", quote(css)))
-			}
-		case []any:
-			quoted := []string{}
-			for _, item := range css {
-				if s, ok := item.(string); ok {
-					quoted = append(quoted, quote(s))
-				}
-			}
-			if len(quoted) > 0 {
-				parts = append(parts, "css: ["+strings.Join(quoted, ", ")+"]")
-			}
-		}
-		if len(parts) > 0 {
-			fmt.Fprintf(&builder, "    page: { %s },\n", strings.Join(parts, ", "))
-		}
-	}
-
-	// header { title, image, url }
-	if header, ok := theme["header"].(map[string]any); ok {
-		parts := []string{}
-		if s, ok := stringLit(header["title"]); ok {
-			parts = append(parts, fmt.Sprintf("title: %s", s))
-		}
-		if s, ok := stringLit(header["image"]); ok {
-			parts = append(parts, fmt.Sprintf("image: %s", s))
-		}
-		if s, ok := stringLit(header["url"]); ok {
-			parts = append(parts, fmt.Sprintf("url: %s", s))
-		}
-		if len(parts) > 0 {
-			fmt.Fprintf(&builder, "    header: { %s },\n", strings.Join(parts, ", "))
-		}
-	}
-
-	// deployButton { type, label, icon }
-	if db, ok := theme["deployButton"].(map[string]any); ok {
-		parts := []string{}
-		if s, ok := stringLit(db["type"]); ok {
-			parts = append(parts, fmt.Sprintf("type: %s", s))
-		}
-		if s, ok := stringLit(db["label"]); ok {
-			parts = append(parts, fmt.Sprintf("label: %s", s))
-		}
-		if s, ok := stringLit(db["icon"]); ok {
-			parts = append(parts, fmt.Sprintf("icon: %s", s))
-		}
-		if len(parts) > 0 {
-			fmt.Fprintf(&builder, "    deployButton: { %s },\n", strings.Join(parts, ", "))
-		}
-	}
-
-	// login { image }
-	if login, ok := theme["login"].(map[string]any); ok {
-		if s, ok := stringLit(login["image"]); ok && s != `""` {
-			fmt.Fprintf(&builder, "    login: { image: %s },\n", s)
-		}
-	}
-
-	// logout { redirect }
-	if logout, ok := theme["logout"].(map[string]any); ok {
-		if s, ok := stringLit(logout["redirect"]); ok && s != `""` {
-			fmt.Fprintf(&builder, "    logout: { redirect: %s },\n", s)
-		}
-	}
-
-	// palette { editable, catalogues }
-	if palette, ok := theme["palette"].(map[string]any); ok {
-		parts := []string{}
-		if b, ok := boolLit(palette["editable"]); ok {
-			parts = append(parts, fmt.Sprintf("editable: %s", b))
-		}
-		switch cats := palette["catalogues"].(type) {
-		case []any:
-			quoted := []string{}
-			for _, item := range cats {
-				if s, ok := item.(string); ok {
-					quoted = append(quoted, quote(s))
-				}
-			}
-			if len(quoted) > 0 {
-				parts = append(parts, "catalogues: ["+strings.Join(quoted, ", ")+"]")
-			}
-		case string:
-			if cats != "" {
-				parts = append(parts, fmt.Sprintf("catalogues: %s", quote(cats)))
-			}
-		}
-		if len(parts) > 0 {
-			fmt.Fprintf(&builder, "    palette: { %s },\n", strings.Join(parts, ", "))
-		}
-	}
-
-	// projects { enabled } — also reflected from cfg.ProjectsEnabled for
-	// backward compatibility with configs that don't carry an explicit
-	// editorTheme.projects block.
-	projectsEnabled := cfg.ProjectsEnabled
-	if projects, ok := theme["projects"].(map[string]any); ok {
-		if b, ok := boolLit(projects["enabled"]); ok {
-			projectsEnabled = b == "true"
-		}
-	}
-	fmt.Fprintf(&builder, "    projects: { enabled: %t },\n", projectsEnabled)
-
-	// codeEditor { lib, options { theme, fontSize } }
-	if ce, ok := theme["codeEditor"].(map[string]any); ok {
-		parts := []string{}
-		if s, ok := stringLit(ce["lib"]); ok {
-			parts = append(parts, fmt.Sprintf("lib: %s", s))
-		}
-		if opts, ok := ce["options"].(map[string]any); ok {
-			optParts := []string{}
-			if s, ok := stringLit(opts["theme"]); ok {
-				optParts = append(optParts, fmt.Sprintf("theme: %s", s))
-			}
-			if n, ok := intLit(opts["fontSize"]); ok {
-				optParts = append(optParts, fmt.Sprintf("fontSize: %s", n))
-			}
-			if len(optParts) > 0 {
-				parts = append(parts, "options: { "+strings.Join(optParts, ", ")+" }")
-			}
-		}
-		if len(parts) > 0 {
-			fmt.Fprintf(&builder, "    codeEditor: { %s },\n", strings.Join(parts, ", "))
-		}
-	}
-
-	// userMenu and tours are booleans; render only when explicitly set so
-	// we don't override existing settings.js values with implicit defaults.
-	if um, ok := boolLit(theme["userMenu"]); ok {
-		fmt.Fprintf(&builder, "    userMenu: %s,\n", um)
-	}
-	if tr, ok := boolLit(theme["tours"]); ok {
-		fmt.Fprintf(&builder, "    tours: %s,\n", tr)
-	}
-
-	builder.WriteString("  },")
-	return builder.String()
-}
-
 // loggingModelOrDefault normalises the logging value of the structured
 // model and falls back to Node-RED's default console handler when the
 // operator has not configured one.
@@ -1971,6 +1774,9 @@ func (s *ConfigService) parseConfigFromContent(content string) (model.NodeRedCon
 	cfg.ProjectsEnabled = source.projectsEnabled(cfg.ProjectsEnabled)
 	cfg.CredentialSecret = source.credentialSecret()
 	cfg.RequireHttps = source.boolValue("requireHttps", false)
+	if theme := source.editorTheme(); theme != nil {
+		cfg.EditorTheme = theme
+	}
 	cfg.Https = parseHttpsBlockFromJS(content)
 	cfg.HTTPNodeCors = parseHTTPNodeCorsBlockFromJS(content)
 	if logging := parseLoggingBlock(content); len(logging) > 0 {
