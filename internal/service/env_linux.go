@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,12 +56,21 @@ func (s *EnvService) SetProcessManager(pm *ProcessManager) {
 	s.pm = pm
 }
 
+// envKeyPattern accepts the shell names plus the dots and dashes that Node-RED
+// flows also use.
+var envKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]*$`)
+
+// ValidateEnvKey reports whether a variable with this name can be stored.
+// Deleting is not restricted, so an invalid name stored earlier can be removed.
 func ValidateEnvKey(key string) error {
 	if key == "" {
 		return fmt.Errorf("key is required")
 	}
-	if strings.ContainsAny(key, "\x00\r\n=") {
-		return fmt.Errorf("key cannot contain NUL, newline, or '='")
+	if !envKeyPattern.MatchString(key) {
+		return fmt.Errorf("key must start with a letter or '_' and contain only letters, digits, '_', '.' and '-'")
+	}
+	if key == "PATH" {
+		return fmt.Errorf("PATH cannot be changed here: Node-RED needs it to start")
 	}
 	return nil
 }
@@ -348,8 +358,8 @@ func (s *EnvService) set(key, value string, typ string, description string, encr
 
 // Delete deletes an environment variable
 func (s *EnvService) Delete(key string) error {
-	if err := ValidateEnvKey(key); err != nil {
-		return err
+	if key == "" {
+		return fmt.Errorf("key is required")
 	}
 	_, err := s.configSvc.Update(func(current *model.NodeRedConfig) error {
 		newEnvVars := make([]model.EnvVar, 0, len(current.EnvVars))

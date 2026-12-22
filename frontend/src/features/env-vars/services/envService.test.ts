@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { envService, type EffectiveEnvList } from './envService';
+import { ENV_APPLY_TIMEOUT_MS, envService, type EffectiveEnvList } from './envService';
 import { api } from '@/shared/lib';
 
 vi.mock('@/shared/lib', () => ({
@@ -49,7 +49,7 @@ describe('envService', () => {
 
     const result = await envService.apply();
 
-    expect(mockPost).toHaveBeenCalledWith('/env/apply');
+    expect(mockPost).toHaveBeenCalledWith('/env/apply', undefined, { timeout: ENV_APPLY_TIMEOUT_MS });
     expect(result).toEqual({ message: 'applied', restarted: true, pendingRestart: false });
   });
 

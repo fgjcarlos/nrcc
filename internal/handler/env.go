@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"sync"
-	"time"
 
 	"github.com/fgjcarlos/nrcc/internal/audit"
 	"github.com/fgjcarlos/nrcc/internal/middleware"
@@ -24,6 +23,7 @@ type EnvHandler struct {
 	dataDir string
 	mu      sync.Mutex
 	managed bool
+	ready   func(context.Context) error
 }
 
 // NewEnvHandler creates a new environment handler
@@ -41,6 +41,9 @@ func (h *EnvHandler) SetManagedRuntime(enabled bool) { h.managed = enabled }
 // SetProcessManager wires the ProcessManager that reports whether Node-RED
 // runs, whether env changes are pending, and restarts it on apply.
 func (h *EnvHandler) SetProcessManager(pm *service.ProcessManager) { h.pm = pm }
+
+// SetReadinessProbe wires the check that Node-RED answers again after an apply.
+func (h *EnvHandler) SetReadinessProbe(ready func(context.Context) error) { h.ready = ready }
 
 // SetAuditService injects the audit logger.
 func (h *EnvHandler) SetAuditService(a *audit.Service) { h.audit = a }
@@ -221,7 +224,8 @@ func (h *EnvHandler) GetEffectiveEnv(w http.ResponseWriter, r *http.Request) {
 }
 
 // ApplyEnv delivers staged changes: one Node-RED restart when it runs (the
-// launch reconciles the env mirror), or an immediate reconcile when stopped.
+// launch reconciles the env mirror), or an immediate reconcile when stopped. An
+// environment Node-RED does not start with is rolled back.
 // POST /api/env/apply
 func (h *EnvHandler) ApplyEnv(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
@@ -234,10 +238,9 @@ func (h *EnvHandler) ApplyEnv(w http.ResponseWriter, r *http.Request) {
 	restarted := false
 	err := h.svc.WithDataDirLock(func() error {
 		if h.nodeRedRunning() {
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
-			defer cancel()
 			restarted = true
-			return h.pm.Restart(ctx)
+			// A closed browser tab must not interrupt a rollback.
+			return h.svc.ApplyToRuntime(context.WithoutCancel(r.Context()), h.pm, h.ready)
 		}
 		return h.svc.ReconcileMirror()
 	})
@@ -249,7 +252,13 @@ func (h *EnvHandler) ApplyEnv(w http.ResponseWriter, r *http.Request) {
 		model.RespondError(w, http.StatusConflict, "RESTORE_PENDING", err.Error())
 		return
 	}
+	if errors.Is(err, service.ErrEnvRolledBack) {
+		h.audit.Log(r, "", "ENV_APPLY", "", "rolled_back", map[string]string{"error": err.Error()})
+		model.RespondError(w, http.StatusUnprocessableEntity, "ENV_APPLY_ROLLED_BACK", err.Error())
+		return
+	}
 	if err != nil {
+		h.audit.Log(r, "", "ENV_APPLY", "", "error", map[string]string{"error": err.Error()})
 		model.RespondError(w, http.StatusInternalServerError, "ENV_ERROR", err.Error())
 		return
 	}

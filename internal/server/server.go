@@ -654,6 +654,7 @@ func (s *Server) SetProcessManager(pm *service.ProcessManager) {
 	// Wire process manager into env handler: it reports pending restarts and
 	// restarts node-red once on POST /api/env/apply
 	s.envHandler.SetProcessManager(pm)
+	s.envHandler.SetReadinessProbe(func(ctx context.Context) error { return probeRestoredNodeRed(ctx, pm) })
 	// Wire process manager into config handler so a successful SaveConfig
 	// auto-restarts Node-RED and the new settings.js is actually picked up
 	// by the running process.

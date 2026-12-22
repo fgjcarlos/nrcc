@@ -58,10 +58,11 @@ describe('useEnvVarsActions', () => {
 
   it('apply shows the server error message, such as an apply already in flight', async () => {
     apply.mockRejectedValue({ response: { data: { error: { message: 'apply in flight' } } } });
-    const { result } = setup();
+    const { result, invalidate } = setup();
 
     act(() => result.current.applyMutation.mutate());
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('apply in flight'));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['envVars'] });
   });
 });

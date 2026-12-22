@@ -53,7 +53,7 @@ func newEnvFixture(t *testing.T, key string) *envFixture {
 
 	launch := filepath.Join(t.TempDir(), "launches")
 	cmd := filepath.Join(t.TempDir(), "node-red")
-	script := "#!/bin/sh\necho launch >> \"" + launch + "\"\ntrap 'exit 0' TERM INT\nwhile :; do sleep 1; done\n"
+	script := "#!/bin/sh\necho launch >> \"" + launch + "\"\n[ -z \"$BREAK_NODE_RED\" ] || exit 1\ntrap 'exit 0' TERM INT\nwhile :; do sleep 1; done\n"
 	// #nosec G306 -- executable fixture in a temp dir.
 	if err := os.WriteFile(cmd, []byte(script), 0o700); err != nil {
 		t.Fatal(err)

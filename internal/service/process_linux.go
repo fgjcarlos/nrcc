@@ -74,8 +74,11 @@ type ProcessManager struct {
 	// launchEnvFingerprint hashes the NRCC store and dotenv the running child
 	// was launched with; empty when stopped or unavailable.
 	launchEnvFingerprint string
-	startedAt            time.Time
-	restartCount         int
+	// launchEnv is the environment of the most recent launch, kept so a failed
+	// environment apply can restore it.
+	launchEnv    *EnvSnapshot
+	startedAt    time.Time
+	restartCount int
 	// restartsExhausted is set when automatic restarts give up and cleared
 	// by the next successful user-initiated Start; /healthz reports it.
 	restartsExhausted bool
@@ -366,6 +369,12 @@ func (pm *ProcessManager) EnvRestartPending() bool {
 	return err == nil && current != launched
 }
 
+func (pm *ProcessManager) launchEnvironment() *EnvSnapshot {
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+	return pm.launchEnv
+}
+
 // Start starts the Node-RED process. Returns an error if already running,
 // or ErrForeignListener if another process already binds the runtime port.
 func (pm *ProcessManager) Start() error {
@@ -403,6 +412,7 @@ func (pm *ProcessManager) startLocked(resetCounter bool) error {
 	pm.runtimeSettingsPath = ""
 	pm.launchConsoleLevel = nil
 	pm.launchEnvFingerprint = ""
+	pm.launchEnv = nil
 
 	// Resolve explicit Node-RED runtime contract (NODE_RED_PORT/USER_DIR/SETTINGS).
 	// See resolveNodeRedRuntime for precedence and validation.
@@ -430,12 +440,13 @@ func (pm *ProcessManager) startLocked(resetCounter bool) error {
 	// env mirror in line with NRCC's store. Best effort: a failure must not
 	// keep Node-RED from launching.
 	var launchFingerprint string
+	var launchEnv *EnvSnapshot
 	if pm.envSvc != nil {
 		if err := pm.envSvc.ReconcileMirror(); err != nil {
 			log.Printf("env: cannot reconcile the Node-RED env mirror before launch: %v", err)
 		}
-		if fp, err := pm.envSvc.Fingerprint(); err == nil {
-			launchFingerprint = fp
+		if snapshot, err := pm.envSvc.Snapshot(); err == nil {
+			launchEnv, launchFingerprint = snapshot, snapshot.fingerprint
 		}
 	}
 
@@ -481,6 +492,7 @@ func (pm *ProcessManager) startLocked(resetCounter bool) error {
 	pm.runtimeSettingsPath = rt.SettingsPath
 	pm.launchConsoleLevel = launchConsoleLevel
 	pm.launchEnvFingerprint = launchFingerprint
+	pm.launchEnv = launchEnv
 	pm.stopCh = stopCh
 	pm.stopOnce = &sync.Once{}
 	pm.doneCh = doneCh
