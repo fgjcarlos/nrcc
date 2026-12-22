@@ -22,6 +22,7 @@ describe('credential store status', () => {
     ['configured', copy.state.configured, false],
     ['generated', copy.state.generated, true],
     ['plaintext', copy.state.plaintext, true],
+    ['pending', copy.state.pending, true],
     ['none', copy.state.none, false],
     ['unknown', copy.state.unknown, false],
   ] as const)('shows the path and the %s state (warning: %s)', (state, label, warns) => {
@@ -30,10 +31,10 @@ describe('credential store status', () => {
     const status = screen.getByTestId('credential-store-status');
     expect(status).toHaveTextContent(path);
     expect(status).toHaveTextContent(label);
-    const warning = screen.queryByText(state === 'generated' ? copy.warning.generated : copy.warning.plaintext);
+    const warning = status.querySelector('p[role="status"]');
     if (warns) {
       // A persistent hint, not an interrupting alert.
-      expect(warning).toHaveAttribute('role', 'status');
+      expect(warning).toHaveTextContent(copy.warning[state as keyof typeof copy.warning]);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     } else {
       expect(warning).not.toBeInTheDocument();

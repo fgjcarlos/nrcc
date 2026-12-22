@@ -2202,10 +2202,10 @@ export interface components {
              */
             path: string;
             /**
-             * @description `configured`: `credentialSecret` is set in settings.js. `generated`: no `credentialSecret`, Node-RED generated a key stored in `.config.runtime.json`. `plaintext`: `credentialSecret: false`. `none`: no credentials file exists. `unknown`: none of these could be established.
+             * @description `configured`: `credentialSecret` is set in settings.js. `generated`: no `credentialSecret`, Node-RED generated a key stored in `.config.runtime.json`. `plaintext`: `credentialSecret: false`. `pending`: encryption is on, but the file still holds plain text until Node-RED next saves a changed credential. `none`: no credentials file exists. `unknown`: none of these could be established.
              * @enum {string}
              */
-            state: "configured" | "generated" | "plaintext" | "none" | "unknown";
+            state: "configured" | "generated" | "plaintext" | "pending" | "none" | "unknown";
         };
         /** @description Node-RED TLS listener block. There is no port: Node-RED serves HTTPS on `uiPort` and ignores an `https.port` entry. */
         HttpsConfig: {

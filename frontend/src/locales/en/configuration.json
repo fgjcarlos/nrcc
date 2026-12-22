@@ -87,12 +87,14 @@
       "configured": "Encrypted with the configured secret",
       "generated": "Encrypted with an auto-generated key",
       "plaintext": "Not encrypted (plain text)",
+      "pending": "Not encrypted yet (plain text)",
       "none": "No credentials file yet",
       "unknown": "Encryption state unknown"
     },
     "warning": {
       "generated": "The key lives only in .config.runtime.json in the Node-RED user directory. If that file is lost, the stored credentials cannot be recovered. Set a credential secret to keep the key yourself.",
-      "plaintext": "Credentials are stored as plain text (credentialSecret is false). Set a credential secret to encrypt them."
+      "plaintext": "Credentials are stored as plain text (credentialSecret is false). Set a credential secret to encrypt them. The file stays in plain text until a credential value changes after that.",
+      "pending": "Encryption is on, but this file still holds plain text: Node-RED only encrypts it when a credential value changes. In the editor, change a stored password to a different value and deploy, then enter the right one and deploy again. Backups made before that keep the plain text."
     }
   },
   "httpsRedirect": "HTTPS Redirect",

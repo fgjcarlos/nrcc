@@ -6,6 +6,7 @@ const VARIANT = {
   configured: 'success',
   generated: 'warning',
   plaintext: 'warning',
+  pending: 'warning',
   none: 'neutral',
   unknown: 'neutral',
 } as const;
@@ -15,7 +16,7 @@ const VARIANT = {
 export function CredentialStoreStatus({ status }: { status?: CredentialStoreStatusData }) {
   const { t } = useT();
   if (!status) return null;
-  const warning = status.state === 'generated' || status.state === 'plaintext' ? status.state : null;
+  const warning = VARIANT[status.state] === 'warning' ? status.state : null;
   return (
     <div className="mt-3 space-y-2" data-testid="credential-store-status">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ds-text-secondary">
