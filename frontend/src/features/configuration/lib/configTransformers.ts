@@ -166,8 +166,8 @@ export interface ConfigPayload {
  * Pure function with no React dependencies
  *
  * `changedFields` lists the form fields the operator changed; the logging
- * properties outside it are left out of the payload. Omitted, every logging
- * property is sent.
+ * properties and page.css are left out of the payload when it does not list
+ * them. Omitted, all of them are sent.
  */
 export function formDataToConfigPayload(
   formData: NodeRedConfigFormData,
@@ -226,7 +226,9 @@ export function formDataToConfigPayload(
   const page: Record<string, unknown> = {};
   if (formData.editorPageTitle !== undefined) page.title = formData.editorPageTitle;
   if (formData.editorPageFavicon !== undefined) page.favicon = formData.editorPageFavicon;
-  if (formData.editorPageCss !== undefined) page.css = formData.editorPageCss;
+  // The form does not show page.css: an unchanged value is left out and the
+  // backend keeps the operator's stylesheet.
+  if (formData.editorPageCss !== undefined && sends('editorPageCss')) page.css = formData.editorPageCss;
   if (Object.keys(page).length > 0) editorTheme.page = page;
 
   // Header settings (title, image, url). Same explicit-undefined rule so
@@ -259,10 +261,13 @@ export function formDataToConfigPayload(
     editorTheme.logout = { redirect: formData.editorLogoutRedirect };
   }
 
-  if (formData.editorPaletteCatalogues) {
+  // Node installation is allowed by default, so `editable` is needed without
+  // catalogues only to turn it off.
+  const catalogues = (formData.editorPaletteCatalogues || '').split('\n').filter(Boolean);
+  if (catalogues.length > 0 || formData.editorPaletteEditable === false) {
     editorTheme.palette = {
       editable: formData.editorPaletteEditable,
-      catalogues: formData.editorPaletteCatalogues.split('\n').filter(Boolean),
+      ...(catalogues.length > 0 && { catalogues }),
     };
   }
   if (formData.editorProjectsEnabled) {

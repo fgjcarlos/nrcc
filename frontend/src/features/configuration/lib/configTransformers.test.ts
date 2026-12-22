@@ -543,6 +543,24 @@ describe('configTransformers', () => {
       expect(result.editorTheme?.login?.image).toBe('/uploads/login.png');
     });
 
+    it('sends "Allow Node Installation" off without catalogues', () => {
+      const formData = configToFormData({});
+      formData.editorPaletteEditable = false;
+
+      expect(formDataToConfigPayload(formData).editorTheme?.palette).toEqual({ editable: false });
+    });
+
+    it('omits the palette when it has only default values', () => {
+      expect(formDataToConfigPayload(configToFormData({})).editorTheme?.palette).toBeUndefined();
+    });
+
+    it('sends page.css only when it changed', () => {
+      const formData = configToFormData({});
+
+      expect(formDataToConfigPayload(formData, new Set(['editorPageTitle'])).editorTheme?.page).not.toHaveProperty('css');
+      expect(formDataToConfigPayload(formData, new Set(['editorPageCss'])).editorTheme?.page).toHaveProperty('css', '');
+    });
+
     it('should handle palette catalogues split by newlines', () => {
       const formData: NodeRedConfigFormData = {
         uiPort: 1880,
