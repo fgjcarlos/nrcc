@@ -19,6 +19,7 @@ const (
 	CredentialStateConfigured = "configured" // credentialSecret is set in settings.js
 	CredentialStateGenerated  = "generated"  // key auto-generated in .config.runtime.json
 	CredentialStatePlaintext  = "plaintext"  // credentialSecret: false
+	CredentialStatePending    = "pending"    // encryption is on, but the file is still plain text
 	CredentialStateNone       = "none"       // no credentials file yet
 	CredentialStateUnknown    = "unknown"    // none of the above could be established
 )
@@ -27,8 +28,9 @@ var errCredentialSettingsUnprovable = errors.New("settings.js does not assign a 
 
 // CredentialStoreStatus reports where Node-RED keeps its credentials file and
 // how it is encrypted. It only inspects settings.js statically, whether the
-// files exist and whether .config.runtime.json holds a generated key: no
-// secret or credential value is ever returned.
+// files exist, whether the credentials file is encrypted and whether
+// .config.runtime.json holds a generated key: no secret or credential value is
+// ever returned.
 //
 // Native installs use the launch userDir: NRCC starts Node-RED with
 // `--userDir`, which overrides any userDir in settings.js, so settings.js
@@ -85,6 +87,12 @@ func (s *ConfigService) CredentialStoreStatus() (model.CredentialStoreStatus, er
 		status.State = CredentialStatePlaintext
 	default:
 		status.State = CredentialStateConfigured
+	}
+	// Turning encryption on does not rewrite an existing file: Node-RED does
+	// that when a credential value next changes.
+	if (status.State == CredentialStateConfigured || status.State == CredentialStateGenerated) &&
+		holdsPlaintextCredentials(env, status.Path) {
+		status.State = CredentialStatePending
 	}
 	return status, nil
 }
@@ -233,6 +241,28 @@ func fileExists(env model.NodeRedEnvironment, nodeRedPath string) fileState {
 		return fileUnknown
 	}
 	return fileFound
+}
+
+// holdsPlaintextCredentials reports whether the credentials file has entries
+// that are not encrypted. Node-RED keeps encrypted content under the single key
+// "$" and plain-text content under node ids. Only the keys are looked at. A
+// file that cannot be read or parsed is not claimed to be plain text.
+func holdsPlaintextCredentials(env model.NodeRedEnvironment, nodeRedPath string) bool {
+	hostPath, ok := hostPathFor(env, nodeRedPath)
+	if !ok || !filepath.IsAbs(hostPath) {
+		return false
+	}
+	// #nosec G304 -- the path comes from settings.js in the data directory, not from a request.
+	data, err := os.ReadFile(hostPath)
+	if err != nil {
+		return false
+	}
+	var entries map[string]json.RawMessage
+	if json.Unmarshal(data, &entries) != nil {
+		return false
+	}
+	_, encrypted := entries["$"]
+	return len(entries) > 0 && !encrypted
 }
 
 // hasGeneratedCredentialKey reports whether .config.runtime.json carries a

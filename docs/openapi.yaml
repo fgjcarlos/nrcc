@@ -3345,12 +3345,13 @@ components:
           example: /data/flows_cred.json
         state:
           type: string
-          enum: [configured, generated, plaintext, none, unknown]
+          enum: [configured, generated, plaintext, pending, none, unknown]
           description: >-
             `configured`: `credentialSecret` is set in settings.js.
             `generated`: no `credentialSecret`, Node-RED generated a key stored
             in `.config.runtime.json`. `plaintext`: `credentialSecret: false`.
-            `none`: no credentials file exists. `unknown`: none of these could
+            `pending`: encryption is on, but the file still holds plain text
+            until Node-RED next saves a changed credential. `none`: no credentials file exists. `unknown`: none of these could
             be established.
 
     HttpsConfig:

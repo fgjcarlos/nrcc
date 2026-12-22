@@ -3,6 +3,7 @@ import {
   editorColorsToFormData,
   httpNodeCorsFromFormData,
   httpNodeCorsToFormData,
+  type CredentialStoreStatus,
   type HTTPNodeCorsConfig,
   type NodeRedConfigFormData,
   type LoggingLevel,
@@ -94,7 +95,7 @@ export interface NodeRedConfigResponse {
     runningLevel?: string | null;
     status?: 'applied' | 'pending' | 'unknown';
   };
-  credentialStore?: { path: string; state: 'configured' | 'generated' | 'plaintext' | 'none' | 'unknown' };
+  credentialStore?: CredentialStoreStatus;
   flowFile?: string;
   userDir?: string;
   nodesDir?: string;

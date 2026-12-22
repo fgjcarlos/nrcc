@@ -33,7 +33,7 @@ export interface LoggingSettings {
 export interface CredentialStoreStatus {
   /** Credentials file path as Node-RED sees it; empty when settings.js computes flowFile. */
   path: string;
-  state: 'configured' | 'generated' | 'plaintext' | 'none' | 'unknown';
+  state: 'configured' | 'generated' | 'plaintext' | 'pending' | 'none' | 'unknown';
 }
 
 export interface RuntimeConsoleLoggingStatus {

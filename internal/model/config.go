@@ -6,7 +6,8 @@ import (
 
 // CredentialStoreStatus is the read-only state of Node-RED's credentials
 // file. Path is the path as Node-RED sees it (the container path in Docker).
-// State is one of configured, generated, plaintext, none or unknown.
+// State is one of configured, generated, plaintext, pending, none or
+// unknown.
 type CredentialStoreStatus struct {
 	Path  string `json:"path"`
 	State string `json:"state"`

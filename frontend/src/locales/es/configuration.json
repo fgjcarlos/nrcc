@@ -87,12 +87,14 @@
       "configured": "Cifrado con el secreto configurado",
       "generated": "Cifrado con una clave autogenerada",
       "plaintext": "Sin cifrar (texto plano)",
+      "pending": "Aún sin cifrar (texto plano)",
       "none": "Aún no hay archivo de credenciales",
       "unknown": "Estado de cifrado desconocido"
     },
     "warning": {
       "generated": "La clave solo existe en .config.runtime.json, en el directorio de usuario de Node-RED. Si ese archivo se pierde, las credenciales guardadas no se pueden recuperar. Define un secreto de credenciales para conservar la clave tú mismo.",
-      "plaintext": "Las credenciales se guardan en texto plano (credentialSecret es false). Define un secreto de credenciales para cifrarlas."
+      "plaintext": "Las credenciales se guardan en texto plano (credentialSecret es false). Define un secreto de credenciales para cifrarlas. El archivo seguirá en texto plano hasta que después cambie el valor de una credencial.",
+      "pending": "El cifrado está activado, pero este archivo sigue en texto plano: Node-RED solo lo cifra cuando cambia el valor de una credencial. En el editor, cambia una contraseña guardada por otra distinta y pulsa Deploy; después escribe la correcta y pulsa Deploy otra vez. Las copias de seguridad anteriores conservan el texto plano."
     }
   },
   "httpsRedirect": "Redirección HTTPS",

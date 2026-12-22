@@ -45,6 +45,7 @@ func TestCredentialStoreStatus_States(t *testing.T) {
 		}
 		return out
 	}
+	plainFile := map[string]string{"flows_cred.json": `{"b1":{"user":"u","password":"` + testCredentialBlob + `"}}`}
 	cases := []struct {
 		name     string
 		settings string
@@ -55,6 +56,11 @@ func TestCredentialStoreStatus_States(t *testing.T) {
 		{"configured by expression", "module.exports = { flowFile: \"flows.json\", credentialSecret: process.env.CRED_KEY };", credsFile(), "configured"},
 		{"generated", "module.exports = { flowFile: \"flows.json\", uiPort: 1880 };", merge(credsFile(), runtime), "generated"},
 		{"plaintext", "module.exports = { flowFile: \"flows.json\", credentialSecret: false };", credsFile(), "plaintext"},
+		{"secret set but the file is still plain text", "module.exports = { flowFile: \"flows.json\", credentialSecret: \"" + testCredentialSecret + "\" };", plainFile, "pending"},
+		{"generated key but the file is still plain text", "module.exports = { flowFile: \"flows.json\" };", merge(plainFile, runtime), "pending"},
+		{"plain text with encryption off", "module.exports = { flowFile: \"flows.json\", credentialSecret: false };", plainFile, "plaintext"},
+		{"no stored credentials", "module.exports = { flowFile: \"flows.json\", credentialSecret: \"" + testCredentialSecret + "\" };", map[string]string{"flows_cred.json": "{}"}, "configured"},
+		{"unparsable file is not claimed as plain text", "module.exports = { flowFile: \"flows.json\", credentialSecret: \"" + testCredentialSecret + "\" };", map[string]string{"flows_cred.json": "{"}, "configured"},
 		{"none", "module.exports = { flowFile: \"flows.json\", credentialSecret: \"" + testCredentialSecret + "\" };", nil, "none"},
 		{"no secret and no generated key is not claimed as generated", "module.exports = { flowFile: \"flows.json\", uiPort: 1880 };", credsFile(), "unknown"},
 	}
