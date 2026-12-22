@@ -44,14 +44,16 @@ export function useConfigurationActions() {
       settingsService.saveRaw(input.content, input.expectedRevision),
     // Callers report the outcome: the raw editor below with a toast, a
     // preset with its own message, and both show a failure inline.
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.config.rawSettings });
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.bootstrap.status });
       // A raw save rewrites settings.js, and the backend
       // reconciles the structured configuration with the applied source.
       // The structured configuration query must be refreshed too, or the
       // operator keeps seeing the pre-save configuration.
       queryClient.invalidateQueries({ queryKey: queryKeys.config.root });
+      // The save stays pending until the new revision is loaded: the next
+      // save would otherwise send the old one and be rejected with a 409.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.config.rawSettings });
     },
   });
 
