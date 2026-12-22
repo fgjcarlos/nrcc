@@ -202,9 +202,9 @@ func (s *ConfigService) Save(cfg model.NodeRedConfig) error {
 		preserveSecuritySurfaces(current, fallbacks, &candidate)
 		preserveWriteOnlySecrets(current, &candidate)
 		if existed {
-			preserveEditorPageCSS(current, &candidate)
+			preserveUnsentThemeOptions(current, &candidate)
 		} else {
-			preserveEditorPageCSS(&parsedBase, &candidate)
+			preserveUnsentThemeOptions(&parsedBase, &candidate)
 		}
 		if err := upgradePlaintextAdminAuthPasswords(candidate); err != nil {
 			return err
@@ -361,7 +361,7 @@ func (s *ConfigService) commitStructured(full *model.NodeRedConfig, patch *model
 			// A payload that omits a security surface keeps the
 			// loaded one instead of clearing it.
 			preserveSecuritySurfaces(current, fallbacks, &candidate)
-			preserveEditorPageCSS(&base, &candidate)
+			preserveUnsentThemeOptions(&base, &candidate)
 		}
 		preserveAdminAuthPasswords(existing, &candidate)
 		preserveWriteOnlySecrets(existing, &candidate)

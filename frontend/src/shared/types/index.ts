@@ -526,7 +526,7 @@ export function configToFormData(config: NodeRedConfig): NodeRedConfigFormData {
     editorPaletteEditable: config.editorTheme?.palette?.editable !== false,
     editorPaletteCatalogues: config.editorTheme?.palette?.catalogues?.join('\n') || '',
     editorProjectsEnabled: config.editorTheme?.projects?.enabled || false,
-    editorCodeLib: config.editorTheme?.codeEditor?.lib || 'ace',
+    editorCodeLib: config.editorTheme?.codeEditor?.lib || 'monaco',
     editorCodeTheme: config.editorTheme?.codeEditor?.options?.theme || 'vs',
     editorCodeFontSize: config.editorTheme?.codeEditor?.options?.fontSize || 12,
     editorUserMenu: config.editorTheme?.userMenu !== false,

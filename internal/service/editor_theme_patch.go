@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -342,29 +343,55 @@ func (s settingsSource) editorTheme() any {
 	return nil
 }
 
-// preserveEditorPageCSS keeps the loaded editorTheme.page.css when a payload
-// omits it. The configuration form does not show the option, so it cannot send
-// it back; an explicit empty value clears it.
-func preserveEditorPageCSS(existing, candidate *model.NodeRedConfig) {
+// unsentThemeOptions are the editorTheme options the configuration form leaves
+// out of a full save: it does not show page.css, and it sends the code editor
+// options only when the operator changed them.
+var unsentThemeOptions = [][]string{
+	{"page", "css"},
+	{"codeEditor", "lib"},
+	{"codeEditor", "options", "theme"},
+	{"codeEditor", "options", "fontSize"},
+}
+
+// preserveUnsentThemeOptions keeps the loaded value of the options above when
+// a payload omits them; an explicit null or empty value replaces it.
+func preserveUnsentThemeOptions(existing, candidate *model.NodeRedConfig) {
 	loaded, _ := existing.EditorTheme.(map[string]any)
-	loadedPage, _ := loaded["page"].(map[string]any)
-	css, ok := loadedPage["css"]
-	theme, hasTheme := candidate.EditorTheme.(map[string]any)
-	if !ok || !hasTheme {
+	theme, ok := candidate.EditorTheme.(map[string]any)
+	if !ok {
 		return
 	}
-	page, _ := theme["page"].(map[string]any)
-	if _, sent := page["css"]; sent {
-		return
+	for _, path := range unsentThemeOptions {
+		theme = keepThemeOption(loaded, theme, path)
 	}
-	newPage := map[string]any{"css": css}
-	for name, value := range page {
-		newPage[name] = value
+	candidate.EditorTheme = theme
+}
+
+// keepThemeOption returns theme with the option at path taken from loaded when
+// theme does not have it. The input maps are never mutated.
+func keepThemeOption(loaded, theme map[string]any, path []string) map[string]any {
+	name := path[0]
+	value, exists := loaded[name]
+	current, sent := theme[name]
+	if !exists {
+		return theme
 	}
-	newTheme := map[string]any{}
-	for name, value := range theme {
-		newTheme[name] = value
+	if len(path) > 1 {
+		section, isSection := current.(map[string]any)
+		if sent && !isSection {
+			return theme
+		}
+		loadedSection, _ := value.(map[string]any)
+		kept := keepThemeOption(loadedSection, section, path[1:])
+		if len(kept) == 0 {
+			return theme
+		}
+		value = kept
+	} else if sent {
+		return theme
 	}
-	newTheme["page"] = newPage
-	candidate.EditorTheme = newTheme
+	result := make(map[string]any, len(theme)+1)
+	maps.Copy(result, theme)
+	result[name] = value
+	return result
 }

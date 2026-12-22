@@ -37,7 +37,7 @@ export const INITIAL_FORM_DATA: NodeRedConfigFormData = {
   editorPaletteEditable: true,
   editorPaletteCatalogues: '',
   editorProjectsEnabled: false,
-  editorCodeLib: 'ace',
+  editorCodeLib: 'monaco',
   editorCodeTheme: 'vs',
   editorCodeFontSize: 12,
   editorUserMenu: true,

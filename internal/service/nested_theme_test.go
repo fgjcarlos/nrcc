@@ -41,6 +41,8 @@ func TestSave_NestedEditorThemeBlock_ReplacesInPlace(t *testing.T) {
 	cfg.EditorTheme = map[string]any{
 		"page":   map[string]any{"title": "New Title"},
 		"header": map[string]any{"title": "New Header"},
+		// An omitted code editor is kept, so clearing it is explicit.
+		"codeEditor": nil,
 	}
 	if err := svc.Save(cfg); err != nil {
 		t.Fatalf("Save: %v", err)

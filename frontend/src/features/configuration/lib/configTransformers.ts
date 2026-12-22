@@ -166,8 +166,8 @@ export interface ConfigPayload {
  * Pure function with no React dependencies
  *
  * `changedFields` lists the form fields the operator changed; the logging
- * properties and page.css are left out of the payload when it does not list
- * them. Omitted, all of them are sent.
+ * properties, page.css and the code editor options are left out of the payload
+ * when it does not list them. Omitted, all of them are sent.
  */
 export function formDataToConfigPayload(
   formData: NodeRedConfigFormData,
@@ -273,28 +273,17 @@ export function formDataToConfigPayload(
   if (formData.editorProjectsEnabled) {
     editorTheme.projects = { enabled: true };
   }
-  // Code Editor: include fontSize when monaco and the user actually set it
-  // (previously missing). Also include userMenu/tours in BOTH
-  // directions so toggling back to true actually persists (the old
-  // `if (!formData.editorUserMenu)` elided the on value).
-  if (formData.editorCodeLib !== 'ace') {
-    const codeEditor: Record<string, unknown> = {
-      lib: formData.editorCodeLib,
-    };
-    const codeOptions: Record<string, unknown> = {};
-    if (formData.editorCodeTheme) codeOptions.theme = formData.editorCodeTheme;
-    if (typeof formData.editorCodeFontSize === 'number' && formData.editorCodeFontSize > 0) {
-      codeOptions.fontSize = formData.editorCodeFontSize;
-    }
-    codeEditor.options = codeOptions;
-    editorTheme.codeEditor = codeEditor;
-  } else {
-    // Even with ace, still forward fontSize so users who switch libraries
-    // later see their preferred size.
-    if (typeof formData.editorCodeFontSize === 'number' && formData.editorCodeFontSize > 0) {
-      editorTheme.codeEditor = { options: { fontSize: formData.editorCodeFontSize } };
-    }
-  }
+  // Code editor: only the options the operator changed; the backend keeps the
+  // others. Writing the form defaults would override the editor theme of a
+  // Node-RED theme plugin.
+  const codeOptions: Record<string, unknown> = {};
+  if (formData.editorCodeTheme && sends('editorCodeTheme')) codeOptions.theme = formData.editorCodeTheme;
+  if (formData.editorCodeFontSize > 0 && sends('editorCodeFontSize')) codeOptions.fontSize = formData.editorCodeFontSize;
+  const codeEditor: Record<string, unknown> = {
+    ...(formData.editorCodeLib && sends('editorCodeLib') && { lib: formData.editorCodeLib }),
+    ...(Object.keys(codeOptions).length > 0 && { options: codeOptions }),
+  };
+  if (Object.keys(codeEditor).length > 0) editorTheme.codeEditor = codeEditor;
   // Always forward the boolean state of userMenu / tours so toggling back
   // to true after a previous false persists (previously only sent
   // when false).
@@ -390,7 +379,8 @@ export function configToFormData(config: NodeRedConfigResponse): NodeRedConfigFo
     editorPaletteEditable: editor?.palette?.editable !== false,
     editorPaletteCatalogues: (editor?.palette?.catalogues || []).join('\n'),
     editorProjectsEnabled: editor?.projects?.enabled || false,
-    editorCodeLib: (editor?.codeEditor?.lib as NodeRedConfigFormData['editorCodeLib']) || 'ace',
+    // Node-RED uses Monaco when `lib` is not set.
+    editorCodeLib: (editor?.codeEditor?.lib as NodeRedConfigFormData['editorCodeLib']) || 'monaco',
     editorCodeTheme: editor?.codeEditor?.options?.theme || 'vs',
     editorCodeFontSize: editor?.codeEditor?.options?.fontSize || 12,
     editorUserMenu: editor?.userMenu !== false,

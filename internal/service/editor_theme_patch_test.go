@@ -137,6 +137,41 @@ func TestSave_KeepsPageCSSThePayloadOmits(t *testing.T) {
 	}
 }
 
+func TestSave_KeepsCodeEditorOptionsThePayloadOmits(t *testing.T) {
+	const source = "module.exports = {\n  uiPort: 1880,\n  editorTheme: {\n    codeEditor: { lib: \"ace\", options: { theme: \"vs-dark\", fontSize: 14 } },\n  },\n}\n"
+	page := map[string]any{"title": "New"}
+	for name, tc := range map[string]struct {
+		source string
+		theme  map[string]any
+		want   string
+	}{
+		"omitted":      {source, map[string]any{"page": page}, `codeEditor: { lib: "ace", options: { theme: "vs-dark", fontSize: 14 } }`},
+		"lib only":     {source, map[string]any{"codeEditor": map[string]any{"lib": "monaco"}}, `codeEditor: { lib: "monaco", options: { theme: "vs-dark", fontSize: 14 } }`},
+		"option only":  {source, map[string]any{"codeEditor": map[string]any{"options": map[string]any{"fontSize": 18}}}, `codeEditor: { lib: "ace", options: { theme: "vs-dark", fontSize: 18 } }`},
+		"null clears":  {source, map[string]any{"codeEditor": map[string]any{"lib": nil}}, `codeEditor: { options: { theme: "vs-dark", fontSize: 14 } }`},
+		"never set":    {"module.exports = {\n  uiPort: 1880,\n}\n", map[string]any{"page": page}, ""},
+		"newly chosen": {"module.exports = {\n  uiPort: 1880,\n}\n", map[string]any{"codeEditor": map[string]any{"lib": "ace"}}, `codeEditor: { lib: "ace" }`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			svc := NewIsolatedConfigService(dir)
+			path := filepath.Join(dir, "settings.js")
+			if err := os.WriteFile(path, []byte(tc.source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 { // before and after the saved configuration exists
+				if err := svc.Save(themeConfig(tc.theme)); err != nil {
+					t.Fatal(err)
+				}
+				got := readFileString(t, path)
+				if strings.Contains(got, "codeEditor") != (tc.want != "") || !strings.Contains(strings.Join(strings.Fields(got), " "), tc.want) {
+					t.Errorf("want %q in:\n%s", tc.want, got)
+				}
+			}
+		})
+	}
+}
+
 func TestReconcileRawSettings_ReadsTheThemeOfASourceTheSandboxRefuses(t *testing.T) {
 	svc := NewIsolatedConfigService(t.TempDir())
 	if _, err := svc.Update(func(current *model.NodeRedConfig) error {

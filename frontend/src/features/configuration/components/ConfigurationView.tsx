@@ -113,7 +113,7 @@ const INITIAL_FORM_DATA: NodeRedConfigFormData = {
   editorProjectsEnabled: false,
 
   // Editor - Code
-  editorCodeLib: 'ace',
+  editorCodeLib: 'monaco',
   editorCodeTheme: 'vs',
   editorCodeFontSize: 12,
 

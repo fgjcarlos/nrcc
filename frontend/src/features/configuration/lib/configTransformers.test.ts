@@ -653,7 +653,7 @@ describe('configTransformers', () => {
       });
     });
 
-    it('should not include codeEditor when using default ace with default theme', () => {
+    it('should send every code editor option, ace included, without a change list', () => {
       const formData: NodeRedConfigFormData = {
         uiPort: 1880,
         uiHost: '0.0.0.0',
@@ -692,8 +692,22 @@ describe('configTransformers', () => {
 
       const result = formDataToConfigPayload(formData);
 
-      // Even with ace, fontSize is forwarded (previously dropped).
-      expect(result.editorTheme?.codeEditor).toEqual({ options: { fontSize: 12 } });
+      expect(result.editorTheme?.codeEditor).toEqual({ lib: 'ace', options: { theme: 'vs', fontSize: 12 } });
+    });
+
+    it('sends only the code editor options the operator changed', () => {
+      const formData = configToFormData({ editorTheme: { codeEditor: { lib: 'monaco' } } });
+      const send = (...fields: Array<keyof NodeRedConfigFormData>) =>
+        formDataToConfigPayload({ ...formData, editorCodeLib: 'ace' }, new Set(fields)).editorTheme?.codeEditor;
+
+      expect(send('editorPageTitle')).toBeUndefined();
+      expect(send('editorCodeLib')).toEqual({ lib: 'ace' });
+      expect(send('editorCodeFontSize')).toEqual({ options: { fontSize: 12 } });
+    });
+
+    it('shows Monaco when no code editor is set, as Node-RED does', () => {
+      expect(configToFormData({}).editorCodeLib).toBe('monaco');
+      expect(configToFormData({ editorTheme: { codeEditor: { lib: 'ace' } } }).editorCodeLib).toBe('ace');
     });
 
     it('should handle disabled user menu and tours', () => {
