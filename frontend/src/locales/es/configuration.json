@@ -282,7 +282,8 @@
   "fields": {
     "uiPort": {
       "label": "Puerto de la UI",
-      "help": "Puerto del editor"
+      "help": "Puerto del editor",
+      "managedHelp": "NRCC arranca Node-RED en el puerto {{port}} (NODE_RED_PORT), así que este ajuste no tiene efecto."
     },
     "uiHost": {
       "label": "Host de la UI",

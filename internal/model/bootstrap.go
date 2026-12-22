@@ -34,6 +34,18 @@ type NodeRedEnvironment struct {
 	Ambiguous      bool             `json:"ambiguous,omitempty"`
 	UserDir        string           `json:"userDir,omitempty"`
 	SettingsPath   string           `json:"settingsPath,omitempty"`
+	Editor         *EditorAccess    `json:"editor,omitempty"`
+}
+
+// EditorAccess describes how a browser reaches the Node-RED editor. Without a
+// URL the client combines its own hostname with the other fields.
+type EditorAccess struct {
+	URL         string `json:"url,omitempty"`
+	Port        int    `json:"port"`
+	ListenPort  int    `json:"listenPort"`
+	PortManaged bool   `json:"portManaged"`
+	HTTPS       bool   `json:"https"`
+	Path        string `json:"path"`
 }
 
 // SettingsDocument describes the active settings.js file and backup metadata.

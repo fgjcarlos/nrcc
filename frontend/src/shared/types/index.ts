@@ -632,6 +632,18 @@ export interface NodeRedEnvironment {
   containerId?: string;
   userDir?: string;
   settingsPath?: string;
+  editor?: EditorAccess;
+}
+
+/** How a browser reaches the Node-RED editor. */
+export interface EditorAccess {
+  url?: string;
+  port: number;
+  listenPort: number;
+  /** NRCC starts Node-RED with --port, so uiPort has no effect. */
+  portManaged: boolean;
+  https: boolean;
+  path: string;
 }
 
 export interface SettingsDocument {

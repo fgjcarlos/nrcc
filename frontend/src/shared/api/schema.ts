@@ -2451,6 +2451,30 @@ export interface components {
             containerId?: string;
             userDir?: string;
             settingsPath?: string;
+            editor?: components["schemas"]["EditorAccess"];
+        };
+        /**
+         * @description How a browser reaches the Node-RED editor. Without `url`, combine the
+         *     hostname the client uses for NRCC with `https`, `port` and `path`.
+         */
+        EditorAccess: {
+            /** @description Full address from `NRCC_EDITOR_URL`, when it is set. */
+            url?: string;
+            /** @description Port published to the browser (`NODE_RED_HOST_PORT`), or `listenPort`. */
+            port: number;
+            /** @description Port Node-RED listens on. */
+            listenPort: number;
+            /**
+             * @description NRCC starts Node-RED with `--port`, so `uiPort` in `settings.js`
+             *     has no effect.
+             */
+            portManaged: boolean;
+            https: boolean;
+            /**
+             * @description The `httpAdminRoot` the editor is served under.
+             * @example /
+             */
+            path: string;
         };
         HostStatus: {
             /** @example linux */

@@ -14,7 +14,7 @@ vi.mock('@/features/dashboard/services', () => ({
     restartNodeRed: vi.fn(),
     startNodeRed: vi.fn(),
     stopNodeRed: vi.fn(),
-    getConfig: vi.fn(),
+    getHostStatus: vi.fn(),
   },
 }));
 
@@ -72,7 +72,9 @@ describe('CommandPalette', () => {
     vi.mocked(dashboardService.restartNodeRed).mockResolvedValue({} as Awaited<ReturnType<typeof dashboardService.restartNodeRed>>);
     vi.mocked(dashboardService.startNodeRed).mockResolvedValue({} as Awaited<ReturnType<typeof dashboardService.startNodeRed>>);
     vi.mocked(dashboardService.stopNodeRed).mockResolvedValue({} as Awaited<ReturnType<typeof dashboardService.stopNodeRed>>);
-    vi.mocked(dashboardService.getConfig).mockResolvedValue({ data: { data: { uiPort: 1880 } } } as Awaited<ReturnType<typeof dashboardService.getConfig>>);
+    vi.mocked(dashboardService.getHostStatus).mockResolvedValue({
+      data: { data: { nodeRed: { editor: { port: 3480, listenPort: 1880, portManaged: true, https: true, path: '/admin' } } } },
+    } as Awaited<ReturnType<typeof dashboardService.getHostStatus>>);
     vi.mocked(backupService.create).mockResolvedValue({
       id: 'backup-1',
       name: 'manual',
@@ -112,6 +114,20 @@ describe('CommandPalette', () => {
     expect(screen.queryByRole('option', { name: 'Go to Docker' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Go to Flows' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Go to Files' })).not.toBeInTheDocument();
+  });
+
+  it('opens the editor at the address the server reports', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const user = userEvent.setup();
+    renderPalette();
+    await waitFor(() => expect(dashboardService.getHostStatus).toHaveBeenCalled());
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByRole('combobox'), 'editor external');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith(`https://${window.location.hostname}:3480/admin`, '_blank', 'noopener,noreferrer'));
+    open.mockRestore();
   });
 
   it('executes route navigation from the keyboard', async () => {

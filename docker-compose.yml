@@ -63,6 +63,9 @@ services:
       NRCC_BULK_MAX_ENTRIES: "${NRCC_BULK_MAX_ENTRIES:-}"
       NRCC_BULK_MAX_ENTRY_BYTES: "${NRCC_BULK_MAX_ENTRY_BYTES:-}"
       NRCC_APPLY_READINESS_TIMEOUT: "${NRCC_APPLY_READINESS_TIMEOUT:-}"
+      # Address of the "Open editor" links: the published port, or a full URL.
+      NODE_RED_HOST_PORT: "${NODE_RED_HOST_PORT:-}"
+      NRCC_EDITOR_URL: "${NRCC_EDITOR_URL:-}"
       # The encryption key is required — without it, "encrypted"
       # env vars are silently written to config.json in plaintext while
       # still being labelled Encrypted: true. The :? form aborts compose

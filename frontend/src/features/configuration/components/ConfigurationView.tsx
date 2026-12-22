@@ -202,6 +202,7 @@ export function ConfigurationView() {
   // active section component.
   const loadedConfig = data.config;
   const hostStatus = data.hostStatus ?? null;
+  const editor = hostStatus?.nodeRed?.editor;
   const diff = useConfigurationDiff(
     formData,
     loadedConfig,
@@ -568,7 +569,7 @@ export function ConfigurationView() {
           <div className="border-l-2 border-ds-warning py-1 pl-3 text-sm text-ds-on-tint-warning" role="status">
             {t('configuration:controlsUnavailable')}
           </div>
-        ) : <ActiveComponent settings={formData} onUpdate={handleUpdateField} disabled={isSaving} configuredConsoleLevel={data.config?.runtimeConsoleLogging ? data.config.runtimeConsoleLogging.configuredLevel ?? undefined : data.config?.logging?.console?.level} runningConsoleLevel={data.config?.runtimeConsoleLogging?.runningLevel ?? undefined} runtimeConsoleLoggingStatus={data.config?.runtimeConsoleLogging?.status ?? 'unknown'} fieldErrors={fieldValidationMap(diff.fields)} credentialStore={data.config?.credentialStore} />}
+        ) : <ActiveComponent settings={formData} onUpdate={handleUpdateField} disabled={isSaving} managedPort={editor?.portManaged ? editor.listenPort : undefined} configuredConsoleLevel={data.config?.runtimeConsoleLogging ? data.config.runtimeConsoleLogging.configuredLevel ?? undefined : data.config?.logging?.console?.level} runningConsoleLevel={data.config?.runtimeConsoleLogging?.runningLevel ?? undefined} runtimeConsoleLoggingStatus={data.config?.runtimeConsoleLogging?.status ?? 'unknown'} fieldErrors={fieldValidationMap(diff.fields)} credentialStore={data.config?.credentialStore} />}
       </TabPanel>
       </div>
       {/* T9 change circuit: a compact sticky card in the right column from lg up;
