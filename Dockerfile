@@ -33,7 +33,7 @@ RUN pnpm build
 # ref: golang:1.27.5-alpine — pinned to digest for supply-chain integrity.
 # Dependabot (docker ecosystem, weekly) bumps the digest when upstream
 # changes.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS go-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS go-builder
 # VERSION is embedded in the binary (main.Version) and mirrored by the
 # OCI org.opencontainers.image.version label in the runtime stage. The
 # default keeps local builds on the "dev" version.
